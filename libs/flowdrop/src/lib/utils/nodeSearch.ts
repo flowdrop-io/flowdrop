@@ -4,6 +4,19 @@
  */
 import type { NodeMetadata } from '../types/index.js';
 
+/** True when the host marked this node type as deprecated. */
+export function isDeprecated(node: NodeMetadata): boolean {
+  return Boolean(node.deprecated);
+}
+
+/**
+ * Node types an authoring surface may offer when adding a node. Deprecated
+ * types are left out; resolve existing nodes from the unfiltered metadata.
+ */
+export function offerableNodeTypes(nodes: NodeMetadata[]): NodeMetadata[] {
+  return nodes.filter((node) => !isDeprecated(node));
+}
+
 /** Lower is better; null means no match. */
 function scoreNode(node: NodeMetadata, query: string): number | null {
   const name = node.name.toLowerCase();

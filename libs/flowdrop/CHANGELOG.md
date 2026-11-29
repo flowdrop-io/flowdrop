@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Deprecated node types are hidden from "add node" lists.** `NodeMetadata` gains an optional
+  `deprecated: { replacement: string }`. The node palette and the swap picker no longer offer a type that
+  carries it. Nodes of that type already on a canvas keep rendering and stay editable.
+
 ## [2.19.1] - 2026-11-21
 
 ### Fixed
