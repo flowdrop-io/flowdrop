@@ -914,6 +914,12 @@ export interface NodeMetadata {
    * `describe_type`; the library never interprets it.
    */
   agent?: NodeAgentGuidance;
+  /**
+   * Set by the host when this type is superseded. Authoring surfaces do not
+   * offer a deprecated type when adding a node; nodes already on a canvas keep
+   * rendering and stay editable. Omitted when not deprecated.
+   */
+  deprecated?: { replacement: string };
 }
 
 /**

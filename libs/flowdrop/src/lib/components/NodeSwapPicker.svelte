@@ -15,7 +15,7 @@
   import { getInstance } from '../stores/getInstance.svelte.js';
   import { getVersionUpgrade } from '../utils/nodeSwap.js';
   import { nodeCanvasLabel } from '../utils/workflowInterface.js';
-  import { searchNodeTypes } from '../utils/nodeSearch.js';
+  import { searchNodeTypes, offerableNodeTypes } from '../utils/nodeSearch.js';
 
   interface Props {
     /** The node being swapped */
@@ -46,8 +46,10 @@
     return node.formats.includes(activeFormat);
   }
 
-  /** Nodes filtered by format compatibility */
-  let formatCompatibleNodes = $derived(availableNodes.filter((n) => isNodeCompatibleWithFormat(n)));
+  /** Nodes filtered by format compatibility; deprecated types are not offered */
+  let formatCompatibleNodes = $derived(
+    offerableNodeTypes(availableNodes).filter((n) => isNodeCompatibleWithFormat(n))
+  );
 
   /** Apply search filter */
   let filteredNodes = $derived(searchNodeTypes(formatCompatibleNodes, searchInput));

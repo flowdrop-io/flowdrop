@@ -20,7 +20,7 @@
   import { getInstance } from '../stores/getInstance.svelte.js';
   import { getUiSettings } from '../stores/settingsStore.svelte.js';
   import { extractConfigDefaults } from '../utils/nodeIds.js';
-  import { searchNodeTypes } from '../utils/nodeSearch.js';
+  import { searchNodeTypes, offerableNodeTypes } from '../utils/nodeSearch.js';
   import { m } from '$lib/messages/index.js';
 
   interface Props {
@@ -66,8 +66,10 @@
   /** Effective collapsed state — driven by persisted UI setting */
   let isCollapsed = $derived(!props.popover && getUiSettings().sidebarCollapsed);
 
-  /** Nodes filtered by format compatibility */
-  let formatCompatibleNodes = $derived((props.nodes || []).filter(isNodeCompatibleWithFormat));
+  /** Nodes filtered by format compatibility; deprecated types are not offered */
+  let formatCompatibleNodes = $derived(
+    offerableNodeTypes(props.nodes || []).filter(isNodeCompatibleWithFormat)
+  );
 
   let filteredNodes = $derived(getFilteredNodes());
   let categories = $derived(getCategories());

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { searchNodeTypes } from '$lib/utils/nodeSearch.js';
+import { searchNodeTypes, isDeprecated, offerableNodeTypes } from '$lib/utils/nodeSearch.js';
 import type { NodeMetadata } from '$lib/types/index.js';
 
 const node = (id: string, name: string, description = '', tags?: string[]): NodeMetadata =>
@@ -53,5 +53,28 @@ describe('searchNodeTypes', () => {
     const nodes = [node('b', 'B'), node('a', 'A')];
     expect(searchNodeTypes(nodes, '')).toBe(nodes);
     expect(searchNodeTypes(nodes, '   ')).toBe(nodes);
+  });
+});
+
+describe('deprecated node types', () => {
+  const deprecated = {
+    ...node('run_workflow', 'Run Workflow'),
+    deprecated: { replacement: 'workflow:<id>' }
+  } as NodeMetadata;
+  const current = node('text', 'Text');
+
+  it('flags only types carrying a deprecated marker', () => {
+    expect(isDeprecated(deprecated)).toBe(true);
+    expect(isDeprecated(current)).toBe(false);
+  });
+
+  it('leaves deprecated types out of the offered list', () => {
+    expect(offerableNodeTypes([deprecated, current])).toEqual([current]);
+  });
+
+  it('does not touch the registry: a deprecated type still resolves from the full list', () => {
+    const registry = [deprecated, current];
+    offerableNodeTypes(registry);
+    expect(registry.find((n) => n.node_type_id === 'run_workflow')).toBe(deprecated);
   });
 });
