@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   boundsWithTags,
   fitPadding,
+  motionDuration,
   CANVAS_FIT_PADDING,
   FIT_SHEET_GAP
 } from '$lib/utils/canvasFit.js';
@@ -67,5 +68,29 @@ describe('fitPadding', () => {
       ...(CANVAS_FIT_PADDING as object),
       right: `${428 + FIT_SHEET_GAP}px`
     });
+  });
+});
+
+describe('motionDuration', () => {
+  const media = (matches: boolean | undefined) =>
+    vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation(
+        () => (matches === undefined ? undefined : { matches }) as unknown as MediaQueryList
+      );
+
+  it('animates with no reduced-motion preference', () => {
+    media(false);
+    expect(motionDuration(300)).toBe(300);
+  });
+
+  it('is instant when the person prefers reduced motion', () => {
+    media(true);
+    expect(motionDuration(300)).toBe(0);
+  });
+
+  it('animates when matchMedia answers nothing', () => {
+    media(undefined);
+    expect(motionDuration(300)).toBe(300);
   });
 });

@@ -1216,7 +1216,7 @@
    */
   async function animateFrom(from: Map<string, { x: number; y: number }>): Promise<void> {
     if (typeof window === 'undefined' || typeof requestAnimationFrame === 'undefined') return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
     await tick();
     const target = fd.workflow.current;
     const to = positionsOf(flowNodes);
