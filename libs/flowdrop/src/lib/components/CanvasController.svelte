@@ -37,6 +37,7 @@
     setZoom,
     setCenter,
     setViewport,
+    getViewport,
     screenToFlowPosition,
     deleteElements
   } = useSvelteFlow();
@@ -99,7 +100,8 @@
   }
 
   export function canvasPanTo(x: number, y: number): void {
-    setCenter(x, y, { duration: 300 });
+    // Panning keeps the zoom: xyflow's setCenter without a zoom jumps to maxZoom.
+    setCenter(x, y, { zoom: getViewport().zoom, duration: 300 });
   }
 
   export function canvasResetView(): void {
