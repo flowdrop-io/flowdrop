@@ -66,3 +66,12 @@ export function fitPadding(rightInset = 0): NonNullable<FitViewOptions['padding'
     right: `${Math.round(rightInset + FIT_SHEET_GAP)}px`
   };
 }
+
+/**
+ * A viewport animation's length: none when the person prefers reduced motion.
+ * A missing `matchMedia`, or one that answers nothing, is "no preference".
+ */
+export function motionDuration(ms: number): number {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return ms;
+  return window.matchMedia('(prefers-reduced-motion: reduce)')?.matches ? 0 : ms;
+}
