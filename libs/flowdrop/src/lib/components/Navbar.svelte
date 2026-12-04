@@ -204,6 +204,16 @@
     return () => window.removeEventListener('keydown', onKeydown);
   });
 
+  /**
+   * An action that acts (role="button") also activates on Space, as a button
+   * does: once, on keyup; a held key does not repeat it.
+   */
+  function buttonKey(action: NavbarAction, event: KeyboardEvent): void {
+    if (event.key !== ' ' || !action.onclick) return;
+    event.preventDefault();
+    if (event.type === 'keyup' && !event.repeat) run(action, event);
+  }
+
   /** Run an action's handler, unless it is disabled (then the link goes nowhere). */
   function run(action: NavbarAction, event: Event, after?: () => void): void {
     if (action.disabled) {
@@ -386,6 +396,10 @@
             class="flowdrop-navbar__action flowdrop-navbar__action--{action.variant || 'primary'}"
             data-dirty={unsaved ? 'true' : undefined}
             title={unsaved ? `${action.label}, ${nav.unsavedChanges}` : undefined}
+            aria-label={unsaved ? `${action.label}, ${nav.unsavedChanges}` : action.label}
+            role={action.onclick ? 'button' : undefined}
+            onkeydown={(e) => buttonKey(action, e)}
+            onkeyup={(e) => buttonKey(action, e)}
             aria-disabled={action.disabled ? 'true' : undefined}
             onclick={(e) => run(action, e)}
             target={action.external ? '_blank' : undefined}
@@ -415,6 +429,12 @@
               'primary'}"
             data-dirty={dirty ? 'true' : undefined}
             title={dirty ? `${primaryAction.label}, ${nav.unsavedChanges}` : undefined}
+            aria-label={dirty
+              ? `${primaryAction.label}, ${nav.unsavedChanges}`
+              : primaryAction.label}
+            role={primaryAction.onclick ? 'button' : undefined}
+            onkeydown={(e) => buttonKey(primaryAction, e)}
+            onkeyup={(e) => buttonKey(primaryAction, e)}
             aria-disabled={primaryAction.disabled ? 'true' : undefined}
             onclick={(e) => run(primaryAction, e)}
             target={primaryAction.external ? '_blank' : undefined}

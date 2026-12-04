@@ -121,3 +121,71 @@ describe('Navbar Save shortcut', () => {
     expect(onRefused).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Navbar action names', () => {
+  it('names every action even when the narrow layout hides its label', () => {
+    const clean = render(false);
+    const actions = [
+      ...clean.querySelectorAll('.flowdrop-navbar__primary-action, .flowdrop-navbar__action')
+    ];
+    expect(actions.map((a) => a.getAttribute('aria-label'))).toEqual(['Save', 'Export', 'Save']);
+    if (app) unmount(app);
+    app = null;
+    const dirty = render(true);
+    expect(
+      dirty.querySelector('.flowdrop-navbar__primary-action')?.getAttribute('aria-label')
+    ).toBe('Save, Unsaved changes');
+  });
+});
+
+describe('Navbar action role', () => {
+  function renderSave(): { save: HTMLElement; clicks: () => number } {
+    let clicks = 0;
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    app = mount(Navbar, {
+      target,
+      props: {
+        showSettings: false,
+        showStatus: false,
+        primaryActions: [
+          {
+            label: 'Save',
+            href: '#',
+            variant: 'primary' as const,
+            onclick: (e: Event) => {
+              e.preventDefault();
+              clicks++;
+            }
+          },
+          { label: 'Back', href: '/workflows', variant: 'secondary' as const }
+        ]
+      }
+    });
+    flushSync();
+    const save = target.querySelector('.flowdrop-navbar__primary-action') as HTMLElement;
+    return { save, clicks: () => clicks };
+  }
+
+  it('presents an action that acts as a button; a plain link stays a link', () => {
+    const { save } = renderSave();
+    expect(save.getAttribute('role')).toBe('button');
+    const back = [...document.querySelectorAll('.flowdrop-navbar__action')].find(
+      (a) => a.textContent?.trim() === 'Back'
+    );
+    expect(back?.getAttribute('role')).toBeNull();
+  });
+
+  it('activates an acting action once on Space, as a button does', () => {
+    const { save, clicks } = renderSave();
+    const space = (type: string, repeat = false) =>
+      new KeyboardEvent(type, { key: ' ', repeat, bubbles: true, cancelable: true });
+    const down = space('keydown');
+    save.dispatchEvent(down);
+    save.dispatchEvent(space('keydown', true));
+    expect(down.defaultPrevented).toBe(true);
+    expect(clicks()).toBe(0);
+    save.dispatchEvent(space('keyup'));
+    expect(clicks()).toBe(1);
+  });
+});
