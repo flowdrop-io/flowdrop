@@ -20,6 +20,9 @@ on:
       - 'libs/flowdrop/scripts/check-bundle.mjs'
       - '.github/workflows/flowdrop-bundle.yml'
 
+permissions:
+  contents: read
+
 jobs:
   bundle-guard:
     name: Heavy deps stay out of light entries

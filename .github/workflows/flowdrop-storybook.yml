@@ -18,6 +18,9 @@ on:
       - 'libs/flowdrop/vite.config.ts'
       - '.github/workflows/flowdrop-storybook.yml'
 
+permissions:
+  contents: read
+
 jobs:
   storybook:
     name: Stories pass as tests, Storybook builds

@@ -16,6 +16,9 @@ on:
       - 'apps/api-docs/**'
       - '.github/workflows/api-lint.yml'
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: Lint OpenAPI Spec

@@ -16,6 +16,9 @@ on:
       - 'libs/flowdrop/**'
       - '.github/workflows/flowdrop-lint.yml'
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: Types, lint and style ratchet
