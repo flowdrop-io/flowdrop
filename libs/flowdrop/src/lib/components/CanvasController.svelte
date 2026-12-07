@@ -7,7 +7,7 @@
 <script lang="ts">
   import { useSvelteFlow, useStore } from '@xyflow/svelte';
   import { useNodesInitialized } from '@xyflow/svelte';
-  import { boundsWithTags, fitPadding, type FitBox } from '../utils/canvasFit.js';
+  import { boundsWithTags, fitPadding, motionDuration, type FitBox } from '../utils/canvasFit.js';
   import { getEditorSettings } from '../stores/settingsStore.svelte.js';
   import { extractPortId } from '../utils/handleIds.js';
   import type { StraightWire } from '../utils/straightWires.js';
@@ -67,7 +67,7 @@
     // xyflow types `fitBounds` padding as a number, but it parses the same
     // padding object `fitView` takes (px, % and per-side values).
     const padding = fitPadding(fitInset?.() ?? 0) as unknown as number;
-    void fitBounds(bounds, { padding, duration });
+    void fitBounds(bounds, { padding, duration: motionDuration(duration) });
   }
 
   // The initial fit, once per mount (the editor remounts this on a workflow swap).
@@ -83,28 +83,33 @@
    * tiny or cut off; asked for by a person (a message link), never by a run.
    */
   export function canvasFocusNode(nodeId: string): void {
-    void fitView({ nodes: [{ id: nodeId }], padding: 0.6, maxZoom: 1.25, duration: 300 });
+    void fitView({
+      nodes: [{ id: nodeId }],
+      padding: 0.6,
+      maxZoom: 1.25,
+      duration: motionDuration(300)
+    });
   }
 
   export function canvasZoomIn(): void {
-    zoomIn({ duration: 300 });
+    zoomIn({ duration: motionDuration(300) });
   }
 
   export function canvasZoomOut(): void {
-    zoomOut({ duration: 300 });
+    zoomOut({ duration: motionDuration(300) });
   }
 
   export function canvasZoomTo(level: number): void {
-    setZoom(level, { duration: 300 });
+    setZoom(level, { duration: motionDuration(300) });
   }
 
   export function canvasPanTo(x: number, y: number): void {
-    setCenter(x, y, { duration: 300 });
+    setCenter(x, y, { duration: motionDuration(300) });
   }
 
   export function canvasResetView(): void {
     const defaultZoom = getEditorSettings().defaultZoom;
-    setViewport({ x: 0, y: 0, zoom: defaultZoom }, { duration: 300 });
+    setViewport({ x: 0, y: 0, zoom: defaultZoom }, { duration: motionDuration(300) });
   }
 
   /** Convert a viewport (client) point to flow coordinates. */
