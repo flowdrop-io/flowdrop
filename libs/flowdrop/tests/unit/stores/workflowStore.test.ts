@@ -182,6 +182,29 @@ describe('WorkflowStore', () => {
 
       expect(callback).toHaveBeenCalledWith(true);
     });
+
+    it('is clean again when undo or redo returns to the saved content', () => {
+      const callback = vi.fn();
+      fd.workflow.setOnDirtyStateChange(callback);
+      fd.workflow.initialize(createTestWorkflow({ nodes: [] }));
+
+      fd.workflow.addNode(createTestNode({ id: 'n1' }));
+      expect(fd.workflow.isDirty).toBe(true);
+      fd.historyBindings.undo();
+      expect(fd.workflow.isDirty).toBe(false);
+      expect(callback).toHaveBeenLastCalledWith(false);
+      fd.historyBindings.redo();
+      expect(fd.workflow.isDirty).toBe(true);
+
+      // After a save the saved content is the edited one; the revision and
+      // permissions the server returns are not content.
+      fd.workflow.acknowledgeServer({ revision: 'r2', can: { save: true } });
+      fd.workflow.markAsSaved();
+      fd.historyBindings.undo();
+      expect(fd.workflow.isDirty).toBe(true);
+      fd.historyBindings.redo();
+      expect(fd.workflow.isDirty).toBe(false);
+    });
   });
 
   describe('node operations', () => {

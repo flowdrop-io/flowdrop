@@ -223,6 +223,17 @@ export class WorkflowStore {
    */
   #savedVersion = $state<number>(0);
 
+  /** The saved (or loaded) workflow's content key; null when unknown. */
+  #savedContent: string | null = null;
+
+  /** History equality excludes transient workflow and server bookkeeping. */
+  #content(workflow: Workflow): string {
+    const { metadata, revision, can, ...content } = workflow;
+    const { updatedAt, version, versionId, updateNumber, ...stableMetadata } = (metadata ??
+      {}) as Partial<WorkflowMetadata> & { version?: string };
+    return JSON.stringify({ ...content, metadata: stableMetadata });
+  }
+
   /** Callback for dirty state changes — set by the App component. */
   #onDirtyStateChange: ((isDirty: boolean) => void) | null = null;
 
@@ -489,6 +500,10 @@ export class WorkflowStore {
    */
   markAsSaved(version?: number): void {
     const wasDirty = this.#editVersion !== this.#savedVersion;
+    this.#savedContent =
+      this.#workflow && (version === undefined || version === this.#editVersion)
+        ? this.#content(this.#workflow)
+        : null;
     this.#savedVersion = Math.min(version ?? this.#editVersion, this.#editVersion);
     const isDirty = this.#editVersion !== this.#savedVersion;
     if (wasDirty && !isDirty) this.#emitDirty(false);
@@ -628,6 +643,7 @@ export class WorkflowStore {
     // Reset version counters — workflow is "clean" after initialization
     this.#editVersion = 0;
     this.#savedVersion = 0;
+    this.#savedContent = this.#content(workflow);
     this.#emitDirty(false);
     // Initialize history with the loaded workflow
     this.#history.initialize(workflow);
@@ -660,6 +676,11 @@ export class WorkflowStore {
     workflow = normalizeWorkflowMetadata(workflow);
     this.#workflow = workflow;
     this.#bumpVersion();
+    // Undo or redo back to the saved content leaves the workflow clean.
+    if (this.#savedContent !== null && this.#content(workflow) === this.#savedContent) {
+      this.#savedVersion = this.#editVersion;
+      this.#emitDirty(false);
+    }
     this.#notifyWorkflowChange('metadata');
     this.#restoringFromHistory = false;
   }
