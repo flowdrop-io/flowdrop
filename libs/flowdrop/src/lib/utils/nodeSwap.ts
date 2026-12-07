@@ -389,6 +389,17 @@ export function executeSwap(
     newMetadata.configSchema,
     newMetadata.config
   );
+  // A key the preview resets (for example "Use default" in the swap panel)
+  // takes the new node's default instead of the carried value.
+  for (const key of preview.configReset) {
+    if (key in mappedConfig) {
+      const providedDefault = newMetadata.config?.[key];
+      mappedConfig[key] =
+        providedDefault !== undefined
+          ? providedDefault
+          : newMetadata.configSchema?.properties?.[key]?.default;
+    }
+  }
 
   // Build the new node
   const extensions: NodeExtensions = {

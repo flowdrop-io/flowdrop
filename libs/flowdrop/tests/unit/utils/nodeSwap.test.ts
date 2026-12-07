@@ -1602,3 +1602,63 @@ describe('validateSwapResult', () => {
     expect(validation.error).toContain('Duplicate edge');
   });
 });
+
+// =========================================================================
+// "Use default" in the swap panel reaches the swapped node
+// =========================================================================
+
+describe('interactive swap configuration', () => {
+  const step = (id: string, plugin: string): NodeMetadata => ({
+    ...calculatorNode,
+    id,
+    node_type_id: id,
+    name: plugin,
+    configSchema: {
+      type: 'object',
+      properties: {
+        plugin: { type: 'string', title: 'Plugin ID', default: plugin },
+        delimiter: { type: 'string', title: 'Delimiter', default: ',' }
+      }
+    }
+  });
+  const callback = step('process_callback', 'callback');
+  const explode = step('process_explode', 'explode');
+
+  it('"Use default" resets the key to the new node default; other keys carry over', () => {
+    const old = makeNode('process_callback.1', callback, { plugin: 'callback', delimiter: ';' });
+    const state = computeInteractiveState(old, explode, [], [old]);
+    const plugin = state.configMappings.find((m) => m.key === 'plugin');
+    expect(plugin?.carryOver).toBe(true);
+    if (plugin) plugin.carryOver = false;
+
+    const preview = buildSwapPreviewFromState(state, []);
+    expect(preview.configReset).toEqual(['plugin']);
+    const result = executeSwap(old, explode, preview, [old], []);
+    const swapped = result.updatedNodes.find((n) => n.id === state.newNodeId);
+    expect(swapped?.data.config).toEqual({ plugin: 'explode', delimiter: ';' });
+  });
+
+  it('a complex value the panel shows as "will use default" takes the default', () => {
+    const withMap = (meta: NodeMetadata): NodeMetadata => ({
+      ...meta,
+      configSchema: {
+        type: 'object',
+        properties: {
+          ...meta.configSchema?.properties,
+          map: { type: 'object', title: 'Map', default: { a: 'b' } }
+        }
+      }
+    });
+    const from = withMap(callback);
+    const to = withMap(explode);
+    const old = makeNode('process_callback.1', from, { plugin: 'callback', map: { x: 'y' } });
+    const state = computeInteractiveState(old, to, [], [old]);
+    expect(state.configMappings.find((m) => m.key === 'map')?.isFlat).toBe(false);
+
+    const preview = buildSwapPreviewFromState(state, []);
+    expect(preview.configReset).toContain('map');
+    const result = executeSwap(old, to, preview, [old], []);
+    const swapped = result.updatedNodes.find((n) => n.id === state.newNodeId);
+    expect(swapped?.data.config.map).toEqual({ a: 'b' });
+  });
+});
