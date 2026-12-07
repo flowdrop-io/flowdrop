@@ -2183,7 +2183,8 @@
     pointer-events: all;
   }
 
-  :global(.flowdrop-workflow-editor .svelte-flow__edge path) {
+  /* The invisible hit path keeps its interactionWidth (stroke-width attribute). */
+  :global(.flowdrop-workflow-editor .svelte-flow__edge path:not(.svelte-flow__edge-interaction)) {
     stroke-width: 2 !important;
   }
 
@@ -2192,7 +2193,9 @@
     stroke-width: 3 !important;
   }
 
-  :global(.flowdrop-workflow-editor .svelte-flow__edge:hover path) {
+  :global(
+    .flowdrop-workflow-editor .svelte-flow__edge:hover path:not(.svelte-flow__edge-interaction)
+  ) {
     stroke-width: 3 !important;
   }
 
@@ -2209,7 +2212,9 @@
     filter: drop-shadow(0 0 4px color-mix(in srgb, var(--fd-primary) 50%, transparent));
   }
 
-  :global(.flowdrop-workflow-editor .svelte-flow__edge.selected path) {
+  :global(
+    .flowdrop-workflow-editor .svelte-flow__edge.selected path:not(.svelte-flow__edge-interaction)
+  ) {
     stroke-width: 3 !important;
   }
 
