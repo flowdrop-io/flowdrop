@@ -688,12 +688,13 @@ export class WorkflowStore {
     this.#restoringFromHistory = true;
     workflow = normalizeWorkflowMetadata(workflow);
     this.#workflow = workflow;
-    this.#bumpVersion();
+    // Decide clean/dirty before bumping, so the host sees one flip at most.
+    const wasDirty = this.isDirty;
+    const clean = this.#savedContent !== null && this.#contentKey(workflow) === this.#savedContent;
+    this.#editVersion++;
     // Back on the saved content: the document is clean, whatever the edit count.
-    if (this.#savedContent !== null && this.#contentKey(workflow) === this.#savedContent) {
-      this.#savedVersion = this.#editVersion;
-      this.#emitDirty(false);
-    }
+    if (clean) this.#savedVersion = this.#editVersion;
+    if (wasDirty !== this.isDirty) this.#emitDirty(this.isDirty);
     this.#notifyWorkflowChange('metadata');
     this.#restoringFromHistory = false;
   }

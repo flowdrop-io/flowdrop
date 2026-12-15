@@ -237,6 +237,20 @@ describe('WorkflowStore', () => {
         expect(fd.workflow.isDirty).toBe(true);
       });
 
+      it('does not flash dirty when a restore lands on equal saved content', () => {
+        const callback = vi.fn();
+        fd.workflow.initialize(createTestWorkflow({ nodes: [] }));
+        fd.workflow.addNode(createTestNode({ id: 'n1' }));
+        fd.workflow.batchUpdate({});
+        fd.workflow.markAsSaved();
+        fd.workflow.setOnDirtyStateChange(callback);
+        callback.mockClear();
+
+        fd.historyBindings.undo();
+        expect(fd.workflow.isDirty).toBe(false);
+        expect(callback.mock.calls).toEqual([]);
+      });
+
       it('does not trust the loaded content once an older version was saved', () => {
         fd.workflow.initialize(createTestWorkflow({ nodes: [] }));
         fd.workflow.addNode(createTestNode({ id: 'n1' }));
