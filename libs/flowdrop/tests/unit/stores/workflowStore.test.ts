@@ -182,6 +182,57 @@ describe('WorkflowStore', () => {
 
       expect(callback).toHaveBeenCalledWith(true);
     });
+
+    describe('history back to the saved content', () => {
+      it('is clean after an edit is undone, and dirty again after redo', () => {
+        const callback = vi.fn();
+        fd.workflow.setOnDirtyStateChange(callback);
+        fd.workflow.initialize(createTestWorkflow({ nodes: [] }));
+
+        fd.workflow.addNode(createTestNode({ id: 'n1' }));
+        expect(fd.workflow.isDirty).toBe(true);
+
+        fd.historyBindings.undo();
+        expect(fd.workflow.isDirty).toBe(false);
+        expect(callback).toHaveBeenLastCalledWith(false);
+
+        fd.historyBindings.redo();
+        expect(fd.workflow.isDirty).toBe(true);
+        expect(callback).toHaveBeenLastCalledWith(true);
+      });
+
+      it('compares against the saved content, not the loaded one, after a save', () => {
+        fd.workflow.initialize(createTestWorkflow({ nodes: [] }));
+        fd.workflow.addNode(createTestNode({ id: 'n1' }));
+        fd.workflow.markAsSaved();
+
+        fd.historyBindings.undo();
+        expect(fd.workflow.isDirty).toBe(true);
+        fd.historyBindings.redo();
+        expect(fd.workflow.isDirty).toBe(false);
+      });
+
+      it('ignores bookkeeping the server or a save rewrites', () => {
+        fd.workflow.initialize({ ...createTestWorkflow({ nodes: [] }), revision: 'r1' });
+        fd.workflow.addNode(createTestNode({ id: 'n1' }));
+        fd.workflow.acknowledgeServer({ revision: 'r2', can: { save: true } });
+
+        fd.historyBindings.undo();
+        expect(fd.workflow.isDirty).toBe(false);
+      });
+
+      it('does not trust the loaded content once an older version was saved', () => {
+        fd.workflow.initialize(createTestWorkflow({ nodes: [] }));
+        fd.workflow.addNode(createTestNode({ id: 'n1' }));
+        const saved = fd.workflow.editVersion;
+        fd.workflow.addNode(createTestNode({ id: 'n2' }));
+        fd.workflow.markAsSaved(saved);
+
+        fd.historyBindings.undo();
+        fd.historyBindings.undo();
+        expect(fd.workflow.isDirty).toBe(true);
+      });
+    });
   });
 
   describe('node operations', () => {

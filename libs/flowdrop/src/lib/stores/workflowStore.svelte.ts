@@ -223,6 +223,13 @@ export class WorkflowStore {
    */
   #savedVersion = $state<number>(0);
 
+  /**
+   * Content key of the saved (or loaded) workflow, so a history restore that
+   * lands on it is clean again. Null when unknown (an older version was saved):
+   * the marker then stays on. Plain field: nothing renders from it.
+   */
+  #savedContent: string | null = null;
+
   /** Callback for dirty state changes — set by the App component. */
   #onDirtyStateChange: ((isDirty: boolean) => void) | null = null;
 
@@ -488,6 +495,10 @@ export class WorkflowStore {
    * marked saved. Without it, the current version is taken.
    */
   markAsSaved(version?: number): void {
+    this.#savedContent =
+      this.#workflow && (version === undefined || version === this.#editVersion)
+        ? this.#contentKey(this.#workflow)
+        : null;
     const wasDirty = this.#editVersion !== this.#savedVersion;
     this.#savedVersion = Math.min(version ?? this.#editVersion, this.#editVersion);
     const isDirty = this.#editVersion !== this.#savedVersion;
@@ -559,6 +570,23 @@ export class WorkflowStore {
     }
   }
 
+  /**
+   * The workflow's content as a string, without bookkeeping that edits, saves
+   * and the server rewrite: `updatedAt`, `versionId`, `updateNumber`, `revision`
+   * and `can`. Key order can only make two equal contents differ, which leaves
+   * the unsaved marker on (the safe side).
+   */
+  #contentKey(workflow: Workflow): string {
+    const { metadata, revision: _revision, can: _can, ...content } = workflow;
+    const {
+      updatedAt: _updatedAt,
+      versionId: _versionId,
+      updateNumber: _updateNumber,
+      ...stableMetadata
+    } = metadata ?? ({} as Partial<Workflow['metadata']>);
+    return JSON.stringify({ ...content, metadata: stableMetadata });
+  }
+
   /** Tell the host the dirty state changed, unless the callbacks are muted. */
   #emitDirty(isDirty: boolean): void {
     if (this.#muted === 0) this.#onDirtyStateChange?.(isDirty);
@@ -628,6 +656,7 @@ export class WorkflowStore {
     // Reset version counters — workflow is "clean" after initialization
     this.#editVersion = 0;
     this.#savedVersion = 0;
+    this.#savedContent = this.#contentKey(workflow);
     this.#emitDirty(false);
     // Initialize history with the loaded workflow
     this.#history.initialize(workflow);
@@ -660,6 +689,11 @@ export class WorkflowStore {
     workflow = normalizeWorkflowMetadata(workflow);
     this.#workflow = workflow;
     this.#bumpVersion();
+    // Back on the saved content: the document is clean, whatever the edit count.
+    if (this.#savedContent !== null && this.#contentKey(workflow) === this.#savedContent) {
+      this.#savedVersion = this.#editVersion;
+      this.#emitDirty(false);
+    }
     this.#notifyWorkflowChange('metadata');
     this.#restoringFromHistory = false;
   }
@@ -892,6 +926,7 @@ export class WorkflowStore {
     this.#workflow = null;
     this.#editVersion = 0;
     this.#savedVersion = 0;
+    this.#savedContent = null;
     this.#history.clear();
     this.#emitDirty(false);
   }
