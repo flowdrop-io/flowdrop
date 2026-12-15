@@ -5,6 +5,7 @@
 -->
 
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { useSvelteFlow, useStore } from '@xyflow/svelte';
   import { useNodesInitialized } from '@xyflow/svelte';
   import { boundsWithTags, fitPadding, motionDuration, type FitBox } from '../utils/canvasFit.js';
@@ -42,6 +43,37 @@
     deleteElements
   } = useSvelteFlow();
 
+  // The zoom a running viewport animation is heading to (`target`; `null` when a fit or focus ends
+  // at an unknown zoom), valid until `until`. Expires by time, not by the xyflow promise: that one
+  // resolves only when the transition ends, never when the person interrupts it.
+  let pendingView: { target: number | null; until: number } | undefined;
+  let panTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+  function pending(): { target: number | null; until: number } | undefined {
+    if (pendingView && now() >= pendingView.until) pendingView = undefined;
+    return pendingView;
+  }
+
+  /** Remember where a viewport call is heading while its animation (`duration` ms) runs. */
+  function trackView(target: number | null, duration: number): void {
+    clearTimeout(panTimer);
+    panTimer = undefined;
+    pendingView = duration > 0 ? { target, until: now() + duration } : undefined;
+  }
+
+  onDestroy(() => clearTimeout(panTimer));
+
+  /** The zoom after a step of `factor`, from where a running zoom is heading, within the limits. */
+  function steppedZoom(factor: number): number | null {
+    const running = pending();
+    const base = running ? running.target : getViewport().zoom;
+    if (base == null) return null;
+    const { minZoom, maxZoom } = flowStore as { minZoom?: number; maxZoom?: number };
+    return Math.min(maxZoom ?? Infinity, Math.max(minZoom ?? 0, base * factor));
+  }
+
   /**
    * Fit the graph and its interface tags into the part of the canvas an open
    * sheet leaves free. Own bounds + `fitBounds`, because `fitView` knows only
@@ -68,7 +100,9 @@
     // xyflow types `fitBounds` padding as a number, but it parses the same
     // padding object `fitView` takes (px, % and per-side values).
     const padding = fitPadding(fitInset?.() ?? 0) as unknown as number;
-    void fitBounds(bounds, { padding, duration: motionDuration(duration) });
+    const ms = motionDuration(duration);
+    trackView(null, ms);
+    void fitBounds(bounds, { padding, duration: ms });
   }
 
   // The initial fit, once per mount (the editor remounts this on a workflow swap).
@@ -84,34 +118,61 @@
    * tiny or cut off; asked for by a person (a message link), never by a run.
    */
   export function canvasFocusNode(nodeId: string): void {
-    void fitView({
-      nodes: [{ id: nodeId }],
-      padding: 0.6,
-      maxZoom: 1.25,
-      duration: motionDuration(300)
-    });
+    const ms = motionDuration(300);
+    trackView(null, ms);
+    void fitView({ nodes: [{ id: nodeId }], padding: 0.6, maxZoom: 1.25, duration: ms });
   }
 
   export function canvasZoomIn(): void {
-    zoomIn({ duration: motionDuration(300) });
+    const target = steppedZoom(1.2);
+    const ms = motionDuration(300);
+    trackView(target, ms);
+    void zoomIn({ duration: ms });
   }
 
   export function canvasZoomOut(): void {
-    zoomOut({ duration: motionDuration(300) });
+    const target = steppedZoom(1 / 1.2);
+    const ms = motionDuration(300);
+    trackView(target, ms);
+    void zoomOut({ duration: ms });
   }
 
   export function canvasZoomTo(level: number): void {
-    setZoom(level, { duration: motionDuration(300) });
+    const ms = motionDuration(300);
+    trackView(level, ms);
+    void setZoom(level, { duration: ms });
   }
 
   export function canvasPanTo(x: number, y: number): void {
-    // Panning keeps the zoom: xyflow's setCenter without a zoom jumps to maxZoom.
-    setCenter(x, y, { zoom: getViewport().zoom, duration: motionDuration(300) });
+    // Panning keeps the zoom: xyflow's setCenter without a zoom jumps to maxZoom. While a zoom
+    // animation runs the live zoom is only halfway, so pan to the zoom it is heading to; after a
+    // fit or focus (end zoom unknown) wait for it to land.
+    const running = pending();
+    if (running && running.target === null) {
+      // A fit or focus ends at a zoom we cannot know yet: pan once it has landed.
+      clearTimeout(panTimer);
+      panTimer = setTimeout(
+        () => {
+          panTimer = undefined;
+          canvasPanTo(x, y);
+        },
+        Math.max(0, running.until - now()) + 16
+      );
+      return;
+    }
+    clearTimeout(panTimer);
+    panTimer = undefined;
+    const zoom = running?.target ?? getViewport().zoom;
+    const ms = motionDuration(300);
+    trackView(zoom, ms);
+    void setCenter(x, y, { zoom, duration: ms });
   }
 
   export function canvasResetView(): void {
     const defaultZoom = getEditorSettings().defaultZoom;
-    setViewport({ x: 0, y: 0, zoom: defaultZoom }, { duration: motionDuration(300) });
+    const ms = motionDuration(300);
+    trackView(defaultZoom, ms);
+    void setViewport({ x: 0, y: 0, zoom: defaultZoom }, { duration: ms });
   }
 
   /** Convert a viewport (client) point to flow coordinates. */
