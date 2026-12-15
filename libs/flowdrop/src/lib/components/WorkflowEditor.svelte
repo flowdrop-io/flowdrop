@@ -259,6 +259,12 @@
   // not 'edit', also when this editor is mounted without App.
   onDestroy(fd.provideReadOnly(() => !hostEditable));
   const canvasEditable = $derived(hostEditable && !fd.lock.isLocked);
+  // Double-click zoom follows canvasEditable. xyflow shields only draggable
+  // nodes (class `nopan`) from it; on a node that is not draggable, d3-zoom
+  // zooms and stops the event, so the node's double-click (open its config)
+  // never runs. Read-only and locked canvases zoom with the controls instead.
+  // For the same reason the corner control has no lock (`showLock`): it made
+  // nodes undraggable behind our props.
 
   // Canvas grid pattern, supplied by the active theme's config.canvas.grid
   // (App passes it down). BackgroundVariant's enum values are the same strings
@@ -1996,6 +2002,7 @@
             colorMode={getResolvedTheme() as ColorMode}
             fitViewOptions={{ padding: CANVAS_FIT_PADDING }}
             nodesDraggable={canvasEditable}
+            zoomOnDoubleClick={canvasEditable}
             nodesConnectable={canvasEditable}
             elementsSelectable={canvasEditable || fd.lock.isLocked}
             deleteKey={canvasEditable ? undefined : null}

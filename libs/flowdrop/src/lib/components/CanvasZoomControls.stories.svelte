@@ -41,7 +41,7 @@
     docs: {
       description: {
         story:
-          'The bottom-left corner of an editable canvas: zoom in and out, fit, lock, Tidy up, and how much is on the canvas. Hover the count for the number of connections.'
+          'The bottom-left corner of an editable canvas: zoom in and out, fit, Tidy up, and how much is on the canvas. Hover the count for the number of connections.'
       }
     }
   }}

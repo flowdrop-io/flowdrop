@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Double-clicking a node opens its config again on a canvas that cannot be edited.** It zoomed the canvas
+  instead. This happened with `mode="readonly"` or `mode="locked"` and with a lock on the instance (2.18.0):
+  the canvas took the double-click for its own zoom and the node never saw it. Double-click zoom is now off
+  while the canvas cannot be edited; the zoom buttons and the scroll wheel still zoom.
+
+### Removed
+
+- **The lock button in the canvas's corner control.** It was xyflow's interactivity toggle, easy to press by
+  mistake, and it set nodes undraggable behind the editor's back, so the same double-click zoomed. To make a
+  canvas read-only, use `mode` or a lock on the instance.
+
 ## [2.19.1] - 2026-11-21
 
 ### Fixed

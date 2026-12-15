@@ -85,6 +85,36 @@ test.describe('Editor lock', () => {
     expect(saved).toBe(false);
   });
 
+  for (const query of ['lock=1', 'mode=locked', 'mode=readonly']) {
+    test(`double-clicking a node opens its config and does not zoom (${query})`, async ({
+      page
+    }) => {
+      await page.goto(`/test/editor?${query}`);
+      await page.waitForSelector('[data-testid="editor-test"]', { timeout: 15000 });
+      await waitForEditor(page);
+      await page.waitForSelector('.svelte-flow__node', { timeout: 15000 });
+      await waitForSidebar(page);
+
+      const viewport = page.locator('.svelte-flow__viewport');
+      const before = await viewport.evaluate((el) => (el as HTMLElement).style.transform);
+      const box = await page.locator('.svelte-flow__node').first().boundingBox();
+      if (!box) throw new Error('node has no box');
+      await page.mouse.dblclick(box.x + box.width / 2, box.y + 20);
+
+      await expect(page.locator('.config-panel').first()).toBeVisible({ timeout: 5000 });
+      expect(await viewport.evaluate((el) => (el as HTMLElement).style.transform)).toBe(before);
+    });
+  }
+
+  test('the corner control has no lock, so nodes stay draggable while editing', async ({
+    page
+  }) => {
+    await gotoEditor(page);
+    await expect(page.locator('.svelte-flow__controls')).toBeVisible();
+    await expect(page.locator('.svelte-flow__controls-interactive')).toHaveCount(0);
+    await expect(page.locator('.svelte-flow__node').first()).toHaveClass(/nopan/);
+  });
+
   test('an action reaches the host, and removing the lock restores editing', async ({ page }) => {
     await gotoLocked(page);
 

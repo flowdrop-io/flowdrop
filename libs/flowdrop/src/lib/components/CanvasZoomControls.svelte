@@ -1,6 +1,6 @@
 <!--
   @component
-  The corner control of the canvas: zoom in, zoom out, fit the view, lock, the "Tidy up" broom (when the canvas
+  The corner control of the canvas: zoom in, zoom out, fit the view, the "Tidy up" broom (when the canvas
   offers it) and a read-only count of what is on the canvas ("6 nodes").
 
   The full "6 nodes · 6 connections" is the count's title and accessible name. A cycle warning appears next to the
@@ -54,6 +54,7 @@
 <Panel position="bottom-left" class="fd-canvas-floats">
   <Controls
     orientation="horizontal"
+    showLock={false}
     fitViewOptions={{ padding: CANVAS_FIT_PADDING }}
     onclickcapture={takeFitClick}
   >
