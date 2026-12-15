@@ -828,7 +828,9 @@
     border-radius: var(--fd-radius-md);
   }
 
-  :global(.flowdrop-navbar .flowdrop-navbar__primary-action:hover:not([aria-disabled='true'])) {
+  :global(
+    .flowdrop-navbar .flowdrop-navbar__primary-action:hover:not(:where([aria-disabled='true']))
+  ) {
     background-color: var(--fd-navbar-action-hover-bg);
     color: var(--fd-navbar-action-fg);
   }
@@ -1055,7 +1057,9 @@
     border-color: var(--fd-primary);
   }
 
-  :global(.flowdrop-navbar .flowdrop-navbar__action--primary:hover:not([aria-disabled='true'])) {
+  :global(
+    .flowdrop-navbar .flowdrop-navbar__action--primary:hover:not(:where([aria-disabled='true']))
+  ) {
     background-color: var(--fd-primary-hover);
     border-color: var(--fd-primary-hover);
     color: var(--fd-primary-foreground);
@@ -1067,7 +1071,9 @@
     border-color: var(--fd-border-strong);
   }
 
-  :global(.flowdrop-navbar .flowdrop-navbar__action--secondary:hover:not([aria-disabled='true'])) {
+  :global(
+    .flowdrop-navbar .flowdrop-navbar__action--secondary:hover:not(:where([aria-disabled='true']))
+  ) {
     background-color: var(--fd-secondary-hover);
     color: var(--fd-foreground);
   }
@@ -1078,7 +1084,9 @@
     border-color: var(--fd-border-strong);
   }
 
-  :global(.flowdrop-navbar .flowdrop-navbar__action--outline:hover:not([aria-disabled='true'])) {
+  :global(
+    .flowdrop-navbar .flowdrop-navbar__action--outline:hover:not(:where([aria-disabled='true']))
+  ) {
     background-color: var(--fd-muted);
     color: var(--fd-foreground);
     border-color: var(--fd-muted-foreground);
