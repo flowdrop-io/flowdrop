@@ -215,9 +215,13 @@ describe('WorkflowStore', () => {
       it('ignores bookkeeping the server or a save rewrites', () => {
         fd.workflow.initialize({ ...createTestWorkflow({ nodes: [] }), revision: 'r1' });
         fd.workflow.addNode(createTestNode({ id: 'n1' }));
+        const v = fd.workflow.editVersion;
         fd.workflow.acknowledgeServer({ revision: 'r2', can: { save: true } });
+        fd.workflow.markAsSaved(v);
 
         fd.historyBindings.undo();
+        expect(fd.workflow.isDirty).toBe(true);
+        fd.historyBindings.redo();
         expect(fd.workflow.isDirty).toBe(false);
       });
 
