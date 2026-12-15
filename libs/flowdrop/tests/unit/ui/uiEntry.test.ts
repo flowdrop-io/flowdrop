@@ -18,6 +18,7 @@ import type {
 } from '$lib/ui/index.js';
 
 const EXPORTS = [
+  'ActionLink',
   'Button',
   'Card',
   'Checkbox',

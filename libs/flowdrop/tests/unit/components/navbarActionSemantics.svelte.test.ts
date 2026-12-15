@@ -110,7 +110,7 @@ describe('Navbar action semantics', () => {
     expect(onSave).toHaveBeenCalledTimes(2);
   });
 
-  it('does not run a disabled action and keeps it focusable', () => {
+  it('does not run a disabled action, which stays focusable and carries aria-disabled', () => {
     const onSave = vi.fn();
     const target = mountActions([
       { label: 'Save', href: '/save', onclick: onSave, disabled: true }
@@ -119,6 +119,13 @@ describe('Navbar action semantics', () => {
       expect(save.tagName).toBe('BUTTON');
       expect(save.getAttribute('aria-disabled')).toBe('true');
       expect(save.hasAttribute('disabled')).toBe(false);
+      // The disabled style hangs on `button.<action class>[aria-disabled='true']`.
+      expect(
+        save.matches("button.flowdrop-navbar__action[aria-disabled='true']") ||
+          save.matches("button.flowdrop-navbar__primary-action[aria-disabled='true']")
+      ).toBe(true);
+      save.focus();
+      expect(document.activeElement).toBe(save);
       save.click();
     }
     expect(onSave).not.toHaveBeenCalled();
@@ -126,30 +133,7 @@ describe('Navbar action semantics', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
-  it("does not navigate for href '#' or ''", () => {
-    for (const href of ['#', '']) {
-      const onSave = vi.fn();
-      const target = mountActions([{ label: 'Save', href, onclick: onSave }]);
-      for (const save of firstActions(target)) save.click();
-      expect(onSave).toHaveBeenCalledTimes(2);
-      unmount(app!);
-      app = null;
-      document.body.innerHTML = '';
-    }
-    expect(assign).not.toHaveBeenCalled();
-    expect(open).not.toHaveBeenCalled();
-  });
-
-  it('does not navigate when the handler prevents default', () => {
-    const target = mountActions([
-      { label: 'Save', href: '#save', onclick: (e: Event) => e.preventDefault() },
-      { label: 'Go', href: '/go', onclick: (e: Event) => e.preventDefault() }
-    ]);
-    for (const el of target.querySelectorAll<HTMLElement>('button')) el.click();
-    expect(assign).not.toHaveBeenCalled();
-  });
-
-  it('follows a real href after the handler when it did not prevent default', () => {
+  it('hands the href to the action, which follows it after the handler', () => {
     const order: string[] = [];
     assign.mockImplementation(() => order.push('assign'));
     const target = mountActions([
@@ -160,7 +144,7 @@ describe('Navbar action semantics', () => {
     expect(assign).toHaveBeenCalledWith('/go');
   });
 
-  it('opens an external action in a new tab with noopener', () => {
+  it('hands external to the action, which opens a new tab with noopener', () => {
     const target = mountActions([
       { label: 'Docs', href: 'https://example.com/d', external: true, onclick: vi.fn() }
     ]);

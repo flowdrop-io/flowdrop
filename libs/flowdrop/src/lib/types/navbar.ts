@@ -3,7 +3,10 @@ import type { Component } from 'svelte';
 /**
  * Navbar action button configuration.
  *
- * Rendered as a link by `<Navbar>` and the mount functions that wrap it.
+ * Rendered by `<Navbar>` and the mount functions that wrap it. An action with an
+ * `onclick` is a `<button>`: after the handler it follows `href` unless the
+ * handler called `preventDefault()` (`''` and `'#'` go nowhere). An action
+ * without an `onclick` is a plain link to `href`.
  */
 export interface NavbarAction {
   label: string;
@@ -17,7 +20,10 @@ export interface NavbarAction {
    * the Save shortcut.
    */
   disabled?: boolean;
-  /** If true, opens link in new tab with `rel="noopener noreferrer"`. */
+  /**
+   * If true, `href` opens in a new tab with `noopener noreferrer` (a link
+   * gets `target="_blank"`; a button action uses `window.open`).
+   */
   external?: boolean;
   /**
    * Optional group label. Items sharing the same `group` cluster together

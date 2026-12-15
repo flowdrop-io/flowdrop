@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`ActionLink` primitive** (`@flowdrop/flowdrop/ui`): an action that is a `<button>` when it has an
+  `onclick` and a link otherwise, with the same look either way. The navbar's actions use it.
+
 ### Fixed
 
 - **Double-clicking a node opens its config again on a canvas that cannot be edited.** It zoomed the canvas

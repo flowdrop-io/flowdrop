@@ -21,6 +21,7 @@
   import SettingsModal from './SettingsModal.svelte';
   import Menu from './primitives/Menu.svelte';
   import Button from './primitives/Button.svelte';
+  import ActionLink from './primitives/ActionLink.svelte';
   import type { SettingsCategory } from '$lib/types/settings.js';
   import type { NavbarAction, NavbarBranding } from '$lib/types/navbar.js';
   import { m } from '$lib/messages/index.js';
@@ -223,19 +224,6 @@
     after?.();
   }
 
-  /**
-   * An action with an onclick is a real button, so the browser no longer follows
-   * its href. Keep what the old link did: after the handler, go to the href
-   * unless the handler cancelled the event. '' and '#' mean "no destination".
-   */
-  function runButton(action: NavbarAction, event: MouseEvent): void {
-    run(action, event);
-    const href = action.href;
-    if (action.disabled || event.defaultPrevented || !href || href === '#') return;
-    if (action.external) window.open(href, '_blank', 'noopener,noreferrer');
-    else window.location.assign(href);
-  }
-
   // Cmd/Ctrl+, opens the full settings dialog, as in most desktop apps.
   $effect(() => {
     if (!showSettings) return;
@@ -258,7 +246,16 @@
 </script>
 
 {#snippet taskAction(action: NavbarAction, cls: string, unsaved: boolean)}
-  {#snippet content()}
+  <ActionLink
+    href={action.href}
+    onclick={action.onclick}
+    disabled={action.disabled}
+    external={action.external}
+    class="{cls} flowdrop-navbar__action--{action.variant || 'primary'}"
+    data-dirty={unsaved ? 'true' : undefined}
+    title={unsaved ? actionName(action, true) : undefined}
+    ariaLabel={actionName(action, unsaved)}
+  >
     {#if action.icon}
       <span class="flowdrop-navbar__action-icon">
         <Icon icon={action.icon} class="w-4 h-4" />
@@ -268,34 +265,7 @@
     {#if unsaved}
       <span class="flowdrop-navbar__dirty-dot" aria-hidden="true"></span>
     {/if}
-  {/snippet}
-  {#if action.onclick}
-    <button
-      type="button"
-      class="{cls} flowdrop-navbar__action--{action.variant || 'primary'}"
-      data-dirty={unsaved ? 'true' : undefined}
-      title={unsaved ? actionName(action, true) : undefined}
-      aria-label={actionName(action, unsaved)}
-      aria-disabled={action.disabled ? 'true' : undefined}
-      onclick={(e) => runButton(action, e)}
-    >
-      {@render content()}
-    </button>
-  {:else}
-    <a
-      href={action.href}
-      class="{cls} flowdrop-navbar__action--{action.variant || 'primary'}"
-      data-dirty={unsaved ? 'true' : undefined}
-      title={unsaved ? actionName(action, true) : undefined}
-      aria-label={actionName(action, unsaved)}
-      aria-disabled={action.disabled ? 'true' : undefined}
-      onclick={(e) => run(action, e)}
-      target={action.external ? '_blank' : undefined}
-      rel={action.external ? 'noopener noreferrer' : undefined}
-    >
-      {@render content()}
-    </a>
-  {/if}
+  </ActionLink>
 {/snippet}
 
 {#snippet menuLink(action: NavbarAction, close: () => void, icons: boolean, hint?: string)}
@@ -763,12 +733,6 @@
     font-weight: 600;
   }
 
-  .flowdrop-navbar__breadcrumb-icon {
-    width: 1rem;
-    height: 1rem;
-    flex-shrink: 0;
-  }
-
   .flowdrop-navbar__breadcrumb-text {
     white-space: nowrap;
   }
@@ -777,11 +741,6 @@
     display: flex;
     align-items: center;
     color: var(--fd-muted-foreground);
-  }
-
-  .flowdrop-navbar__breadcrumb-chevron {
-    width: 0.875rem;
-    height: 0.875rem;
   }
 
   .flowdrop-navbar__status-container {
@@ -845,7 +804,7 @@
     align-items: center;
   }
 
-  .flowdrop-navbar__primary-action {
+  .flowdrop-navbar :global(.flowdrop-navbar__primary-action) {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -864,25 +823,14 @@
   }
 
   /* No menu to split off (a single action): a whole button, all corners round. */
-  .flowdrop-navbar__primary-action:last-child {
+  .flowdrop-navbar :global(.flowdrop-navbar__primary-action:last-child) {
     border-right: 1px solid var(--fd-navbar-action-border);
     border-radius: var(--fd-radius-md);
   }
 
-  .flowdrop-navbar__primary-action:hover {
+  .flowdrop-navbar :global(.flowdrop-navbar__primary-action:hover) {
     background-color: var(--fd-navbar-action-hover-bg);
     color: var(--fd-navbar-action-fg);
-  }
-
-  /* The actions were styled for <a>; a <button> needs its UA look reset to match. */
-  button.flowdrop-navbar__action,
-  button.flowdrop-navbar__primary-action {
-    appearance: none;
-    margin: 0;
-    font-family: inherit;
-    line-height: inherit;
-    text-align: inherit;
-    cursor: pointer;
   }
 
   /* The Menu primitive renders these two inside its own scope, hence :global. */
@@ -977,7 +925,7 @@
     font-size: var(--fd-text-xs);
   }
 
-  /* The same row as a link, on a <button>. */
+  /* The same row as a link, on a native button. */
   :global(.flowdrop-navbar__dropdown-item--button .flowdrop-ui-button__label) {
     display: flex;
     flex: 1;
@@ -1088,7 +1036,7 @@
     cursor: not-allowed;
   }
 
-  .flowdrop-navbar__action {
+  .flowdrop-navbar :global(.flowdrop-navbar__action) {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -1101,62 +1049,62 @@
     border: 1px solid transparent;
   }
 
-  .flowdrop-navbar__action--primary {
+  .flowdrop-navbar :global(.flowdrop-navbar__action--primary) {
     background-color: var(--fd-primary);
     color: var(--fd-primary-foreground);
     border-color: var(--fd-primary);
   }
 
-  .flowdrop-navbar__action--primary:hover {
+  .flowdrop-navbar :global(.flowdrop-navbar__action--primary:hover) {
     background-color: var(--fd-primary-hover);
     border-color: var(--fd-primary-hover);
     color: var(--fd-primary-foreground);
   }
 
-  .flowdrop-navbar__action--secondary {
+  .flowdrop-navbar :global(.flowdrop-navbar__action--secondary) {
     background-color: var(--fd-secondary);
     color: var(--fd-secondary-foreground);
     border-color: var(--fd-border-strong);
   }
 
-  .flowdrop-navbar__action--secondary:hover {
+  .flowdrop-navbar :global(.flowdrop-navbar__action--secondary:hover) {
     background-color: var(--fd-secondary-hover);
     color: var(--fd-foreground);
   }
 
-  .flowdrop-navbar__action--outline {
+  .flowdrop-navbar :global(.flowdrop-navbar__action--outline) {
     background-color: transparent;
     color: var(--fd-foreground);
     border-color: var(--fd-border-strong);
   }
 
-  .flowdrop-navbar__action--outline:hover {
+  .flowdrop-navbar :global(.flowdrop-navbar__action--outline:hover) {
     background-color: var(--fd-muted);
     color: var(--fd-foreground);
     border-color: var(--fd-muted-foreground);
   }
 
-  .flowdrop-navbar__action--active {
+  .flowdrop-navbar :global(.flowdrop-navbar__action--active) {
     background-color: var(--fd-primary-muted);
     color: var(--fd-primary);
     border-color: var(--fd-primary);
   }
 
-  .flowdrop-navbar__action-icon {
+  .flowdrop-navbar :global(.flowdrop-navbar__action-icon) {
     display: flex;
     align-items: center;
   }
 
-  .flowdrop-navbar__action-icon :global(svg) {
+  .flowdrop-navbar :global(.flowdrop-navbar__action-icon svg) {
     width: 1rem;
     height: 1rem;
   }
 
-  .flowdrop-navbar__action-label {
+  .flowdrop-navbar :global(.flowdrop-navbar__action-label) {
     font-weight: 500;
   }
 
-  .flowdrop-navbar__dirty-dot {
+  .flowdrop-navbar :global(.flowdrop-navbar__dirty-dot) {
     width: 6px;
     height: 6px;
     border-radius: var(--fd-radius-full);
@@ -1203,26 +1151,6 @@
     transform: scale(0.95);
   }
 
-  .flowdrop-api-status {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.25rem 0.5rem;
-    border-radius: var(--fd-radius-md);
-    background-color: var(--fd-muted);
-  }
-
-  .flowdrop-api-status__indicator {
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
-    transition: background-color var(--fd-transition-normal);
-  }
-
-  .flowdrop-api-status__indicator--connected {
-    background-color: var(--fd-success);
-  }
-
   /* Responsive design */
   @media (max-width: 768px) {
     .flowdrop-navbar {
@@ -1263,11 +1191,11 @@
       display: flex;
     }
 
-    .flowdrop-navbar__action-label {
+    .flowdrop-navbar :global(.flowdrop-navbar__action-label) {
       display: none;
     }
 
-    .flowdrop-navbar__primary-action {
+    .flowdrop-navbar :global(.flowdrop-navbar__primary-action) {
       padding: 0.5rem;
       border-radius: var(--fd-radius-md) 0 0 var(--fd-radius-md);
     }

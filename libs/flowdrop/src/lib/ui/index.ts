@@ -47,6 +47,7 @@
 // Primitives
 // ============================================================================
 
+export { default as ActionLink } from '../components/primitives/ActionLink.svelte';
 export { default as Button } from '../components/primitives/Button.svelte';
 export { default as Card } from '../components/primitives/Card.svelte';
 export { default as Checkbox } from '../components/primitives/Checkbox.svelte';

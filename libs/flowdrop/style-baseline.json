@@ -45,7 +45,6 @@
     "font-size": 1
   },
   "src/lib/components/Navbar.svelte": {
-    "button": 1,
     "font-size": 3,
     "radius": 2
   },
