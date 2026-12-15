@@ -13,6 +13,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead. This happened with `mode="readonly"` or `mode="locked"` and with a lock on the instance (2.18.0):
   the canvas took the double-click for its own zoom and the node never saw it. Double-click zoom is now off
   while the canvas cannot be edited; the zoom buttons and the scroll wheel still zoom.
+- **Wires are easy to click again.** The editor's wire styles set a 2px stroke on xyflow's invisible 20px hit
+  path too, so clicking a wire, opening its menu or dropping onto it needed pixel-perfect aim. The hit path
+  keeps its width now. (#85)
+- **`canvasPanTo` keeps the current zoom.** Panning to a point (for example the console's `canvas pan`)
+  zoomed to the maximum, because no zoom was passed on. (#86)
+- **Fit, focus, zoom, pan and reset respect reduced motion.** They animated for 300ms even when the person
+  prefers reduced motion; now they are instant then. Tidy up no longer throws where `matchMedia` is missing,
+  as in some embedded browsers and test setups. (#89)
+- **Undo back to the saved state clears the unsaved marker.** A history restore counted as an edit, so undoing
+  (or redoing) back to what was saved still showed unsaved changes. A restore that lands on the saved content
+  is clean again; `updatedAt`, `versionId`, `updateNumber`, `revision` and `can` are not compared. (#88)
+- **"Use default" in the node swap panel takes effect.** The swap kept the old value of every shared config
+  key whatever the panel said. A flat key marked "Use default" now takes the new node type's default (its
+  provided config, then the schema default). Complex values (objects, arrays) are kept as they are, and the
+  panel now says "Kept as is" for them instead of "Complex value — will use default", which never happened.
+  The console's non-interactive swap uses the same code, so a key its preview lists as reset now really
+  resets. (#87)
+
+### Changed
+
+- **Navbar actions have an accessible name at every width, and actions that act are buttons.** At narrow
+  widths the labels are hidden, which left icon-only actions such as Save without a name. Every action now
+  has an `aria-label` that starts with its visible label and adds "Unsaved changes" while the marker shows.
+  An action with an `onclick` (such as Save) has `role="button"` and also activates on Space; actions without
+  one stay links. The markup is still an `<a>` and the API is unchanged, but tests and hosts that select Save
+  with `getByRole('link', { name: 'Save' })` need `getByRole('button', { name: /Save/ })`. (#90)
 
 ### Removed
 
