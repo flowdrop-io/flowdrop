@@ -181,6 +181,29 @@ describe('pan right after a zoom', () => {
     unmount(controller);
   });
 
+  it('a later focus replaces a pan waiting for an earlier one', () => {
+    fitView.mockReturnValue(never());
+    const controller = setup();
+    controller.canvasFocusNode('a');
+    controller.canvasPanTo(1, 2);
+    advance(50);
+    controller.canvasFocusNode('b');
+    advance(400);
+    expect(setCenter).not.toHaveBeenCalled();
+    unmount(controller);
+  });
+
+  it('a reset view replaces a pan waiting for a focus', () => {
+    fitView.mockReturnValue(never());
+    const controller = setup();
+    controller.canvasFocusNode('a');
+    controller.canvasPanTo(1, 2);
+    controller.canvasResetView();
+    advance(400);
+    expect(setCenter).not.toHaveBeenCalled();
+    unmount(controller);
+  });
+
   it('zoom in during a running zoom steps from its target with setZoom', () => {
     setZoom.mockReturnValue(never());
     const controller = setup();

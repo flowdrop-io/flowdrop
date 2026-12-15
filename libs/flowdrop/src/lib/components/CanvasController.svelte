@@ -116,6 +116,9 @@
     // xyflow types `fitBounds` padding as a number, but it parses the same
     // padding object `fitView` takes (px, % and per-side values).
     const padding = fitPadding(fitInset?.() ?? 0) as unknown as number;
+    // A call that sets the position replaces a pan still waiting for an earlier fit or focus.
+    clearTimeout(panTimer);
+    panTimer = undefined;
     const ms = motionDuration(duration);
     trackView(null, ms);
     void fitBounds(bounds, { padding, duration: ms });
@@ -134,6 +137,9 @@
    * tiny or cut off; asked for by a person (a message link), never by a run.
    */
   export function canvasFocusNode(nodeId: string): void {
+    // A call that sets the position replaces a pan still waiting for an earlier fit or focus.
+    clearTimeout(panTimer);
+    panTimer = undefined;
     const ms = motionDuration(300);
     trackView(null, ms);
     void fitView({ nodes: [{ id: nodeId }], padding: 0.6, maxZoom: 1.25, duration: ms });
@@ -179,6 +185,9 @@
   }
 
   export function canvasResetView(): void {
+    // A call that sets the position replaces a pan still waiting for an earlier fit or focus.
+    clearTimeout(panTimer);
+    panTimer = undefined;
     const defaultZoom = clampZoom(getEditorSettings().defaultZoom);
     const ms = motionDuration(300);
     trackView(defaultZoom, ms);
