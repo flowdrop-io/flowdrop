@@ -234,10 +234,6 @@
         {#each localState.configMappings as mapping (mapping.key)}
           <ConfigMappingRow {mapping} onToggle={handleConfigToggle} />
         {/each}
-
-        {#if localState.configMappings.some((m) => !m.isFlat)}
-          <div class="swap-editor__info-row">Dynamic port config will not be carried over.</div>
-        {/if}
       {/if}
     </div>
   {/if}
