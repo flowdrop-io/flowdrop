@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   path too, so clicking a wire, opening its menu or dropping onto it needed pixel-perfect aim. The hit path
   keeps its width now. (#85)
 - **`canvasPanTo` keeps the current zoom.** Panning to a point (for example the console's `canvas pan`)
-  zoomed to the maximum, because no zoom was passed on. (#86)
+  zoomed to the maximum, because no zoom was passed on. A pan sent while a zoom is still animating now ends
+  at the zoom that was asked for instead of cutting it short. (#86)
 - **Fit, focus, zoom, pan and reset respect reduced motion.** They animated for 300ms even when the person
   prefers reduced motion; now they are instant then. Tidy up no longer throws where `matchMedia` returns
   nothing, as in some embedded browsers and test setups. (#89)
@@ -29,16 +30,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   provided config, then the schema default). Complex values (objects, arrays) are kept as they are, and the
   panel now says "Kept as is" for them instead of "Complex value — will use default", which never happened.
   `performSwap` and `executeSwap` now apply a `reset` from `configOverrides` or from a swap strategy too,
-  complex values included, where before the old value was kept. (#87)
+  complex values included, where before the old value was kept. The panel says again that dynamic inputs,
+  outputs and branches are not carried over, now only when the old node has some. (#87)
 
 ### Changed
 
 - **Navbar actions have an accessible name at every width, and actions that act are buttons.** At narrow
   widths the labels are hidden, which left icon-only actions such as Save without a name. Every action now
   has an `aria-label` that starts with its visible label and adds "Unsaved changes" while the marker shows.
-  An action with an `onclick` (such as Save) has `role="button"` and also activates on Space; actions without
-  one stay links. The markup is still an `<a>` and the API is unchanged, but tests and hosts that select Save
-  with `getByRole('link', { name: 'Save' })` need `getByRole('button', { name: /Save/ })`. (#90)
+  An action with an `onclick` (such as Save) is now a `<button type="button">` instead of an `<a>`, so Enter
+  and Space work as on any button; after the handler it still goes to its `href` unless the handler calls
+  `preventDefault()` (`''` and `'#'` go nowhere). Actions without an `onclick` stay links. The API is
+  unchanged. (#90)
+
+  **Upgrading:** tests and host scripts that find Save as a link, such as
+  `getByRole('link', { name: 'Save' })` or `a.flowdrop-navbar__primary-action`, need
+  `getByRole('button', { name: /Save/ })` or `.flowdrop-navbar__primary-action`. A middle-click or
+  Cmd/Ctrl-click on such an action no longer opens its `href` in a new tab.
 
 ### Removed
 
