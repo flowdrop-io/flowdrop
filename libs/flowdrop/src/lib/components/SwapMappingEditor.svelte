@@ -7,6 +7,7 @@
 
 <script lang="ts">
   import type { InteractiveSwapState } from '../utils/nodeSwap.js';
+  import { droppedDynamicPortKeys } from '../utils/nodeSwap.js';
   import Icon from '@iconify/svelte';
   import { getNodeIcon } from '../utils/icons.js';
   import { getCategoryColorToken } from '../utils/colors.js';
@@ -60,6 +61,11 @@
     }
     return set;
   });
+
+  // Dynamic inputs, outputs and branches never become rows; say so when the old node has any.
+  let hasDroppedDynamicPorts = $derived(
+    droppedDynamicPortKeys(localState.oldNode.data.config).length > 0
+  );
 
   // Trivial swap: no connections and no config
   let isTrivial = $derived(connectionCount === 0 && localState.configMappings.length === 0);
@@ -175,9 +181,18 @@
     </div>
   </div>
 
+  {#snippet dynamicPortNote()}
+    {#if hasDroppedDynamicPorts}
+      <div class="swap-editor__info-row">
+        Dynamic inputs, outputs and branches are not carried over.
+      </div>
+    {/if}
+  {/snippet}
+
   {#if isTrivial}
     <div class="swap-editor__trivial">
       <p>No connections or config to map.</p>
+      {@render dynamicPortNote()}
     </div>
   {:else}
     <div class="swap-editor__content">
@@ -235,6 +250,8 @@
           <ConfigMappingRow {mapping} onToggle={handleConfigToggle} />
         {/each}
       {/if}
+
+      {@render dynamicPortNote()}
     </div>
   {/if}
 

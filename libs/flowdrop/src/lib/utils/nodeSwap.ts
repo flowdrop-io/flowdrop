@@ -189,6 +189,21 @@ export interface InteractiveSwapState {
 
 const DYNAMIC_PORT_KEYS = new Set(['dynamicInputs', 'dynamicOutputs', 'branches']);
 
+/**
+ * Dynamic port keys of a node config that hold a value and so are dropped by a
+ * swap. Empty arrays, empty objects, null and undefined do not count.
+ */
+export function droppedDynamicPortKeys(config: Record<string, unknown> | undefined): string[] {
+  if (!config) return [];
+  return [...DYNAMIC_PORT_KEYS].filter((key) => {
+    const value = config[key];
+    if (value === null || value === undefined) return false;
+    if (Array.isArray(value)) return value.length > 0;
+    if (typeof value === 'object') return Object.keys(value).length > 0;
+    return true;
+  });
+}
+
 // =========================================================================
 // Semver comparison
 // =========================================================================

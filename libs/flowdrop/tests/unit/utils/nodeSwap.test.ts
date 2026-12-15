@@ -14,6 +14,7 @@ import {
   validateSwapResult,
   executeSwap,
   mapConfig,
+  droppedDynamicPortKeys,
   getVersionUpgrade,
   compareSemver,
   SwapValidationError
@@ -1678,5 +1679,28 @@ describe('interactive swap configuration', () => {
     expect(preview.configCarriedOver).toContain('map');
     expect(preview.configReset).not.toContain('map');
     expect(config?.map).toEqual({ x: 'y' });
+  });
+});
+
+describe('droppedDynamicPortKeys', () => {
+  it('lists a dynamic port key that holds items', () => {
+    expect(droppedDynamicPortKeys({ branches: [{ name: 'a' }], other: 1 })).toEqual(['branches']);
+  });
+
+  it('lists every dynamic key that holds a value', () => {
+    expect(
+      droppedDynamicPortKeys({ dynamicInputs: [{ id: 'x' }], dynamicOutputs: { y: 1 } })
+    ).toEqual(['dynamicInputs', 'dynamicOutputs']);
+  });
+
+  it('does not list empty arrays, empty objects or null', () => {
+    expect(
+      droppedDynamicPortKeys({ branches: [], dynamicInputs: {}, dynamicOutputs: null })
+    ).toEqual([]);
+  });
+
+  it('does not list absent keys or an absent config', () => {
+    expect(droppedDynamicPortKeys({ label: 'x' })).toEqual([]);
+    expect(droppedDynamicPortKeys(undefined)).toEqual([]);
   });
 });
