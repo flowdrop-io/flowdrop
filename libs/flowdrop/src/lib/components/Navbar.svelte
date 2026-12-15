@@ -213,18 +213,6 @@
     return unsaved ? `${action.label}, ${nav.unsavedChanges}` : action.label;
   }
 
-  /**
-   * An action that acts (role="button") activates on Space as a button does:
-   * once, on key release, without repeating while held and without scrolling the
-   * page. Enter is left to the native link activation, which fires click once.
-   */
-  function actionKey(action: NavbarAction, event: KeyboardEvent): void {
-    if (event.key !== ' ' || !action.onclick) return;
-    event.preventDefault();
-    // A synthetic click takes the native path Enter takes: onclick, then href/target.
-    if (event.type === 'keyup' && !event.repeat) (event.currentTarget as HTMLElement).click();
-  }
-
   /** Run an action's handler, unless it is disabled (then the link goes nowhere). */
   function run(action: NavbarAction, event: Event, after?: () => void): void {
     if (action.disabled) {
@@ -233,6 +221,19 @@
     }
     action.onclick?.(event);
     after?.();
+  }
+
+  /**
+   * An action with an onclick is a real button, so the browser no longer follows
+   * its href. Keep what the old link did: after the handler, go to the href
+   * unless the handler cancelled the event. '' and '#' mean "no destination".
+   */
+  function runButton(action: NavbarAction, event: MouseEvent): void {
+    run(action, event);
+    const href = action.href;
+    if (action.disabled || event.defaultPrevented || !href || href === '#') return;
+    if (action.external) window.open(href, '_blank', 'noopener,noreferrer');
+    else window.location.assign(href);
   }
 
   // Cmd/Ctrl+, opens the full settings dialog, as in most desktop apps.
@@ -255,6 +256,47 @@
     navigationActions.length > 0 && navigationActions.every((a) => a.icon)
   );
 </script>
+
+{#snippet taskAction(action: NavbarAction, cls: string, unsaved: boolean)}
+  {#snippet content()}
+    {#if action.icon}
+      <span class="flowdrop-navbar__action-icon">
+        <Icon icon={action.icon} class="w-4 h-4" />
+      </span>
+    {/if}
+    <span class="flowdrop-navbar__action-label">{action.label}</span>
+    {#if unsaved}
+      <span class="flowdrop-navbar__dirty-dot" aria-hidden="true"></span>
+    {/if}
+  {/snippet}
+  {#if action.onclick}
+    <button
+      type="button"
+      class="{cls} flowdrop-navbar__action--{action.variant || 'primary'}"
+      data-dirty={unsaved ? 'true' : undefined}
+      title={unsaved ? actionName(action, true) : undefined}
+      aria-label={actionName(action, unsaved)}
+      aria-disabled={action.disabled ? 'true' : undefined}
+      onclick={(e) => runButton(action, e)}
+    >
+      {@render content()}
+    </button>
+  {:else}
+    <a
+      href={action.href}
+      class="{cls} flowdrop-navbar__action--{action.variant || 'primary'}"
+      data-dirty={unsaved ? 'true' : undefined}
+      title={unsaved ? actionName(action, true) : undefined}
+      aria-label={actionName(action, unsaved)}
+      aria-disabled={action.disabled ? 'true' : undefined}
+      onclick={(e) => run(action, e)}
+      target={action.external ? '_blank' : undefined}
+      rel={action.external ? 'noopener noreferrer' : undefined}
+    >
+      {@render content()}
+    </a>
+  {/if}
+{/snippet}
 
 {#snippet menuLink(action: NavbarAction, close: () => void, icons: boolean, hint?: string)}
   <a
@@ -402,31 +444,7 @@
       <div class="flowdrop-navbar__split-actions">
         {#each taskActions as action, index (action.label)}
           {@const unsaved = dirty && index === 0}
-          <a
-            href={action.href}
-            class="flowdrop-navbar__action flowdrop-navbar__action--{action.variant || 'primary'}"
-            data-dirty={unsaved ? 'true' : undefined}
-            title={unsaved ? actionName(action, true) : undefined}
-            aria-label={actionName(action, unsaved)}
-            role={action.onclick ? 'button' : undefined}
-            onkeydown={(e) => actionKey(action, e)}
-            onkeyup={(e) => actionKey(action, e)}
-            aria-disabled={action.disabled ? 'true' : undefined}
-            onclick={(e) => run(action, e)}
-            target={action.external ? '_blank' : undefined}
-            rel={action.external ? 'noopener noreferrer' : undefined}
-          >
-            {#if action.icon}
-              <span class="flowdrop-navbar__action-icon">
-                <Icon icon={action.icon} class="w-4 h-4" />
-              </span>
-            {/if}
-            <span class="flowdrop-navbar__action-label">{action.label}</span>
-            {#if unsaved}
-              <span class="flowdrop-navbar__dirty-dot" aria-hidden="true"></span>
-              <span class="flowdrop-navbar__visually-hidden">, {nav.unsavedChanges}</span>
-            {/if}
-          </a>
+          {@render taskAction(action, 'flowdrop-navbar__action', unsaved)}
         {/each}
       </div>
 
@@ -434,32 +452,7 @@
       <div class="flowdrop-navbar__dropdown-mode">
         {#if taskActions[0]}
           {@const primaryAction = taskActions[0]}
-          <a
-            href={primaryAction.href}
-            class="flowdrop-navbar__primary-action flowdrop-navbar__action--{primaryAction.variant ||
-              'primary'}"
-            data-dirty={dirty ? 'true' : undefined}
-            title={dirty ? actionName(primaryAction, true) : undefined}
-            aria-label={actionName(primaryAction, dirty)}
-            role={primaryAction.onclick ? 'button' : undefined}
-            onkeydown={(e) => actionKey(primaryAction, e)}
-            onkeyup={(e) => actionKey(primaryAction, e)}
-            aria-disabled={primaryAction.disabled ? 'true' : undefined}
-            onclick={(e) => run(primaryAction, e)}
-            target={primaryAction.external ? '_blank' : undefined}
-            rel={primaryAction.external ? 'noopener noreferrer' : undefined}
-          >
-            {#if primaryAction.icon}
-              <span class="flowdrop-navbar__action-icon">
-                <Icon icon={primaryAction.icon} class="w-4 h-4" />
-              </span>
-            {/if}
-            <span class="flowdrop-navbar__action-label">{primaryAction.label}</span>
-            {#if dirty}
-              <span class="flowdrop-navbar__dirty-dot" aria-hidden="true"></span>
-              <span class="flowdrop-navbar__visually-hidden">, {nav.unsavedChanges}</span>
-            {/if}
-          </a>
+          {@render taskAction(primaryAction, 'flowdrop-navbar__primary-action', dirty)}
         {/if}
 
         {#if taskActions.length > 1}
@@ -881,6 +874,17 @@
     color: var(--fd-navbar-action-fg);
   }
 
+  /* The actions were styled for <a>; a <button> needs its UA look reset to match. */
+  button.flowdrop-navbar__action,
+  button.flowdrop-navbar__primary-action {
+    appearance: none;
+    margin: 0;
+    font-family: inherit;
+    line-height: inherit;
+    text-align: inherit;
+    cursor: pointer;
+  }
+
   /* The Menu primitive renders these two inside its own scope, hence :global. */
   :global(.flowdrop-navbar__dropdown) {
     align-items: center;
@@ -1158,15 +1162,6 @@
     border-radius: var(--fd-radius-full);
     background: var(--fd-warning);
     flex-shrink: 0;
-  }
-
-  .flowdrop-navbar__visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
   .flowdrop-navbar__end {

@@ -1,139 +1,179 @@
 /**
  * Navbar actions: every action has an accessible name at every width (the
- * visible label is hidden on narrow screens), and an action that acts
- * (has an onclick) is a button for assistive tech and activates on Space.
+ * visible label is hidden on narrow screens). An action that acts (has an
+ * onclick) is a real <button>, so Enter/Space are native; an action without one
+ * stays a link. A button still follows a real href, as the old link did.
  */
 
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import Navbar from '$lib/components/Navbar.svelte';
+import type { NavbarAction } from '$lib/components/Navbar.svelte';
 
 let app: ReturnType<typeof mount> | null = null;
+const assign = vi.fn();
+const open = vi.fn();
+const realLocation = window.location;
+
+beforeEach(() => {
+  assign.mockReset();
+  open.mockReset();
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    value: { ...realLocation, assign }
+  });
+  vi.spyOn(window, 'open').mockImplementation(open);
+});
 
 afterEach(() => {
   if (app) unmount(app);
   app = null;
   document.body.innerHTML = '';
+  Object.defineProperty(window, 'location', { configurable: true, value: realLocation });
+  vi.restoreAllMocks();
 });
 
-function render(onSave: () => void, dirty = false) {
+function mountActions(primaryActions: NavbarAction[], dirty = false) {
   const target = document.createElement('div');
   document.body.appendChild(target);
   app = mount(Navbar, {
     target,
-    props: {
-      dirty,
-      showSettings: false,
-      showStatus: false,
-      primaryActions: [
-        { label: 'Save', href: '#', variant: 'primary' as const, onclick: onSave },
-        { label: 'Export', href: '/export', variant: 'secondary' as const }
-      ]
-    }
+    props: { dirty, showSettings: false, showStatus: false, primaryActions }
   });
   flushSync();
   return target;
 }
 
+function render(onSave: (e: Event) => void, dirty = false) {
+  return mountActions(
+    [
+      { label: 'Save', href: '#', variant: 'primary', onclick: onSave },
+      { label: 'Export', href: '/export', variant: 'secondary' }
+    ],
+    dirty
+  );
+}
+
 /** The two renderings of the first action: split mode and dropdown mode. */
-function saveActions(target: HTMLElement): HTMLElement[] {
+function firstActions(target: HTMLElement): HTMLElement[] {
   return [
-    target.querySelector('.flowdrop-navbar__split-actions a') as HTMLElement,
+    target.querySelector('.flowdrop-navbar__split-actions .flowdrop-navbar__action') as HTMLElement,
     target.querySelector('.flowdrop-navbar__primary-action') as HTMLElement
   ];
 }
 
-function key(el: HTMLElement, type: 'keydown' | 'keyup', k: string, repeat = false) {
-  const event = new KeyboardEvent(type, { key: k, repeat, bubbles: true, cancelable: true });
-  el.dispatchEvent(event);
-  return event;
-}
-
 describe('Navbar action semantics', () => {
-  it('names the action with its label, in both renderings', () => {
+  it('renders an action with an onclick as a real button, in both renderings', () => {
     const target = render(vi.fn());
-    for (const save of saveActions(target)) {
-      expect(save.getAttribute('aria-label')).toBe('Save');
-    }
-    const split = target.querySelectorAll('.flowdrop-navbar__split-actions a');
-    expect(split[1].getAttribute('aria-label')).toBe('Export');
-  });
-
-  it('starts the name with the label and adds the unsaved state while dirty', () => {
-    const target = render(vi.fn(), true);
-    for (const save of saveActions(target)) {
-      expect(save.getAttribute('aria-label')).toBe('Save, Unsaved changes');
-    }
-    const split = target.querySelectorAll('.flowdrop-navbar__split-actions a');
-    expect(split[1].getAttribute('aria-label')).toBe('Export');
-  });
-
-  it('gives an action with an onclick the button role', () => {
-    const target = render(vi.fn());
-    for (const save of saveActions(target)) {
-      expect(save.getAttribute('role')).toBe('button');
+    for (const save of firstActions(target)) {
+      expect(save.tagName).toBe('BUTTON');
+      expect(save.getAttribute('type')).toBe('button');
+      expect(save.hasAttribute('role')).toBe(false);
+      expect(save.hasAttribute('href')).toBe(false);
     }
   });
 
-  it('keeps the link role on an action without an onclick', () => {
-    const target = render(vi.fn());
-    const exportLink = target.querySelectorAll('.flowdrop-navbar__split-actions a')[1];
-    expect(exportLink.hasAttribute('role')).toBe(false);
-  });
-
-  it('fires once on Space, on key release, and keeps the page from scrolling', () => {
-    const onSave = vi.fn();
-    const [save] = saveActions(render(onSave));
-    expect(key(save, 'keydown', ' ').defaultPrevented).toBe(true);
-    expect(onSave).not.toHaveBeenCalled();
-    key(save, 'keyup', ' ');
-    expect(onSave).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not repeat while Space is held', () => {
-    const onSave = vi.fn();
-    const [save] = saveActions(render(onSave));
-    key(save, 'keydown', ' ');
-    key(save, 'keydown', ' ', true);
-    key(save, 'keyup', ' ', true);
-    expect(onSave).not.toHaveBeenCalled();
-  });
-
-  it('leaves Enter to the native link activation, so it fires once', () => {
-    const onSave = vi.fn();
-    const [save] = saveActions(render(onSave));
-    key(save, 'keydown', 'Enter');
-    key(save, 'keyup', 'Enter');
-    expect(onSave).not.toHaveBeenCalled();
-    save.click();
-    expect(onSave).toHaveBeenCalledTimes(1);
-  });
-
-  it('Space dispatches one click, as Enter does, for an action with href and onclick', () => {
-    const spy = vi.fn();
-    const target = document.createElement('div');
-    document.body.appendChild(target);
-    app = mount(Navbar, {
-      target,
-      props: {
-        showSettings: false,
-        showStatus: false,
-        primaryActions: [{ label: 'Go', href: '/x', variant: 'primary' as const, onclick: spy }]
+  it('names the button with its label, and adds the unsaved state while dirty', () => {
+    for (const dirty of [false, true]) {
+      const target = render(vi.fn(), dirty);
+      const expected = dirty ? 'Save, Unsaved changes' : 'Save';
+      for (const save of firstActions(target)) {
+        expect(save.getAttribute('aria-label')).toBe(expected);
+        expect(save.getAttribute('aria-label')!.startsWith('Save')).toBe(true);
+        expect(save.hasAttribute('data-dirty')).toBe(dirty);
+        // The dot is decorative and the name is not duplicated by hidden text.
+        expect(save.querySelector('.flowdrop-navbar__dirty-dot')?.getAttribute('aria-hidden')).toBe(
+          dirty ? 'true' : undefined
+        );
+        expect(save.textContent).not.toContain('Unsaved');
       }
-    });
-    flushSync();
-    const [go] = saveActions(target);
-    const clicks = vi.fn((e: Event) => e.preventDefault());
-    go.addEventListener('click', clicks);
-    key(go, 'keydown', ' ');
-    key(go, 'keyup', ' ');
-    expect(clicks).toHaveBeenCalledTimes(1);
-    expect(spy).toHaveBeenCalledTimes(1);
+      unmount(app!);
+      app = null;
+      document.body.innerHTML = '';
+    }
   });
 
-  it('does not act on Space for an action without an onclick', () => {
+  it('keeps an action without an onclick a plain link', () => {
     const target = render(vi.fn());
-    const exportLink = target.querySelectorAll<HTMLElement>('.flowdrop-navbar__split-actions a')[1];
-    expect(key(exportLink, 'keydown', ' ').defaultPrevented).toBe(false);
+    const exportLink = target.querySelectorAll<HTMLElement>(
+      '.flowdrop-navbar__split-actions .flowdrop-navbar__action'
+    )[1];
+    expect(exportLink.tagName).toBe('A');
+    expect(exportLink.getAttribute('href')).toBe('/export');
+    expect(exportLink.hasAttribute('role')).toBe(false);
+    expect(exportLink.getAttribute('aria-label')).toBe('Export');
+  });
+
+  it('runs the handler once per click, in both renderings', () => {
+    const onSave = vi.fn();
+    for (const save of firstActions(render(onSave))) save.click();
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not run a disabled action and keeps it focusable', () => {
+    const onSave = vi.fn();
+    const target = mountActions([
+      { label: 'Save', href: '/save', onclick: onSave, disabled: true }
+    ]);
+    for (const save of firstActions(target)) {
+      expect(save.tagName).toBe('BUTTON');
+      expect(save.getAttribute('aria-disabled')).toBe('true');
+      expect(save.hasAttribute('disabled')).toBe(false);
+      save.click();
+    }
+    expect(onSave).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("does not navigate for href '#' or ''", () => {
+    for (const href of ['#', '']) {
+      const onSave = vi.fn();
+      const target = mountActions([{ label: 'Save', href, onclick: onSave }]);
+      for (const save of firstActions(target)) save.click();
+      expect(onSave).toHaveBeenCalledTimes(2);
+      unmount(app!);
+      app = null;
+      document.body.innerHTML = '';
+    }
+    expect(assign).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('does not navigate when the handler prevents default', () => {
+    const target = mountActions([
+      { label: 'Save', href: '#save', onclick: (e: Event) => e.preventDefault() },
+      { label: 'Go', href: '/go', onclick: (e: Event) => e.preventDefault() }
+    ]);
+    for (const el of target.querySelectorAll<HTMLElement>('button')) el.click();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('follows a real href after the handler when it did not prevent default', () => {
+    const order: string[] = [];
+    assign.mockImplementation(() => order.push('assign'));
+    const target = mountActions([
+      { label: 'Go', href: '/go', onclick: () => order.push('handler') }
+    ]);
+    firstActions(target)[0].click();
+    expect(order).toEqual(['handler', 'assign']);
+    expect(assign).toHaveBeenCalledWith('/go');
+  });
+
+  it('opens an external action in a new tab with noopener', () => {
+    const target = mountActions([
+      { label: 'Docs', href: 'https://example.com/d', external: true, onclick: vi.fn() }
+    ]);
+    firstActions(target)[0].click();
+    expect(open).toHaveBeenCalledWith('https://example.com/d', '_blank', 'noopener,noreferrer');
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('gives an external action without an onclick target and rel on the link', () => {
+    const target = mountActions([{ label: 'Docs', href: 'https://example.com', external: true }]);
+    const link = firstActions(target)[0];
+    expect(link.tagName).toBe('A');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
   });
 });

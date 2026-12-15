@@ -166,7 +166,7 @@ test.describe('Save Workflow', () => {
     await page.mouse.up();
 
     await expect(saveButton).toHaveAttribute('data-dirty', 'true');
-    await expect(saveButton).toContainText('Unsaved changes');
+    await expect(saveButton).toHaveAttribute('aria-label', 'Save, Unsaved changes');
 
     await saveButton.click();
     await expect(saveButton).not.toHaveAttribute('data-dirty', 'true', { timeout: 5000 });

@@ -53,7 +53,7 @@ describe('Navbar dirty marker', () => {
     expect(main.querySelector('.flowdrop-navbar__dirty-dot')?.getAttribute('aria-hidden')).toBe(
       'true'
     );
-    expect(main.textContent).toContain('Unsaved changes');
+    expect(main.getAttribute('aria-label')).toContain('Unsaved changes');
     expect(main.getAttribute('title')).toContain('Unsaved changes');
   });
 
@@ -68,7 +68,7 @@ describe('Navbar dirty marker', () => {
     const target = render(true, 'Publish');
     const main = target.querySelector('.flowdrop-navbar__primary-action') as HTMLElement;
     expect(main.textContent).toContain('Publish');
-    expect(main.textContent).toContain('Unsaved changes');
+    expect(main.getAttribute('aria-label')).toContain('Unsaved changes');
     expect(main.getAttribute('data-dirty')).toBe('true');
   });
 });
