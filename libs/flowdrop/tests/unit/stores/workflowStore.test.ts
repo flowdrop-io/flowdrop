@@ -221,6 +221,22 @@ describe('WorkflowStore', () => {
         expect(fd.workflow.isDirty).toBe(false);
       });
 
+      it('reports dirty when undo lands on loaded content during an in-flight save', () => {
+        const callback = vi.fn();
+        fd.workflow.initialize(createTestWorkflow({ nodes: [] }));
+        fd.workflow.setOnDirtyStateChange(callback);
+        fd.workflow.addNode(createTestNode({ id: 'n1' }));
+        const v = fd.workflow.editVersion;
+        fd.historyBindings.undo();
+        fd.workflow.markAsSaved(v);
+
+        expect(fd.workflow.isDirty).toBe(true);
+        expect(callback).toHaveBeenLastCalledWith(true);
+        callback.mockClear();
+        fd.workflow.addNode(createTestNode({ id: 'n2' }));
+        expect(fd.workflow.isDirty).toBe(true);
+      });
+
       it('does not trust the loaded content once an older version was saved', () => {
         fd.workflow.initialize(createTestWorkflow({ nodes: [] }));
         fd.workflow.addNode(createTestNode({ id: 'n1' }));

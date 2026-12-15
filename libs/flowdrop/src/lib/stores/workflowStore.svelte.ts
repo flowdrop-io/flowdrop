@@ -502,7 +502,7 @@ export class WorkflowStore {
     const wasDirty = this.#editVersion !== this.#savedVersion;
     this.#savedVersion = Math.min(version ?? this.#editVersion, this.#editVersion);
     const isDirty = this.#editVersion !== this.#savedVersion;
-    if (wasDirty && !isDirty) this.#emitDirty(false);
+    if (wasDirty !== isDirty) this.#emitDirty(isDirty);
   }
 
   /**
