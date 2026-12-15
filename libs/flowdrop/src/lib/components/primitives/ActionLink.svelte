@@ -3,8 +3,9 @@
   ActionLink: an action that may act or go somewhere, with the same look either way.
 
   With an `onclick` it is a real `<button type="button">`: the handler runs first, then the
-  browser is sent to `href` unless the handler called `preventDefault()` (`''` and `'#'` go
-  nowhere). Without an `onclick` it is a plain link to `href`. `external` opens `href` in a
+  browser is sent to `href` unless the handler called `preventDefault()` (for the button, `''`
+  and `'#'` go nowhere). Without an `onclick` it is a plain `<a href>` and the browser follows
+  `href` itself, whatever it is. `external` opens `href` in a
   new tab with `noopener noreferrer`, as a link (`target="_blank"`) or from the button.
   `disabled` is announced with `aria-disabled` and never uses the `disabled` attribute, so the
   element stays focusable; a disabled one runs nothing and follows nothing.
@@ -24,8 +25,20 @@
   import type { HTMLAttributes } from 'svelte/elements';
 
   interface Props
-    extends Omit<HTMLAttributes<HTMLElement>, 'children' | 'class' | 'title' | 'onclick'> {
-    /** Destination. A button follows it after its handler, unless prevented; `''` and `'#'` go nowhere */
+    extends Omit<
+      HTMLAttributes<HTMLElement>,
+      | 'children'
+      | 'class'
+      | 'title'
+      | 'onclick'
+      | 'aria-label'
+      | 'aria-disabled'
+      | 'href'
+      | 'target'
+      | 'rel'
+      | 'type'
+    > {
+    /** Destination. A button follows it after its handler, unless prevented (`''` and `'#'` go nowhere); a link is followed by the browser */
     href: string;
     /** Click handler; its presence makes the element a button */
     onclick?: (event: MouseEvent) => void;

@@ -119,11 +119,8 @@ describe('Navbar action semantics', () => {
       expect(save.tagName).toBe('BUTTON');
       expect(save.getAttribute('aria-disabled')).toBe('true');
       expect(save.hasAttribute('disabled')).toBe(false);
-      // The disabled style hangs on `button.<action class>[aria-disabled='true']`.
-      expect(
-        save.matches("button.flowdrop-navbar__action[aria-disabled='true']") ||
-          save.matches("button.flowdrop-navbar__primary-action[aria-disabled='true']")
-      ).toBe(true);
+      // The disabled look hangs on `.flowdrop-ui-action-link[aria-disabled='true']` (ActionLink).
+      expect(save.matches(".flowdrop-ui-action-link[aria-disabled='true']")).toBe(true);
       save.focus();
       expect(document.activeElement).toBe(save);
       save.click();

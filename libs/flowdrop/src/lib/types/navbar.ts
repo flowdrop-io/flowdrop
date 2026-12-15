@@ -5,8 +5,8 @@ import type { Component } from 'svelte';
  *
  * Rendered by `<Navbar>` and the mount functions that wrap it. An action with an
  * `onclick` is a `<button>`: after the handler it follows `href` unless the
- * handler called `preventDefault()` (`''` and `'#'` go nowhere). An action
- * without an `onclick` is a plain link to `href`.
+ * handler called `preventDefault()` (for the button, `''` and `'#'` go nowhere). An
+ * action without an `onclick` is a plain link: the browser follows `href`.
  */
 export interface NavbarAction {
   label: string;

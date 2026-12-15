@@ -46,7 +46,7 @@
   },
   "src/lib/components/Navbar.svelte": {
     "font-size": 3,
-    "radius": 2
+    "radius": 1
   },
   "src/lib/components/NodeLastRun.svelte": {
     "button": 2,

@@ -23,7 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keeps its width now. (#85)
 - **`canvasPanTo` keeps the current zoom.** Panning to a point (for example the console's `canvas pan`)
   zoomed to the maximum, because no zoom was passed on. A pan sent while a zoom is still animating now ends
-  at the zoom that was asked for instead of cutting it short. (#86)
+  at the zoom that was asked for instead of cutting it short, within the canvas's zoom limits. A pan sent
+  during a fit or focus waits for it to land; a later fit, focus, reset or pan replaces it. (#86)
 - **Fit, focus, zoom, pan and reset respect reduced motion.** They animated for 300ms even when the person
   prefers reduced motion; now they are instant then. Tidy up no longer throws where `matchMedia` returns
   nothing, as in some embedded browsers and test setups. (#89)
@@ -46,7 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   An action with an `onclick` (such as Save) is now a `<button type="button">` instead of an `<a>`, so Enter
   and Space work as on any button; after the handler it still goes to its `href` unless the handler calls
   `preventDefault()` (`''` and `'#'` go nowhere). Actions without an `onclick` stay links. The API is
-  unchanged. (#90)
+  unchanged. A disabled action with an `onclick` (Save on a locked workflow) is dimmed and shows a not-allowed
+  cursor, as disabled links already were. (#90)
 
   **Upgrading:** tests and host scripts that find Save as a link, such as
   `getByRole('link', { name: 'Save' })` or `a.flowdrop-navbar__primary-action`, need

@@ -133,4 +133,10 @@ describe('primitives/ActionLink', () => {
     el.dispatchEvent(click);
     expect(click.defaultPrevented).toBe(true);
   });
+
+  it('takes its accessible name from ariaLabel', () => {
+    expect(render({ ariaLabel: 'Save, Unsaved changes' }).getAttribute('aria-label')).toBe(
+      'Save, Unsaved changes'
+    );
+  });
 });
