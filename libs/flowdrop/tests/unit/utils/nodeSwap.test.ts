@@ -1602,3 +1602,72 @@ describe('validateSwapResult', () => {
     expect(validation.error).toContain('Duplicate edge');
   });
 });
+
+// =========================================================================
+// "Use default" in the swap panel reaches the swapped node
+// =========================================================================
+
+describe('interactive swap configuration', () => {
+  const step = (id: string, plugin: string): NodeMetadata => ({
+    ...calculatorNode,
+    id,
+    node_type_id: id,
+    name: plugin,
+    configSchema: {
+      type: 'object',
+      properties: {
+        plugin: { type: 'string', title: 'Plugin ID', default: plugin },
+        delimiter: { type: 'string', title: 'Delimiter', default: ',' },
+        map: { type: 'object', title: 'Map', default: { a: 'b' } }
+      }
+    }
+  });
+  const from = step('process_callback', 'callback');
+  const to = step('process_explode', 'explode');
+
+  function swapWithPanel(resetKeys: string[]) {
+    const old = makeNode('process_callback.1', from, {
+      plugin: 'callback',
+      delimiter: ';',
+      map: { x: 'y' }
+    });
+    const state = computeInteractiveState(old, to, [], [old]);
+    for (const mapping of state.configMappings) {
+      if (resetKeys.includes(mapping.key)) mapping.carryOver = false;
+    }
+    const preview = buildSwapPreviewFromState(state, []);
+    const result = executeSwap(old, to, preview, [old], []);
+    const swapped = result.updatedNodes.find((n) => n.id === state.newNodeId);
+    return { preview, config: swapped?.data.config };
+  }
+
+  it('a flat key marked "Use default" takes the new node default', () => {
+    const { preview, config } = swapWithPanel(['plugin']);
+    expect(preview.configReset).toEqual(['plugin']);
+    expect(config?.plugin).toBe('explode');
+  });
+
+  it('a flat key that is kept keeps its value', () => {
+    const { config } = swapWithPanel(['plugin']);
+    expect(config?.delimiter).toBe(';');
+  });
+
+  it('the new node provided config wins over the schema default', () => {
+    const old = makeNode('process_callback.1', from, { plugin: 'callback' });
+    const target: NodeMetadata = { ...to, config: { plugin: 'provided' } };
+    const state = computeInteractiveState(old, target, [], [old]);
+    const plugin = state.configMappings.find((m) => m.key === 'plugin');
+    if (plugin) plugin.carryOver = false;
+    const preview = buildSwapPreviewFromState(state, []);
+    const result = executeSwap(old, target, preview, [old], []);
+    const swapped = result.updatedNodes.find((n) => n.id === state.newNodeId);
+    expect(swapped?.data.config.plugin).toBe('provided');
+  });
+
+  it('a non-flat value is carried over unchanged, not reset', () => {
+    const { preview, config } = swapWithPanel(['plugin']);
+    expect(preview.configCarriedOver).toContain('map');
+    expect(preview.configReset).not.toContain('map');
+    expect(config?.map).toEqual({ x: 'y' });
+  });
+});

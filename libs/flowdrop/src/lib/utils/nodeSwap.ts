@@ -390,6 +390,23 @@ export function executeSwap(
     newMetadata.config
   );
 
+  // A key the preview resets (for example "Use default" in the swap panel)
+  // takes the new node type's default: its provided config first, then the
+  // schema default. With neither, the key is left out, as for a fresh node.
+  for (const key of preview.configReset) {
+    if (!(key in mappedConfig)) continue;
+    const providedDefault = newMetadata.config?.[key];
+    const resolved =
+      providedDefault !== undefined
+        ? providedDefault
+        : newMetadata.configSchema?.properties?.[key]?.default;
+    if (resolved === undefined) {
+      delete mappedConfig[key];
+    } else {
+      mappedConfig[key] = resolved;
+    }
+  }
+
   // Build the new node
   const extensions: NodeExtensions = {
     ...oldNode.data.extensions,
@@ -861,7 +878,9 @@ export function buildSwapPreviewFromState(
   const configReset: string[] = [];
 
   for (const cm of state.configMappings) {
-    if (cm.carryOver && cm.isFlat) {
+    // Complex values (objects, arrays) are always carried over as they are;
+    // the panel offers no default for them.
+    if (cm.carryOver || !cm.isFlat) {
       configCarriedOver.push(cm.key);
     } else {
       configReset.push(cm.key);

@@ -29,7 +29,7 @@
   </div>
 
   {#if !mapping.isFlat}
-    <div class="config-mapping-row__complex">Complex value — will use default</div>
+    <div class="config-mapping-row__complex">Kept as is</div>
   {:else}
     <div class="config-mapping-row__values">
       {#if mapping.carryOver}
