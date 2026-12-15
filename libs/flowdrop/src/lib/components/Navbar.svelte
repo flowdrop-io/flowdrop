@@ -221,7 +221,8 @@
   function actionKey(action: NavbarAction, event: KeyboardEvent): void {
     if (event.key !== ' ' || !action.onclick) return;
     event.preventDefault();
-    if (event.type === 'keyup' && !event.repeat) run(action, event);
+    // A synthetic click takes the native path Enter takes: onclick, then href/target.
+    if (event.type === 'keyup' && !event.repeat) (event.currentTarget as HTMLElement).click();
   }
 
   /** Run an action's handler, unless it is disabled (then the link goes nowhere). */

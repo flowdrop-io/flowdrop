@@ -109,6 +109,28 @@ describe('Navbar action semantics', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
   });
 
+  it('Space dispatches one click, as Enter does, for an action with href and onclick', () => {
+    const spy = vi.fn();
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    app = mount(Navbar, {
+      target,
+      props: {
+        showSettings: false,
+        showStatus: false,
+        primaryActions: [{ label: 'Go', href: '/x', variant: 'primary' as const, onclick: spy }]
+      }
+    });
+    flushSync();
+    const [go] = saveActions(target);
+    const clicks = vi.fn((e: Event) => e.preventDefault());
+    go.addEventListener('click', clicks);
+    key(go, 'keydown', ' ');
+    key(go, 'keyup', ' ');
+    expect(clicks).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
   it('does not act on Space for an action without an onclick', () => {
     const target = render(vi.fn());
     const exportLink = target.querySelectorAll<HTMLElement>('.flowdrop-navbar__split-actions a')[1];
