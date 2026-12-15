@@ -204,6 +204,26 @@
     return () => window.removeEventListener('keydown', onKeydown);
   });
 
+  /**
+   * Accessible name of an action. It starts with the visible label, so voice
+   * control still matches it, and it survives the narrow widths where the
+   * label is hidden.
+   */
+  function actionName(action: NavbarAction, unsaved: boolean): string {
+    return unsaved ? `${action.label}, ${nav.unsavedChanges}` : action.label;
+  }
+
+  /**
+   * An action that acts (role="button") activates on Space as a button does:
+   * once, on key release, without repeating while held and without scrolling the
+   * page. Enter is left to the native link activation, which fires click once.
+   */
+  function actionKey(action: NavbarAction, event: KeyboardEvent): void {
+    if (event.key !== ' ' || !action.onclick) return;
+    event.preventDefault();
+    if (event.type === 'keyup' && !event.repeat) run(action, event);
+  }
+
   /** Run an action's handler, unless it is disabled (then the link goes nowhere). */
   function run(action: NavbarAction, event: Event, after?: () => void): void {
     if (action.disabled) {
@@ -385,7 +405,11 @@
             href={action.href}
             class="flowdrop-navbar__action flowdrop-navbar__action--{action.variant || 'primary'}"
             data-dirty={unsaved ? 'true' : undefined}
-            title={unsaved ? `${action.label}, ${nav.unsavedChanges}` : undefined}
+            title={unsaved ? actionName(action, true) : undefined}
+            aria-label={actionName(action, unsaved)}
+            role={action.onclick ? 'button' : undefined}
+            onkeydown={(e) => actionKey(action, e)}
+            onkeyup={(e) => actionKey(action, e)}
             aria-disabled={action.disabled ? 'true' : undefined}
             onclick={(e) => run(action, e)}
             target={action.external ? '_blank' : undefined}
@@ -414,7 +438,11 @@
             class="flowdrop-navbar__primary-action flowdrop-navbar__action--{primaryAction.variant ||
               'primary'}"
             data-dirty={dirty ? 'true' : undefined}
-            title={dirty ? `${primaryAction.label}, ${nav.unsavedChanges}` : undefined}
+            title={dirty ? actionName(primaryAction, true) : undefined}
+            aria-label={actionName(primaryAction, dirty)}
+            role={primaryAction.onclick ? 'button' : undefined}
+            onkeydown={(e) => actionKey(primaryAction, e)}
+            onkeyup={(e) => actionKey(primaryAction, e)}
             aria-disabled={primaryAction.disabled ? 'true' : undefined}
             onclick={(e) => run(primaryAction, e)}
             target={primaryAction.external ? '_blank' : undefined}
