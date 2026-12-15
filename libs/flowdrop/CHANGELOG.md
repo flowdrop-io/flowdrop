@@ -28,8 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   key whatever the panel said. A flat key marked "Use default" now takes the new node type's default (its
   provided config, then the schema default). Complex values (objects, arrays) are kept as they are, and the
   panel now says "Kept as is" for them instead of "Complex value — will use default", which never happened.
-  The console's non-interactive swap uses the same code, so a key its preview lists as reset now really
-  resets. (#87)
+  `performSwap` and `executeSwap` now apply a `reset` from `configOverrides` or from a swap strategy too,
+  complex values included, where before the old value was kept. (#87)
 
 ### Changed
 

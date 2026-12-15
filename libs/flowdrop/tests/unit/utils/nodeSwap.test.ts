@@ -1541,6 +1541,15 @@ describe('performSwap', () => {
     expect(newNode!.data.metadata.node_type_id).toBe('advanced_calculator');
   });
 
+  it('applies a reset override to the executed config', () => {
+    const calcNode = makeNode('calculator.1', calculatorNode, { operation: 'multiply' });
+    const result = performSwap(calcNode, calculatorNode, [calcNode], [], {
+      configOverrides: [{ key: 'operation', action: 'reset' }]
+    });
+    const swapped = result.updatedNodes[0];
+    expect(swapped.data.config.operation).not.toBe('multiply');
+  });
+
   it('should throw SwapValidationError for non-existent node', () => {
     const calcNode = makeNode('calculator.1', calculatorNode);
     const otherNode = makeNode('other.1', textInputNode);
