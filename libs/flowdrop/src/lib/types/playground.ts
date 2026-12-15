@@ -37,6 +37,9 @@ export const DEFAULT_STOP_POLLING_STATUSES: PlaygroundSessionStatus[] = ['idle']
  *
  * Has no effect: nothing reads it. The editor and the Playground treat a session
  * as executing exactly while its status is `running`.
+ *
+ * @deprecated Has no effect; kept so existing imports keep working. A session is
+ * executing exactly while its status is `running`.
  */
 export const DEFAULT_TERMINAL_STATUSES: PlaygroundSessionStatus[] = [
   'idle',
@@ -61,6 +64,9 @@ export function defaultShouldStopPolling(status: PlaygroundSessionStatus): boole
  *
  * Has no effect: nothing calls it. The editor and the Playground treat a session
  * as executing exactly while its status is `running`.
+ *
+ * @deprecated Has no effect; kept so existing imports keep working. A session is
+ * executing exactly while its status is `running`.
  *
  * @param status - The current session status
  * @returns True if the status is terminal
@@ -611,6 +617,9 @@ export interface PlaygroundConfig {
   /**
    * Has no effect: nothing reads it. A session counts as executing exactly while
    * its status is `running`, so this option can be left out.
+   *
+   * @deprecated Has no effect; leave it out. Still accepted, so existing configs
+   * keep type-checking.
    */
   isTerminalStatus?: (status: PlaygroundSessionStatus) => boolean;
 }
