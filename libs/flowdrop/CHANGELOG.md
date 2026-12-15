@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.20.0] - 2026-12-15
+
 ### Added
 
 - **`ActionLink` primitive** (`@flowdrop/flowdrop/ui`): an action that is a `<button>` when it has an
@@ -60,6 +62,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The lock button in the canvas's corner control.** It was xyflow's interactivity toggle, easy to press by
   mistake, and it set nodes undraggable behind the editor's back, so the same double-click zoomed. To make a
   canvas read-only, use `mode` or a lock on the instance.
+
+### Deprecated
+
+- **`PlaygroundConfig.isTerminalStatus`, `defaultIsTerminalStatus` and `DEFAULT_TERMINAL_STATUSES`.** They have
+  had no effect for a while (2.19.1 said so in their docs): a session counts as executing exactly while its
+  status is `running`. They now carry `@deprecated`, so editors flag them. They stay exported and accepted, so
+  nothing breaks; leave them out of new code. (#50)
 
 ## [2.19.1] - 2026-11-21
 
