@@ -168,7 +168,7 @@ export interface EditableConfigMapping {
   newDefault: unknown;
   carryOver: boolean;
   autoCarryOver: boolean;
-  /** false for nested objects/arrays — shown as read-only, always reset */
+  /** false for nested objects/arrays — shown read-only and carried over as is */
   isFlat: boolean;
 }
 

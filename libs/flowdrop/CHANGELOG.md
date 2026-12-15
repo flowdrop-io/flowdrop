@@ -19,8 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`canvasPanTo` keeps the current zoom.** Panning to a point (for example the console's `canvas pan`)
   zoomed to the maximum, because no zoom was passed on. (#86)
 - **Fit, focus, zoom, pan and reset respect reduced motion.** They animated for 300ms even when the person
-  prefers reduced motion; now they are instant then. Tidy up no longer throws where `matchMedia` is missing,
-  as in some embedded browsers and test setups. (#89)
+  prefers reduced motion; now they are instant then. Tidy up no longer throws where `matchMedia` returns
+  nothing, as in some embedded browsers and test setups. (#89)
 - **Undo back to the saved state clears the unsaved marker.** A history restore counted as an edit, so undoing
   (or redoing) back to what was saved still showed unsaved changes. A restore that lands on the saved content
   is clean again; `updatedAt`, `versionId`, `updateNumber`, `revision` and `can` are not compared. (#88)
