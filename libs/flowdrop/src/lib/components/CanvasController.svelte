@@ -58,20 +58,36 @@
 
   /** Remember where a viewport call is heading while its animation (`duration` ms) runs. */
   function trackView(target: number | null, duration: number): void {
-    clearTimeout(panTimer);
-    panTimer = undefined;
     pendingView = duration > 0 ? { target, until: now() + duration } : undefined;
   }
 
   onDestroy(() => clearTimeout(panTimer));
 
+  /** A zoom within the limits xyflow's viewport setters do not enforce themselves. */
+  function clampZoom(zoom: number): number {
+    const { minZoom, maxZoom } = flowStore as { minZoom?: number; maxZoom?: number };
+    return Math.min(maxZoom ?? Infinity, Math.max(minZoom ?? 0, zoom));
+  }
+
   /** The zoom after a step of `factor`, from where a running zoom is heading, within the limits. */
   function steppedZoom(factor: number): number | null {
     const running = pending();
     const base = running ? running.target : getViewport().zoom;
-    if (base == null) return null;
-    const { minZoom, maxZoom } = flowStore as { minZoom?: number; maxZoom?: number };
-    return Math.min(maxZoom ?? Infinity, Math.max(minZoom ?? 0, base * factor));
+    return base == null ? null : clampZoom(base * factor);
+  }
+
+  /**
+   * Zoom one step. xyflow's zoomIn/zoomOut scale from the live zoom at transition start, which
+   * lands where the recorded target says only when no zoom is running. While one is, step from its
+   * target with setZoom so xyflow and the record agree.
+   */
+  function zoomStep(factor: number, step: typeof zoomIn): void {
+    const running = pending();
+    const target = steppedZoom(factor);
+    const ms = motionDuration(300);
+    trackView(target, ms);
+    if (running && target !== null) void setZoom(target, { duration: ms });
+    else void step({ duration: ms });
   }
 
   /**
@@ -124,22 +140,16 @@
   }
 
   export function canvasZoomIn(): void {
-    const target = steppedZoom(1.2);
-    const ms = motionDuration(300);
-    trackView(target, ms);
-    void zoomIn({ duration: ms });
+    zoomStep(1.2, zoomIn);
   }
 
   export function canvasZoomOut(): void {
-    const target = steppedZoom(1 / 1.2);
-    const ms = motionDuration(300);
-    trackView(target, ms);
-    void zoomOut({ duration: ms });
+    zoomStep(1 / 1.2, zoomOut);
   }
 
   export function canvasZoomTo(level: number): void {
     const ms = motionDuration(300);
-    trackView(level, ms);
+    trackView(clampZoom(level), ms);
     void setZoom(level, { duration: ms });
   }
 
@@ -162,14 +172,14 @@
     }
     clearTimeout(panTimer);
     panTimer = undefined;
-    const zoom = running?.target ?? getViewport().zoom;
+    const zoom = clampZoom(running?.target ?? getViewport().zoom);
     const ms = motionDuration(300);
     trackView(zoom, ms);
     void setCenter(x, y, { zoom, duration: ms });
   }
 
   export function canvasResetView(): void {
-    const defaultZoom = getEditorSettings().defaultZoom;
+    const defaultZoom = clampZoom(getEditorSettings().defaultZoom);
     const ms = motionDuration(300);
     trackView(defaultZoom, ms);
     void setViewport({ x: 0, y: 0, zoom: defaultZoom }, { duration: ms });

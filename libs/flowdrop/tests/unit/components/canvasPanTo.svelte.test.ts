@@ -154,6 +154,51 @@ describe('pan right after a zoom', () => {
     expect(setCenter).not.toHaveBeenCalled();
   });
 
+  it('a zoom past the limits is recorded clamped to them', () => {
+    setZoom.mockReturnValue(never());
+    const controller = setup();
+    controller.canvasZoomTo(10);
+    controller.canvasPanTo(1, 2);
+    expect(setCenter).toHaveBeenLastCalledWith(1, 2, { zoom: 4, duration: 300 });
+    advance(301);
+    controller.canvasZoomTo(0);
+    controller.canvasPanTo(3, 4);
+    expect(setCenter).toHaveBeenLastCalledWith(3, 4, { zoom: 0.1, duration: 300 });
+    unmount(controller);
+  });
+
+  it('a zoom started after a fit does not cancel the pan waiting for the fit', () => {
+    fitView.mockReturnValue(never());
+    setZoom.mockReturnValue(never());
+    const controller = setup();
+    controller.canvasFocusNode('a');
+    controller.canvasPanTo(1, 2);
+    controller.canvasZoomTo(1.5);
+    advance(320);
+    // The zoom (started at t=0, 300 ms) has expired by the time the pan runs: live zoom.
+    expect(setCenter).toHaveBeenCalledTimes(1);
+    expect(setCenter).toHaveBeenLastCalledWith(1, 2, { zoom: 0.9, duration: 300 });
+    unmount(controller);
+  });
+
+  it('zoom in during a running zoom steps from its target with setZoom', () => {
+    setZoom.mockReturnValue(never());
+    const controller = setup();
+    controller.canvasZoomTo(1);
+    controller.canvasZoomIn();
+    expect(zoomIn).not.toHaveBeenCalled();
+    expect(setZoom).toHaveBeenLastCalledWith(1.2, { duration: 300 });
+    unmount(controller);
+  });
+
+  it('zoom in with no zoom running uses xyflow zoomIn', () => {
+    const controller = setup();
+    controller.canvasZoomIn();
+    expect(zoomIn).toHaveBeenCalledWith({ duration: 300 });
+    expect(setZoom).not.toHaveBeenCalled();
+    unmount(controller);
+  });
+
   it('(d) with reduced motion nothing is pending and the pan is immediate', () => {
     vi.spyOn(window, 'matchMedia').mockImplementation(
       () => ({ matches: true }) as unknown as MediaQueryList
