@@ -804,7 +804,7 @@
     align-items: center;
   }
 
-  :where(.flowdrop-navbar) :global(.flowdrop-navbar__primary-action) {
+  :global(.flowdrop-navbar .flowdrop-navbar__primary-action) {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -823,13 +823,12 @@
   }
 
   /* No menu to split off (a single action): a whole button, all corners round. */
-  :where(.flowdrop-navbar) :global(.flowdrop-navbar__primary-action:last-child) {
+  :global(.flowdrop-navbar .flowdrop-navbar__primary-action:last-child) {
     border-right: 1px solid var(--fd-navbar-action-border);
     border-radius: var(--fd-radius-md);
   }
 
-  :where(.flowdrop-navbar)
-    :global(.flowdrop-navbar__primary-action:hover:not([aria-disabled='true'])) {
+  :global(.flowdrop-navbar .flowdrop-navbar__primary-action:hover:not([aria-disabled='true'])) {
     background-color: var(--fd-navbar-action-hover-bg);
     color: var(--fd-navbar-action-fg);
   }
@@ -1037,7 +1036,7 @@
     cursor: not-allowed;
   }
 
-  :where(.flowdrop-navbar) :global(.flowdrop-navbar__action) {
+  :global(.flowdrop-navbar .flowdrop-navbar__action) {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -1050,65 +1049,62 @@
     border: 1px solid transparent;
   }
 
-  :where(.flowdrop-navbar) :global(.flowdrop-navbar__action--primary) {
+  :global(.flowdrop-navbar .flowdrop-navbar__action--primary) {
     background-color: var(--fd-primary);
     color: var(--fd-primary-foreground);
     border-color: var(--fd-primary);
   }
 
-  :where(.flowdrop-navbar)
-    :global(.flowdrop-navbar__action--primary:hover:not([aria-disabled='true'])) {
+  :global(.flowdrop-navbar .flowdrop-navbar__action--primary:hover:not([aria-disabled='true'])) {
     background-color: var(--fd-primary-hover);
     border-color: var(--fd-primary-hover);
     color: var(--fd-primary-foreground);
   }
 
-  :where(.flowdrop-navbar) :global(.flowdrop-navbar__action--secondary) {
+  :global(.flowdrop-navbar .flowdrop-navbar__action--secondary) {
     background-color: var(--fd-secondary);
     color: var(--fd-secondary-foreground);
     border-color: var(--fd-border-strong);
   }
 
-  :where(.flowdrop-navbar)
-    :global(.flowdrop-navbar__action--secondary:hover:not([aria-disabled='true'])) {
+  :global(.flowdrop-navbar .flowdrop-navbar__action--secondary:hover:not([aria-disabled='true'])) {
     background-color: var(--fd-secondary-hover);
     color: var(--fd-foreground);
   }
 
-  :where(.flowdrop-navbar) :global(.flowdrop-navbar__action--outline) {
+  :global(.flowdrop-navbar .flowdrop-navbar__action--outline) {
     background-color: transparent;
     color: var(--fd-foreground);
     border-color: var(--fd-border-strong);
   }
 
-  :where(.flowdrop-navbar)
-    :global(.flowdrop-navbar__action--outline:hover:not([aria-disabled='true'])) {
+  :global(.flowdrop-navbar .flowdrop-navbar__action--outline:hover:not([aria-disabled='true'])) {
     background-color: var(--fd-muted);
     color: var(--fd-foreground);
     border-color: var(--fd-muted-foreground);
   }
 
-  :where(.flowdrop-navbar) :global(.flowdrop-navbar__action--active) {
+  :global(.flowdrop-navbar .flowdrop-navbar__action--active) {
     background-color: var(--fd-primary-muted);
     color: var(--fd-primary);
     border-color: var(--fd-primary);
   }
 
-  :where(.flowdrop-navbar) :global(.flowdrop-navbar__action-icon) {
+  :global(.flowdrop-navbar .flowdrop-navbar__action-icon) {
     display: flex;
     align-items: center;
   }
 
-  :where(.flowdrop-navbar) :global(.flowdrop-navbar__action-icon svg) {
+  :global(.flowdrop-navbar .flowdrop-navbar__action-icon svg) {
     width: 1rem;
     height: 1rem;
   }
 
-  :where(.flowdrop-navbar) :global(.flowdrop-navbar__action-label) {
+  :global(.flowdrop-navbar .flowdrop-navbar__action-label) {
     font-weight: 500;
   }
 
-  :where(.flowdrop-navbar) :global(.flowdrop-navbar__dirty-dot) {
+  :global(.flowdrop-navbar .flowdrop-navbar__dirty-dot) {
     width: 6px;
     height: 6px;
     border-radius: var(--fd-radius-full);
@@ -1195,11 +1191,11 @@
       display: flex;
     }
 
-    :where(.flowdrop-navbar) :global(.flowdrop-navbar__action-label) {
+    :global(.flowdrop-navbar .flowdrop-navbar__action-label) {
       display: none;
     }
 
-    :where(.flowdrop-navbar) :global(.flowdrop-navbar__primary-action) {
+    :global(.flowdrop-navbar .flowdrop-navbar__primary-action) {
       padding: 0.5rem;
       border-radius: var(--fd-radius-md) 0 0 var(--fd-radius-md);
     }
