@@ -134,7 +134,8 @@ class WorkflowLaunchService {
         status: 'launched',
         pipelineId,
         runStatus: payload.data?.status,
-        queued: payload.data?.queued ?? payload.data?.status === 'queued'
+        // API-10 always says `status: "queued"`, live worker or not: only an explicit flag means cron.
+        queued: payload.data?.queued
       };
     }
 

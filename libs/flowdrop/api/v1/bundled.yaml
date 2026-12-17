@@ -1005,10 +1005,19 @@ paths:
             launch's run instead of starting another (API-11). A different body
             under the same key is refused with 422; a repeat while the first
             launch is still being stored is refused with 409.
+
+            The value is an RFC 9651 String: double-quoted, printable ASCII,
+            with `\"` and `\\` as the only escapes, 1 to 255 characters once
+            unescaped (`"order-42"`, not `order-42`). A bare token, a bad
+            escape, a wrong length or a repeated header is refused with 400
+            `INVALID_IDEMPOTENCY_KEY`; a caller the server cannot tell apart
+            from others is refused with 400 `IDEMPOTENCY_KEY_NOT_ACCEPTED`.
           schema:
             type: string
-            minLength: 1
-            maxLength: 255
+            pattern: ^"(?:[\x20\x21\x23-\x5B\x5D-\x7E]|\\["\\])+"$
+            minLength: 3
+            maxLength: 512
+          example: '"order-42"'
       requestBody:
         required: false
         content:

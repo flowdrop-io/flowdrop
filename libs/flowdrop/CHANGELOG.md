@@ -18,7 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `pagination` holds `total`, `limit`, `offset` and `has_more`.
 - **The editor reads the API-10 launch answer.** `POST /workflow/{id}/run` answers `{execution_id, status: "queued"}`
   with `Location`. The launch service reads `execution_id` and falls back to `pipelineId`, so older servers keep
-  working; `queued` is taken from `status` when the server sends no `queued` flag.
+  working. `queued` is set only when the server sends a `queued` flag; API-10's `status: "queued"` does not
+  mean the run waits for cron, and the polled `waiting_for_worker` activity covers a run no worker took yet.
 - **OpenAPI follows the spec's launch and refusal rules.** The `runWorkflow` 202 is the API-10 answer, with the
   `Idempotency-Key` request header and the `Idempotent-Replayed` response header (API-11). `UpdateWorkflowRequest`
   requires `name` (STORE-2). A refused launch input on `POST /workflows/{id}/execute` and refused turn inputs on
