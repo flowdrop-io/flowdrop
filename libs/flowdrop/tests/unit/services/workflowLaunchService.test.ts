@@ -54,8 +54,8 @@ describe('WorkflowLaunchService: the launch answer', () => {
     expect(result).toMatchObject({
       status: 'launched',
       pipelineId: '9',
-      runStatus: 'queued',
-      queued: true
+      runStatus: 'queued'
     });
+    expect(result).not.toHaveProperty('queued', true);
   });
 });
