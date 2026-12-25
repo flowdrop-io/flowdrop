@@ -372,6 +372,7 @@ export class WorkflowOperationsHelper {
         nodes: stripExecutionInfo(workflow.nodes || []),
         edges: workflow.edges || [],
         metadata: {
+          ...workflow.metadata,
           schemaVersion: workflow.metadata?.schemaVersion || '1.0.0',
           createdAt: workflow.metadata?.createdAt || new Date().toISOString(),
           updatedAt: new Date().toISOString()
@@ -421,6 +422,7 @@ export class WorkflowOperationsHelper {
       nodes: stripExecutionInfo(workflow.nodes || []),
       edges: workflow.edges || [],
       metadata: {
+        ...workflow.metadata,
         schemaVersion: workflow.metadata?.schemaVersion || '1.0.0',
         createdAt: workflow.metadata?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString()

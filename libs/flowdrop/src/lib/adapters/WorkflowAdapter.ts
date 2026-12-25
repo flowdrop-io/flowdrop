@@ -42,6 +42,8 @@ export interface StandardEdge {
   target: string;
   sourceHandle?: string;
   targetHandle?: string;
+  /** The drawn bus and line the edge runs through, if any. */
+  data?: { bus?: string; line?: string };
 }
 
 /**
@@ -60,7 +62,13 @@ export interface StandardWorkflow {
     author?: string;
     tags?: string[];
     format?: WorkflowFormat;
+    buses?: Workflow['metadata']['buses'];
   };
+}
+
+/** The members of an edge's data that the drawn bus needs, as a spreadable patch. */
+function busData(data: StandardEdge['data']): Pick<StandardEdge, 'data'> {
+  return data?.bus === undefined ? {} : { data: { bus: data.bus, line: data.line } };
 }
 
 /**
@@ -351,7 +359,8 @@ export class WorkflowAdapter {
         createdAt: incoming?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         author: incoming?.author,
-        tags: incoming?.tags
+        tags: incoming?.tags,
+        ...(incoming?.buses !== undefined && { buses: incoming.buses })
       };
 
       return workflow;
@@ -385,7 +394,8 @@ export class WorkflowAdapter {
         source: edge.source,
         target: edge.target,
         sourceHandle: edge.sourceHandle,
-        targetHandle: edge.targetHandle
+        targetHandle: edge.targetHandle,
+        ...busData(edge.data)
       })),
       metadata: svelteFlowWorkflow.metadata
     };
@@ -415,7 +425,8 @@ export class WorkflowAdapter {
         source: edge.source,
         target: edge.target,
         sourceHandle: edge.sourceHandle,
-        targetHandle: edge.targetHandle
+        targetHandle: edge.targetHandle,
+        ...busData(edge.data)
       })),
       metadata: workflow.metadata ?? {
         schemaVersion: WORKFLOW_SCHEMA_VERSION,
