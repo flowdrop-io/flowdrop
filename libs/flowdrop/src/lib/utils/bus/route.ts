@@ -42,6 +42,7 @@ export interface BusRoute {
 const BEND_COST = 30;
 const CROSSING_COST = 400;
 const SHARED_SPOT_COST = 60;
+const OWN_CARD_GAP = 8;
 /** How far a wire leaves a port before it bends, and the stagger of bent wires. */
 const LEAD = 20;
 const STAGGER = 7;
@@ -64,12 +65,16 @@ function wire(at: BusPoint, vertical: boolean, port: BusPoint, out: boolean, lea
   return [port, [port[0] + k, port[1]], [port[0] + k, y], [at[0], y], at] as BusPoint[];
 }
 
-/** Whether a wire runs over a card; its own card may be touched. */
+/**
+ * Whether a wire runs over a card. The first piece starts on its own card's
+ * edge; every later one keeps clear of that card, so it never reads as a border.
+ */
 function crosses(points: BusPoint[], nodeId: string, obstacles: readonly BusObstacle[]): boolean {
   return obstacles.some((card) => {
-    const margin = card.nodeId === nodeId ? -2 : 4;
+    const own = card.nodeId === nodeId;
     return points.slice(1).some((to, i) => {
       const from = points[i];
+      const margin = own ? (i === 0 ? -2 : OWN_CARD_GAP) : 4;
       return (
         Math.max(from[0], to[0]) > card.x - margin &&
         Math.min(from[0], to[0]) < card.x + card.width + margin &&
