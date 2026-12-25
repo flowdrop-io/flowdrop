@@ -89,8 +89,17 @@ test.describe('Editor Performance — large graph', () => {
     const box = await pane.boundingBox();
     if (!box) throw new Error('canvas pane not found');
 
+    // Down from the middle to the first empty spot: a press on a card drags the card.
     const cx = box.x + box.width / 2;
-    const cy = box.y + box.height / 2;
+    const cy = await page.evaluate(
+      ([x, y]) => {
+        while (!document.elementFromPoint(x, y)?.classList.contains('svelte-flow__pane')) y += 3;
+        return y;
+      },
+      [cx, box.y + box.height / 2]
+    );
+    const view = page.locator('.svelte-flow__viewport');
+    const before = await view.getAttribute('style');
 
     // Drag-pan the canvas and time it. xyflow moves the viewport via a single
     // CSS transform, so this should not scale with node count.
@@ -105,6 +114,7 @@ test.describe('Editor Performance — large graph', () => {
 
     console.log(`\n  pan (${NODE_COUNT} nodes, 10 steps): ${panMs} ms\n`);
 
+    await expect(view).not.toHaveAttribute('style', before ?? '');
     // Editor should still be interactive afterwards.
     expect(await getNodeCount(page)).toBe(NODE_COUNT);
   });
