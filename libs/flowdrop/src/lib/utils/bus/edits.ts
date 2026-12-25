@@ -98,8 +98,12 @@ export function addBus(
   args: { busId: string; label: string; path: BusPoint[] }
 ): Workflow {
   const path = tidyPath(args.path);
-  // A dot would not survive as a config key.
-  if (!/^[A-Za-z0-9_]+$/.test(args.busId) || Object.hasOwn(storedBuses(workflow), args.busId)) {
+  // Ids are config keys: a dot is refused there, a number would make PHP save the
+  // map as a list, and `__proto__` would be lost.
+  if (
+    !/^[A-Za-z][A-Za-z0-9_]*$/.test(args.busId) ||
+    Object.hasOwn(storedBuses(workflow), args.busId)
+  ) {
     return workflow;
   }
   if (!isBusPath(path)) return workflow;

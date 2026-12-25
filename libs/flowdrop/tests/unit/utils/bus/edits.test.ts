@@ -54,6 +54,10 @@ describe('the bus itself', () => {
     const path = bus(start).path;
     expect(addBus(start, { busId: 'bus', label: '', path })).toBe(start);
     expect(addBus(start, { busId: 'a.b', label: '', path })).toBe(start);
+    // `__proto__` would be lost, and a number would turn the PHP map into a list.
+    for (const busId of ['__proto__', '0', '1bus', '']) {
+      expect(addBus(start, { busId, label: '', path })).toBe(start);
+    }
     expect(addBus(start, { busId: 'b2', label: '', path: [[0, 0]] })).toBe(start);
   });
 

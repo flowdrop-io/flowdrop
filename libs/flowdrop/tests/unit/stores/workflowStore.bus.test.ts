@@ -200,6 +200,20 @@ describe('WorkflowStore: drawn buses', () => {
       expect(Object.keys(store().current!.metadata.buses!)).toEqual(['bus', id]);
     });
 
+    it('does not give a new bus an id that edges still name', () => {
+      const orphan = sketch();
+      orphan.edges = [edge('read.1', 'title', 'email.1', 'to', { bus: 'bus', line: 'title' })];
+      load(orphan);
+      const id = store().addBus({
+        label: 'New',
+        path: [
+          [0, 0],
+          [100, 0]
+        ]
+      });
+      expect(id).toBe('bus_2');
+    });
+
     it('closes an open config edit first, as its own step', () => {
       load(withBus());
       store().updateNodeConfig('sum.1', { data: { ...store().nodes[4].data, config: { a: 1 } } });

@@ -1159,7 +1159,10 @@ export class WorkflowStore {
   /** Draw a bus. Returns its id, or null when it was not added. */
   addBus(args: NewBus): string | null {
     if (!this.#workflow) return null;
-    const id = busId(Object.keys(storedBuses(this.#workflow)));
+    const named = this.#workflow.edges.flatMap((edge) =>
+      typeof edge.data?.bus === 'string' ? [edge.data.bus] : []
+    );
+    const id = busId([...Object.keys(storedBuses(this.#workflow)), ...named]);
     return this.#editBus('Add bus', 'metadata', bus.addBus, { ...args, busId: id }) ? id : null;
   }
 

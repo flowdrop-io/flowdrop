@@ -53,7 +53,10 @@ export function busInputName(line: string, taken: Iterable<string> = []): string
   return busLineName(line, [...RESERVED_PORT_NAMES, ...taken]);
 }
 
-/** A free bus id. Ids are config keys, so they never contain a dot. */
+/**
+ * A free bus id. `taken` includes the ids that edges name, so a new bus does not
+ * pick up leftover edges of one that is gone. Ids never contain a dot.
+ */
 export function busId(taken: Iterable<string>): string {
   return unique('bus', new Set(taken));
 }
