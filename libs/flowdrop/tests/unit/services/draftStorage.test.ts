@@ -1045,5 +1045,14 @@ describe('Draft Storage Service', () => {
       const edited = { ...workflow, playground: { chat: {} } } as unknown as typeof workflow;
       expect(draftFingerprint(edited)).not.toBe(draftFingerprint(workflow));
     });
+
+    it('changes the fingerprint on a lanes-only edit', () => {
+      const workflow = createTestWorkflow();
+      const edited = {
+        ...workflow,
+        metadata: { ...workflow.metadata, swimlanes: {} }
+      } as typeof workflow;
+      expect(draftFingerprint(edited)).not.toBe(draftFingerprint(workflow));
+    });
   });
 });

@@ -94,6 +94,33 @@ describe('compareWorkflows', () => {
     expect(compareWorkflows(wf(), empty).same).toBe(true);
   });
 
+  it('flags a change of the drawn lanes, and of which steps are in them', () => {
+    const drawn = wf();
+    drawn.metadata.swimlanes = {
+      lanes: {
+        label: 'L',
+        at: [0, 0],
+        length: 300,
+        lanes: [{ id: 'lane', label: 'A', size: 100, nodes: [] }]
+      }
+    };
+    expect(compareWorkflows(drawn, wf())).toMatchObject({ swimlanesChanged: true, same: false });
+    expect(compareWorkflows(drawn, structuredClone(drawn)).same).toBe(true);
+
+    const joined = structuredClone(drawn);
+    joined.metadata.swimlanes!.lanes.lanes[0].nodes = ['a'];
+    expect(compareWorkflows(drawn, joined)).toMatchObject({
+      swimlanesChanged: true,
+      busesChanged: false,
+      same: false
+    });
+
+    // A PHP backend writes an empty map as a list.
+    const empty = wf();
+    empty.metadata.swimlanes = [] as unknown as Workflow['metadata']['swimlanes'];
+    expect(compareWorkflows(wf(), empty).same).toBe(true);
+  });
+
   it('flags interface, chat, name and description changes', () => {
     const theirs = wf({
       name: 'Other',

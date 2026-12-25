@@ -12,6 +12,7 @@ const base: WorkflowComparison = {
   interfaceChanged: false,
   chatChanged: false,
   busesChanged: false,
+  swimlanesChanged: false,
   same: false
 };
 
@@ -48,6 +49,11 @@ describe('WorkflowCompareDialog', () => {
   it('says that the drawn buses differ', () => {
     render({ ...base, busesChanged: true });
     expect(target.textContent).toContain('Drawn buses');
+  });
+
+  it('says that the drawn lanes differ', () => {
+    render({ ...base, swimlanesChanged: true });
+    expect(target.textContent).toContain('Drawn lanes');
   });
 
   it('says so when nothing differs', () => {

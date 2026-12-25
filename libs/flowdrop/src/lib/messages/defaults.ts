@@ -1665,6 +1665,7 @@ export const defaultMessages = {
     loadTheirs: 'Load saved version',
     cancel: 'Cancel',
     buses: 'Drawn buses or the wires on them',
+    swimlanes: 'Drawn lanes or the steps in them',
     stepOnly: ({ label }: { label: string }) => `Step "${label}"`,
     stepSettings: ({ label }: { label: string }) => `Step "${label}": settings changed`,
     stepLabel: ({ label }: { label: string }) => `Step "${label}": name changed`,

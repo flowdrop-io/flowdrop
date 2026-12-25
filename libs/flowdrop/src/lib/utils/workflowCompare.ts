@@ -19,6 +19,8 @@ export interface WorkflowComparison {
   chatChanged: boolean;
   /** The drawn buses, which list the wires that run through them, differ. */
   busesChanged: boolean;
+  /** The drawn lanes, which list the nodes in them, differ. */
+  swimlanesChanged: boolean;
   same: boolean;
 }
 
@@ -51,9 +53,9 @@ function countOnlyIn(from: WorkflowEdge[], other: WorkflowEdge[]): number {
   return from.filter((e) => !keys.has(edgeKey(e))).length;
 }
 
-/** The drawn buses; a workflow with none gives the same as any other. */
-function busDrawing(workflow: Workflow): string {
-  return stable(Object.fromEntries(Object.entries(workflow.metadata?.buses ?? {})));
+/** One kind of drawing; a workflow without it gives the same as any other. */
+function drawing(workflow: Workflow, kind: 'buses' | 'swimlanes'): string {
+  return stable(Object.fromEntries(Object.entries(workflow.metadata?.[kind] ?? {})));
 }
 
 export function compareWorkflows(mine: Workflow, theirs: Workflow): WorkflowComparison {
@@ -87,7 +89,8 @@ export function compareWorkflows(mine: Workflow, theirs: Workflow): WorkflowComp
   const edgesOnlyTheirs = countOnlyIn(theirs.edges ?? [], mine.edges ?? []);
   const interfaceChanged = stable(mine.interface) !== stable(theirs.interface);
   const chatChanged = stable(mine.playground) !== stable(theirs.playground);
-  const busesChanged = busDrawing(mine) !== busDrawing(theirs);
+  const busesChanged = drawing(mine, 'buses') !== drawing(theirs, 'buses');
+  const swimlanesChanged = drawing(mine, 'swimlanes') !== drawing(theirs, 'swimlanes');
 
   const result: WorkflowComparison = {
     nodesOnlyMine,
@@ -98,6 +101,7 @@ export function compareWorkflows(mine: Workflow, theirs: Workflow): WorkflowComp
     interfaceChanged,
     chatChanged,
     busesChanged,
+    swimlanesChanged,
     same: false
   };
   if (mine.name !== theirs.name) result.name = { mine: mine.name, theirs: theirs.name };
@@ -114,6 +118,7 @@ export function compareWorkflows(mine: Workflow, theirs: Workflow): WorkflowComp
     edgesOnlyTheirs === 0 &&
     !interfaceChanged &&
     !chatChanged &&
-    !busesChanged;
+    !busesChanged &&
+    !swimlanesChanged;
   return result;
 }

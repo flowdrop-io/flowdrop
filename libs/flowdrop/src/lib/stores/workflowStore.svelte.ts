@@ -30,6 +30,12 @@ import * as bus from '../utils/bus/edits.js';
 import { busId } from '../utils/bus/names.js';
 import { storedBuses } from '../utils/bus/read.js';
 import { reconcileBuses } from '../utils/bus/reconcile.js';
+import * as cards from '../utils/swimlanes/cards.js';
+import type { SizeOf } from '../utils/swimlanes/draft.js';
+import * as lanes from '../utils/swimlanes/edits.js';
+import { laneId, swimlanesId } from '../utils/swimlanes/names.js';
+import { readSwimlanes, storedSwimlanes } from '../utils/swimlanes/read.js';
+import { reconcileSwimlanes } from '../utils/swimlanes/reconcile.js';
 
 type WorkflowMetadata = Workflow['metadata'];
 
@@ -141,11 +147,19 @@ function hasWorkflowDataChanged(
   return false;
 }
 
-/** What a bus edit takes besides the workflow. */
-type BusArgs<Edit extends (workflow: Workflow, args: never) => Workflow> = Parameters<Edit>[1];
+/** What a bus or lane edit takes besides the workflow. */
+type EditArgs<Edit extends (workflow: Workflow, args: never) => Workflow> = Parameters<Edit>[1];
 
 /** A bus to draw; the store picks its id. */
-type NewBus = Omit<BusArgs<typeof bus.addBus>, 'busId'>;
+type NewBus = Omit<EditArgs<typeof bus.addBus>, 'busId'>;
+
+/** Lanes to draw; the store picks the ids. */
+type NewSwimlanes = Omit<EditArgs<typeof lanes.addSwimlanes>, 'setId' | 'lane'> & {
+  lane: { label: string };
+};
+
+/** A lane to add to a set; the store picks its id. */
+type NewLane = Omit<EditArgs<typeof lanes.addLane>, 'lane'> & { lane: { label: string } };
 
 /**
  * Mutation actions for a {@link WorkflowStore}.
@@ -635,13 +649,16 @@ export class WorkflowStore {
   }
 
   /**
-   * The one place a workflow is put into the store, so the drawn buses never
-   * lag behind the nodes and edges. While a config field is being edited they
-   * wait for {@link finalizeNodeConfig}: a port renamed key by key would
-   * otherwise lose its line half-way through.
+   * The one place a workflow is put into the store, so the drawn buses and lanes
+   * never lag behind the nodes and edges. While a config field is being edited
+   * the buses wait for {@link finalizeNodeConfig}: a port renamed key by key
+   * would otherwise lose its line half-way through. A config edit changes no
+   * node id, so the lanes need not wait.
    */
   #setWorkflow(workflow: Workflow): Workflow {
-    const next = this.#configEditKey === null ? reconcileBuses(workflow) : workflow;
+    const next = reconcileSwimlanes(
+      this.#configEditKey === null ? reconcileBuses(workflow) : workflow
+    );
     this.#workflow = next;
     return next;
   }
@@ -1077,14 +1094,13 @@ export class WorkflowStore {
       metadata: buildMetadata(this.#workflow.metadata)
     };
     const edgesBefore = this.#workflow.edges;
+    const { oldNodeId, newNodeId, portMappings = [] } = updates;
     this.#setWorkflow(
-      updates.oldNodeId && updates.newNodeId
-        ? bus.followBusSwap(swapped, {
-            edgesBefore,
-            oldNodeId: updates.oldNodeId,
-            newNodeId: updates.newNodeId,
-            portMappings: updates.portMappings ?? []
-          })
+      oldNodeId && newNodeId
+        ? cards.followSwimlaneSwap(
+            bus.followBusSwap(swapped, { edgesBefore, oldNodeId, newNodeId, portMappings }),
+            { from: oldNodeId, to: newNodeId }
+          )
         : swapped
     );
     this.#pushToHistory(updates.description ?? 'Swap node');
@@ -1114,8 +1130,8 @@ export class WorkflowStore {
   // say why) or the editor is locked.
   // -----------------------------------------------------------------------
 
-  /** Apply one bus edit as one user action. */
-  #editBus<Args>(
+  /** Apply one edit of a drawing, buses or lanes, as one user action. */
+  #editDrawing<Args>(
     description: string,
     changeType: WorkflowChangeType,
     edit: (workflow: Workflow, args: Args) => Workflow,
@@ -1127,68 +1143,183 @@ export class WorkflowStore {
     const current = this.#workflow;
     const next = edit(current, args);
     if (next === current) return false;
-    this.#setWorkflow({ ...next, metadata: buildMetadata(next.metadata) });
-    this.#pushToHistory(description);
-    this.#bumpVersion();
-    // An edit may touch the drawing alone, as when a wire that is there joins the bus.
-    const drawingOnly = next.edges === current.edges && next.nodes === current.nodes;
-    this.#notifyWorkflowChange(drawingOnly ? 'metadata' : changeType);
+    this.#putDrawing(next, changeType, description);
     return true;
+  }
+
+  /** Put an edited drawing in the store; with a description it is an undo step. */
+  #putDrawing(next: Workflow, changeType: WorkflowChangeType, description?: string): void {
+    // An edit may touch the drawing alone, as when a wire that is there joins the bus.
+    const drawingOnly =
+      next.edges === this.#workflow?.edges && next.nodes === this.#workflow?.nodes;
+    this.#setWorkflow({ ...next, metadata: buildMetadata(next.metadata) });
+    if (description) this.#pushToHistory(description);
+    this.#bumpVersion();
+    this.#notifyWorkflowChange(drawingOnly ? 'metadata' : changeType);
   }
 
   /** Draw a bus. Returns its id, or null when it was not added. */
   addBus(args: NewBus): string | null {
     if (!this.#workflow) return null;
     const id = busId(Object.keys(storedBuses(this.#workflow)));
-    return this.#editBus('Add bus', 'metadata', bus.addBus, { ...args, busId: id }) ? id : null;
+    return this.#editDrawing('Add bus', 'metadata', bus.addBus, { ...args, busId: id }) ? id : null;
   }
 
   /** Change a bus's path, pins or both. */
-  reshapeBus(args: BusArgs<typeof bus.reshapeBus>): boolean {
-    return this.#editBus('Change bus', 'metadata', bus.reshapeBus, args);
+  reshapeBus(args: EditArgs<typeof bus.reshapeBus>): boolean {
+    return this.#editDrawing('Change bus', 'metadata', bus.reshapeBus, args);
   }
 
-  renameBus(args: BusArgs<typeof bus.renameBus>): boolean {
-    return this.#editBus('Rename bus', 'metadata', bus.renameBus, args);
+  renameBus(args: EditArgs<typeof bus.renameBus>): boolean {
+    return this.#editDrawing('Rename bus', 'metadata', bus.renameBus, args);
   }
 
   /** Remove a bus; its edges stay, as plain wires. */
-  removeBus(args: BusArgs<typeof bus.removeBus>): boolean {
-    return this.#editBus('Delete bus', 'metadata', bus.removeBus, args);
+  removeBus(args: EditArgs<typeof bus.removeBus>): boolean {
+    return this.#editDrawing('Delete bus', 'metadata', bus.removeBus, args);
   }
 
   /** Start a line from an output. */
-  addBusLine(args: BusArgs<typeof bus.addBusLine>): boolean {
-    return this.#editBus('Add bus line', 'metadata', bus.addBusLine, args);
+  addBusLine(args: EditArgs<typeof bus.addBusLine>): boolean {
+    return this.#editDrawing('Add bus line', 'metadata', bus.addBusLine, args);
   }
 
   /** Take a line into an input. */
-  takeBusLine(args: BusArgs<typeof bus.takeBusLine>): boolean {
-    return this.#editBus('Add connection', 'edge_add', bus.takeBusLine, args);
+  takeBusLine(args: EditArgs<typeof bus.takeBusLine>): boolean {
+    return this.#editDrawing('Add connection', 'edge_add', bus.takeBusLine, args);
   }
 
   /** Put wires that are there already on a bus. */
-  putWiresOnBus(args: BusArgs<typeof bus.putWiresOnBus>): boolean {
-    return this.#editBus('Put wires on bus', 'metadata', bus.putWiresOnBus, args);
+  putWiresOnBus(args: EditArgs<typeof bus.putWiresOnBus>): boolean {
+    return this.#editDrawing('Put wires on bus', 'metadata', bus.putWiresOnBus, args);
   }
 
   /** Make wires on a bus plain wires again. */
-  takeWiresOffBus(args: BusArgs<typeof bus.takeWiresOffBus>): boolean {
-    return this.#editBus('Take wires off bus', 'metadata', bus.takeWiresOffBus, args);
+  takeWiresOffBus(args: EditArgs<typeof bus.takeWiresOffBus>): boolean {
+    return this.#editDrawing('Take wires off bus', 'metadata', bus.takeWiresOffBus, args);
   }
 
   /** Take a line off a bus, along with its wires. */
-  removeBusLine(args: BusArgs<typeof bus.removeBusLine>): boolean {
-    return this.#editBus('Delete bus line', 'edge_remove', bus.removeBusLine, args);
+  removeBusLine(args: EditArgs<typeof bus.removeBusLine>): boolean {
+    return this.#editDrawing('Delete bus line', 'edge_remove', bus.removeBusLine, args);
   }
 
   /** Plug a bus into a node: the first time, or to add lines later. */
-  plugBus(args: BusArgs<typeof bus.plugBus>): boolean {
-    return this.#editBus('Plug in bus', 'edge_add', bus.plugBus, args);
+  plugBus(args: EditArgs<typeof bus.plugBus>): boolean {
+    return this.#editDrawing('Plug in bus', 'edge_add', bus.plugBus, args);
   }
 
   /** Pull lines out of a node's cable. */
-  unplugBus(args: BusArgs<typeof bus.unplugBus>): boolean {
-    return this.#editBus('Unplug bus', 'edge_remove', bus.unplugBus, args);
+  unplugBus(args: EditArgs<typeof bus.unplugBus>): boolean {
+    return this.#editDrawing('Unplug bus', 'edge_remove', bus.unplugBus, args);
+  }
+
+  // -----------------------------------------------------------------------
+  // Drawn lanes: thin over `utils/swimlanes`. The caller says how large the
+  // cards are. Each is one undo step unless it says otherwise, and returns
+  // false when there was nothing to do or the editor is locked.
+  // -----------------------------------------------------------------------
+
+  /** Draw a set with one lane. Returns the set's id, or null when it was not added. */
+  addSwimlanes(args: NewSwimlanes): string | null {
+    if (!this.#workflow) return null;
+    const setId = swimlanesId(Object.keys(storedSwimlanes(this.#workflow)));
+    const added = this.#editDrawing('Add lanes', 'node_move', lanes.addSwimlanes, {
+      ...args,
+      setId,
+      lane: { ...args.lane, id: laneId() }
+    });
+    return added ? setId : null;
+  }
+
+  /** Add a lane to a set. Returns its id, or null when it was not added. */
+  addLane(args: NewLane): string | null {
+    if (!this.#workflow) return null;
+    const set = readSwimlanes(this.#workflow).get(args.setId);
+    const id = laneId(set?.lanes.map((lane) => lane.id));
+    const added = this.#editDrawing('Add lane', 'node_move', lanes.addLane, {
+      ...args,
+      lane: { ...args.lane, id }
+    });
+    return added ? id : null;
+  }
+
+  removeLane(args: EditArgs<typeof lanes.removeLane>): boolean {
+    return this.#editDrawing('Delete lane', 'node_move', lanes.removeLane, args);
+  }
+
+  /** Remove a set; its nodes stay where they are. */
+  removeSwimlanes(args: EditArgs<typeof lanes.removeSwimlanes>): boolean {
+    return this.#editDrawing('Delete lanes', 'node_move', lanes.removeSwimlanes, args);
+  }
+
+  renameSwimlanes(args: EditArgs<typeof lanes.renameSwimlanes>): boolean {
+    return this.#editDrawing('Rename lanes', 'node_move', lanes.renameSwimlanes, args);
+  }
+
+  renameLane(args: EditArgs<typeof lanes.renameLane>): boolean {
+    return this.#editDrawing('Rename lane', 'node_move', lanes.renameLane, args);
+  }
+
+  reorderLane(args: EditArgs<typeof lanes.reorderLane>): boolean {
+    return this.#editDrawing('Reorder lanes', 'node_move', lanes.reorderLane, args);
+  }
+
+  moveSwimlanes(args: EditArgs<typeof lanes.moveSwimlanes>): boolean {
+    return this.#editDrawing('Move lanes', 'node_move', lanes.moveSwimlanes, args);
+  }
+
+  resizeLane(args: EditArgs<typeof lanes.resizeLane>): boolean {
+    return this.#editDrawing('Resize lane', 'node_move', lanes.resizeLane, args);
+  }
+
+  resizeSwimlanes(args: EditArgs<typeof lanes.resizeSwimlanes>): boolean {
+    return this.#editDrawing('Resize lanes', 'node_move', lanes.resizeSwimlanes, args);
+  }
+
+  putInLane(args: EditArgs<typeof cards.putInLane>): boolean {
+    return this.#editDrawing('Move to lane', 'node_move', cards.putInLane, args);
+  }
+
+  takeOutOfLanes(args: EditArgs<typeof cards.takeOutOfLanes>): boolean {
+    return this.#editDrawing('Take out of lanes', 'node_move', cards.takeOutOfLanes, args);
+  }
+
+  /**
+   * Settle cards that are at their new place in the store already: after a drag,
+   * a paste or a new node. No history entry: the caller pushes one afterwards, so
+   * that the move and what it does to the lanes are one step. For the same reason
+   * an open config edit stays open.
+   */
+  dropCards(args: { ids: string[]; leadId: string; sizeOf: SizeOf }): boolean {
+    const current = this.#workflow;
+    if (!current || this.#locked) return false;
+    const ids = new Set(args.ids);
+    const next = cards.dropCards(current, {
+      moves: current.nodes
+        .filter((node) => ids.has(node.id))
+        .map((node) => ({ id: node.id, at: node.position })),
+      leadId: args.leadId,
+      sizeOf: args.sizeOf
+    });
+    if (next === current) return false;
+    this.#putDrawing(next, 'node_move');
+    return true;
+  }
+
+  /**
+   * Once after a load, when the cards are measured: position wins over the lists.
+   * Part of loading, not an edit: the workflow stays clean, undo starts from the
+   * result and the host is not told. Refused once something was edited.
+   */
+  adoptSwimlanes(args: EditArgs<typeof cards.adoptPositions>): boolean {
+    const current = this.#workflow;
+    if (!current || this.#locked || this.#editVersion !== 0) return false;
+    const next = cards.adoptPositions(current, args);
+    if (next === current) return false;
+    const adopted = this.#setWorkflow(next);
+    this.#savedContent = this.#contentKey(adopted);
+    this.#history.initialize(adopted);
+    return true;
   }
 }

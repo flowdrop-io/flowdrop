@@ -62,7 +62,8 @@
     ),
     ...(comparison.interfaceChanged ? [m().compare.interface] : []),
     ...(comparison.chatChanged ? [m().compare.chat] : []),
-    ...(comparison.busesChanged ? [m().compare.buses] : [])
+    ...(comparison.busesChanged ? [m().compare.buses] : []),
+    ...(comparison.swimlanesChanged ? [m().compare.swimlanes] : [])
   ]);
 
   const groups = $derived([

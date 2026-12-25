@@ -401,7 +401,7 @@ export function clearAllDrafts(
 /**
  * Fingerprint of everything a draft preserves, for change detection.
  *
- * Covers name, description, nodes, edges, the drawn buses, the workflow
+ * Covers name, description, nodes, edges, the drawn buses and lanes, the workflow
  * interface and the Playground settings. Not cryptographic, just a stable string to compare.
  *
  * @param workflow - The workflow to fingerprint
@@ -424,6 +424,7 @@ export function draftFingerprint(workflow: Workflow): string {
       targetHandle: e.targetHandle
     })),
     buses: workflow.metadata?.buses,
+    swimlanes: workflow.metadata?.swimlanes,
     interface: workflow.interface,
     playground: workflow.playground
   });
