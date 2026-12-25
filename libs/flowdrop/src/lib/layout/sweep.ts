@@ -33,7 +33,7 @@ import { clearOfBus } from './keepClear.js';
 import { columnGrid, columnRanks, propose, type LayoutProposal } from './primitives.js';
 import { LAYOUT_GRID, type LayoutCard, type LayoutGraph, type LayoutOptions } from './types.js';
 
-/** `ports` + `align` passes at most. */
+/** `ports` + `align` passes at most; also the further sweeps around a drawn bus. */
 const MAX_PASSES = 4;
 /** Rounds of phase 1: a card refused in one round is tried again in the next if anything moved. */
 const MAX_CLEAR_ROUNDS = 3;
@@ -104,8 +104,43 @@ function yielding(graph: LayoutGraph, ids: string[]): LayoutCard | undefined {
     .sort((a, b) => b.y - a.y || b.x - a.x)[0];
 }
 
-/** Run the sweep over a graph. */
+/** Both runs as one: what `first` did, then what `next` did to its result. */
+function followedBy(first: SweepResult, next: SweepResult): SweepResult {
+  const dx = (first.translation?.dx ?? 0) + (next.translation?.dx ?? 0);
+  const dy = (first.translation?.dy ?? 0) + (next.translation?.dy ?? 0);
+  const phases = ([0, 1, 2, 3, 4] as const).flatMap((phase) => {
+    const found = [...first.phases, ...next.phases].filter((p) => p.phase === phase);
+    const steps = found.flatMap((p) => p.steps);
+    const notes = [...new Set(found.flatMap((p) => p.notes))];
+    const shown = steps.length || notes.length || (phase === 3 && (dx || dy));
+    return shown ? [{ phase, title: PHASE_TITLES[phase], steps, notes }] : [];
+  });
+  return {
+    steps: [...first.steps, ...next.steps],
+    phases,
+    ...(dx || dy ? { translation: { dx, dy } } : {}),
+    accepted: true,
+    before: first.before,
+    after: next.after,
+    graph: next.graph
+  };
+}
+
+/**
+ * Run the sweep over a graph. Around a drawn bus the result, moved off it, is a new starting
+ * point that can have something better, so the sweep goes on from there until it finds nothing.
+ */
 export function sweep(graph: LayoutGraph, options: LayoutOptions): SweepResult {
+  let result = sweepOnce(graph, options);
+  for (let pass = 0; graph.bus && result.accepted && pass < MAX_PASSES; pass++) {
+    const next = sweepOnce(result.graph, options);
+    if (!next.accepted) break;
+    result = followedBy(result, next);
+  }
+  return result;
+}
+
+function sweepOnce(graph: LayoutGraph, options: LayoutOptions): SweepResult {
   const before = measure(graph, options);
   const cards = graph.cards.filter((c) => c.kind === 'card');
   const phases: SweepPhase[] = [0, 1, 2, 3, 4].map((phase) => ({

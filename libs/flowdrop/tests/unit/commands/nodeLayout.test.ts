@@ -802,6 +802,46 @@ describe('tidying around a drawn bus', () => {
     expect(positions(run(tidied, 'layout beautify').workflow)).toEqual(positions(tidied));
   });
 
+  it('one layout beautify around a bus leaves nothing for a second one', () => {
+    // Seeded (mulberry32), so every run tidies the same graphs.
+    const random = (seed: number) => () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const moved: number[] = [];
+    for (let seed = 1; seed <= 60; seed++) {
+      const next = random(seed);
+      const int = (n: number) => Math.floor(next() * n);
+      const nodes = Array.from({ length: 4 + int(6) }, (_, i) =>
+        node(`n${i}`, int(70) * 20, int(50) * 20, ['a', 'b'], ['x', 'y'])
+      );
+      const edges = nodes.slice(1).map((target, i) => {
+        const from = nodes[int(i + 1)].id;
+        return edge(from, next() < 0.5 ? 'x' : 'y', target.id, next() < 0.5 ? 'a' : 'b');
+      });
+      const [x, y] = [200 + int(40) * 20, 300 + int(30) * 20];
+      const path: [number, number][] = [
+        [x, -40],
+        [x, y],
+        [x + 600, y]
+      ];
+      const start = {
+        id: 'w',
+        name: 'seeded',
+        nodes,
+        edges,
+        metadata: { buses: { b: { label: 'B', path } } }
+      } as unknown as Workflow;
+      const tidied = run(start, 'layout beautify').workflow;
+      expect(onBus(tidied, path), `seed ${seed}`).toEqual([]);
+      const again = run(tidied, 'layout beautify').workflow;
+      if (JSON.stringify(positions(again)) !== JSON.stringify(positions(tidied))) moved.push(seed);
+    }
+    expect(moved).toEqual([]);
+  });
+
   it('keeps level wires level', () => {
     const level = (workflow: Workflow) => {
       const { cards, wires } = fromWorkflow(workflow.nodes, workflow.edges);
