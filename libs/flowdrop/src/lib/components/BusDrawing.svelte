@@ -13,15 +13,15 @@
 <script lang="ts" module>
   import type { BusGrab } from '../utils/bus/gesture.js';
 
-  /** What was pressed: the name also opens the menu. */
-  export type BusPressed = 'bus' | 'name';
+  /** What was pressed: the name and a wire also open a menu. */
+  export type BusPressed = 'bus' | 'name' | 'wire';
 
   export interface BusEditing {
     selected: boolean;
     /** The name being typed, while renaming. */
     name: string | null;
     onpress: (event: PointerEvent, grab: BusGrab, pressed: BusPressed) => void;
-    onmenu: (event: MouseEvent) => void;
+    onmenu: (event: MouseEvent, grab: BusGrab) => void;
     onunpin: (port: string) => void;
     onname: (value: string) => void;
     onsubmit: () => void;
@@ -49,17 +49,23 @@
     type BusScene
   } from '../utils/bus/scene.js';
   import { isEdgeHot } from '../utils/runEdges.js';
+  import { nodeCanvasLabel } from '../utils/workflowInterface.js';
   import InterfaceNameInput from './InterfaceNameInput.svelte';
   import NodeTip from './nodes/NodeTip.svelte';
+  import Button from './primitives/Button.svelte';
 
   interface Props {
     scene: BusScene;
     /** The workflow's nodes: where the cards without a wire to this bus stand. */
     nodes: readonly WorkflowNode[];
     edit?: BusEditing;
+    /** Something is in hand that the bus can take; `at` is where it would land. */
+    offer?: { at: BusPoint | null } | null;
+    /** Given where the lines of a cable can be opened. */
+    onlines?: (nodeId: string, x: number, y: number) => void;
   }
 
-  const { scene, nodes, edit }: Props = $props();
+  const { scene, nodes, edit, offer = null, onlines }: Props = $props();
 
   const fd = getInstance();
   const flow = useStore();
@@ -125,6 +131,11 @@
     })
   );
 
+  function nameOf(nodeId: string): string {
+    const node = nodes.find((candidate) => candidate.id === nodeId);
+    return node ? nodeCanvasLabel(node) : nodeId;
+  }
+
   /** The least a thing to take hold of measures on screen, however far out the view is. */
   const reach = (size: number): number => Math.max(size, size / flow.viewport.zoom);
 
@@ -174,7 +185,7 @@
           event.preventDefault();
           event.stopPropagation();
           hideTip();
-          edit?.onmenu(event as MouseEvent);
+          edit?.onmenu(event as MouseEvent, grab());
         }),
         on(element, 'dblclick', (event) => {
           event.preventDefault();
@@ -230,29 +241,50 @@
     {#if edit?.selected}
       <path class="fd-bus__halo" d={drawn.d} />
     {/if}
+    {#if offer}
+      <path
+        class="fd-bus__offer"
+        class:fd-bus__offer--near={offer.at}
+        d={drawn.d}
+        data-testid="bus-offer"
+        data-near={offer.at ? true : undefined}
+      />
+    {/if}
     {#each wires as wire (wire.end.key)}
-      {#if wire.end.kind === 'plug'}
-        <g
-          class="fd-bus__cable"
-          class:fd-bus__cable--hot={wire.hot}
-          data-testid="bus-cable"
-          data-node={wire.end.nodeId}
-          data-hot={wire.hot || undefined}
-        >
-          <path class="fd-bus__cable-body" d={wire.d} />
-          <path class="fd-bus__cable-hollow" d={wire.d} />
-        </g>
-      {:else}
-        <path
-          class="fd-bus__wire"
-          class:fd-bus__wire--hot={wire.hot}
-          d={wire.d}
-          data-testid="bus-wire"
-          data-kind={wire.end.kind}
-          data-for={wire.end.for}
-          data-hot={wire.hot || undefined}
-        />
-      {/if}
+      <g class="fd-bus__run">
+        {#if wire.end.kind === 'plug'}
+          <g
+            class="fd-bus__cable"
+            class:fd-bus__cable--hot={wire.hot}
+            data-testid="bus-cable"
+            data-node={wire.end.nodeId}
+            data-hot={wire.hot || undefined}
+          >
+            <path class="fd-bus__cable-body" d={wire.d} />
+            <path class="fd-bus__cable-hollow" d={wire.d} />
+          </g>
+        {:else}
+          <path
+            class="fd-bus__wire"
+            class:fd-bus__wire--hot={wire.hot}
+            d={wire.d}
+            data-testid="bus-wire"
+            data-kind={wire.end.kind}
+            data-for={wire.end.for}
+            data-hot={wire.hot || undefined}
+          />
+        {/if}
+        {#if edit}
+          <path
+            class="fd-bus__wire-hit"
+            style:stroke-width="{reach(14)}px"
+            d={wire.d}
+            data-testid="bus-wire-hit"
+            data-for={wire.end.for}
+            {@attach handle(() => ({ kind: 'pin', for: wire.end.for }), 'wire')}
+          />
+        {/if}
+      </g>
     {/each}
     <path class="fd-bus__band" d={drawn.d} data-testid="bus-path" />
     <path class="fd-bus__core" d={drawn.d} />
@@ -323,6 +355,29 @@
       >
         {wire.end.line}
       </div>
+    {:else if wire.end.kind === 'plug' && onlines}
+      <div class="fd-bus__lines" style:left="{wire.port[0]}px" style:top="{wire.port[1]}px">
+        <Button
+          size="sm"
+          class="nodrag nopan"
+          ariaLabel={msg.listLabel({
+            node: nameOf(wire.end.nodeId),
+            count: wire.end.count,
+            spare: wire.end.spare
+          })}
+          onclick={(event) => {
+            const box = (event.currentTarget as Element).getBoundingClientRect();
+            onlines(wire.end.nodeId, box.left, box.bottom + 4);
+          }}
+        >
+          <span data-testid="bus-count" data-node={wire.end.nodeId}>
+            {msg.lines({ count: wire.end.count })}
+          </span>
+          {#if wire.end.spare}
+            <span class="fd-bus__spare" data-testid="bus-spare">+{wire.end.spare}</span>
+          {/if}
+        </Button>
+      </div>
     {:else if wire.end.kind === 'plug'}
       <div
         class="fd-bus__count"
@@ -379,6 +434,15 @@
         />
       {/if}
     {/each}
+    {#if offer?.at}
+      <circle
+        class="fd-bus__landing"
+        cx={offer.at[0]}
+        cy={offer.at[1]}
+        r={reach(7)}
+        data-testid="bus-landing"
+      />
+    {/if}
     <!-- Over the points: a wire that meets the bus at its end must not hide the grip. -->
     {#if edit}
       {#each tips as { end, at, arrow } (end)}
@@ -501,6 +565,52 @@
     stroke: var(--fd-edge-data-selected);
   }
 
+  /* Ready to take what is in hand, and more so within reach. */
+  .fd-bus__offer {
+    stroke: color-mix(in srgb, var(--fd-ring) 25%, transparent);
+    stroke-width: 26px;
+  }
+
+  .fd-bus__offer--near {
+    stroke: color-mix(in srgb, var(--fd-ring) 55%, transparent);
+    stroke-width: 32px;
+  }
+
+  .fd-bus__landing {
+    fill: var(--fd-ring);
+    stroke: var(--fd-card);
+    stroke-width: 3px;
+  }
+
+  .fd-bus__wire-hit {
+    stroke: transparent;
+    stroke-linecap: butt;
+    pointer-events: stroke;
+    cursor: pointer;
+  }
+
+  .fd-bus__run:has(.fd-bus__wire-hit:hover) .fd-bus__wire {
+    stroke: var(--fd-edge-data-selected);
+    stroke-width: 3px;
+  }
+
+  .fd-bus__run:has(.fd-bus__wire-hit:hover) .fd-bus__cable-body {
+    stroke: var(--fd-edge-data-selected);
+  }
+
+  /* Where the count of a cable is, as something to press. */
+  .fd-bus__lines {
+    position: absolute;
+    transform: translate(calc(-100% - 8px), 8px);
+    white-space: nowrap;
+    pointer-events: auto;
+  }
+
+  .fd-bus__spare {
+    margin-left: var(--fd-space-2xs);
+    color: var(--fd-muted-foreground);
+  }
+
   /* What takes the pointer, unseen. */
   .fd-bus__hit {
     stroke: transparent;
@@ -617,6 +727,9 @@
 
   /* Zoom tiers, as the interface tags: outline drops the secondary text, glyph
      and map keep only the shapes. */
+  :global([data-fd-zoom='outline']) .fd-bus__lines,
+  :global([data-fd-zoom='glyph']) .fd-bus__lines,
+  :global([data-fd-zoom='map']) .fd-bus__lines,
   :global([data-fd-zoom='outline']) .fd-bus__count,
   :global([data-fd-zoom='glyph']) .fd-bus__count,
   :global([data-fd-zoom='map']) .fd-bus__count,

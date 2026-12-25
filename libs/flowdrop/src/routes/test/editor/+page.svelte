@@ -18,6 +18,8 @@
                            subworkflow executor with an external workflow link
     - ?workflow=bus      -> a drawn bus: line sources, taps, a merge node plugged in by one
                            cable and a result put back on the bus
+    - ?workflow=bus-start -> the same cards with no bus yet, only the two wires out of the
+                           merge node; the merge type states a config value for its first plug
     - ?workflow=config   -> the config-form shapes: a Switch-like gateway whose
                            `default_branch` carries `x-item-ref` (a row mark in the branch
                            list), a second one with `default_branch` wired to an input, one
@@ -1743,8 +1745,58 @@
     }
   };
 
+  // Bus start (?workflow=bus-start): the same cards before the bus is drawn. The merge node
+  // states a config value for its first plug, the tags are a list and Read has a trigger.
+  const busStartWorkflow: Workflow = {
+    ...busWorkflow,
+    id: 'test-workflow-bus-start',
+    name: 'Bus Start Workflow',
+    nodes: busWorkflow.nodes.map((node) => {
+      const metadata = node.data.metadata;
+      if (node.id === 'merge.1') {
+        return {
+          ...node,
+          data: {
+            ...node.data,
+            config: {},
+            metadata: {
+              ...metadata,
+              configSchema: {
+                type: 'object',
+                properties: {
+                  ...metadata.configSchema?.properties,
+                  output_mode: { type: 'string', title: 'Output mode', enum: ['array', 'object'] }
+                }
+              },
+              extensions: { bus: { config: { output_mode: 'object' } } }
+            }
+          }
+        };
+      }
+      const extra =
+        node.id === 'read.1'
+          ? [
+              ...metadata.outputs,
+              { id: 'done', name: 'done', type: 'output' as const, dataType: 'trigger' }
+            ]
+          : node.id === 'tags.1'
+            ? metadata.outputs.map((port) => ({ ...port, dataType: 'array' }))
+            : null;
+      return extra
+        ? { ...node, data: { ...node.data, metadata: { ...metadata, outputs: extra } } }
+        : node;
+    }),
+    edges: busWorkflow.edges.filter((edge) => edge.source === 'merge.1'),
+    metadata: {
+      schemaVersion: '1.0.0',
+      createdAt: '2024-01-01T00:00:00Z',
+      updatedAt: '2024-01-01T00:00:00Z'
+    }
+  };
+
   const workflows: Record<string, Workflow> = {
     bus: busWorkflow,
+    'bus-start': busStartWorkflow,
     straight: straightWorkflow,
     tangled: tangledWorkflow,
     lanes: lanesWorkflow,

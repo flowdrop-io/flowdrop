@@ -281,6 +281,7 @@
   // The canvas tool. 'move' is the canvas as it is without a toolbox.
   let tool = $state<CanvasTool>('move');
   let toolboxRef: CanvasToolbox | undefined = $state();
+  let busLayer: BusLayer | undefined = $state();
   const toolboxShown = $derived(
     (props.showToolbox ?? true) &&
       canvasEditable &&
@@ -2005,7 +2006,10 @@
             {defaultEdgeOptions}
             onconnect={() => void handleConnect()}
             onconnectstart={handleConnectStart}
-            onconnectend={() => fd.connectDrag.set(null)}
+            onconnectend={(event, state) => {
+              fd.connectDrag.set(null);
+              busLayer?.connectEnd(event, state);
+            }}
             isValidConnection={(connection) => !isEventInputConnection(connection, flowNodes)}
             onbeforedelete={handleBeforeDelete}
             ondelete={handleNodesDelete}
@@ -2070,8 +2074,10 @@
             />
             {#if fd.workflow.current}
               <BusLayer
+                bind:this={busLayer}
                 workflow={fd.workflow.current}
                 editable={canvasEditable && props.editorMode !== 'test' && tool === 'move'}
+                connectable={canvasEditable && props.editorMode !== 'test'}
               />
               {#if toolboxShown && tool === 'bus'}
                 <BusPen ondone={() => (tool = 'move')} />

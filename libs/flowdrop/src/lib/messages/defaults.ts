@@ -361,7 +361,48 @@ export const defaultMessages = {
     confirmDelete: (p: { name: string }) => `Delete the bus “${p.name}”? Its wires stay.`,
     endTip: 'Drag to make the bus longer or shorter',
     pinTip: 'Drag to pin this wire in place',
-    pinnedTip: 'Pinned here. Double-click to unpin.'
+    pinnedTip: 'Pinned here. Double-click to unpin.',
+    // Connecting: what is said when something is dropped on a bus.
+    lineOn: (p: { line: string }) => `${p.line} is on the bus`,
+    lineOnBody: 'No wire is saved until something takes it.',
+    lineAlready: (p: { line: string }) => `${p.line} is already on the bus`,
+    dataOnly: 'Only data can go on a bus',
+    dataOnlyBody: 'Wire trigger and tool outputs from port to port.',
+    eventInput: 'This input only takes a trigger',
+    // The list an input dropped on a bus opens.
+    takeTitle: (p: { port: string }) => `Take which line for ${p.port}?`,
+    noLines: 'No lines yet. Drop an output on the bus first.',
+    from: (p: { node: string }) => `from ${p.node}`,
+    wouldLoop: (p: { node: string }) => `Would loop: ${p.node} depends on this node`,
+    takenHere: 'Already taken here',
+    // The lines of a bus, in its menu and on a plugged node.
+    linesHeading: 'Lines',
+    takenBy: (p: { nodes: string }) => `to ${p.nodes}`,
+    nobody: 'nobody yet',
+    remove: 'Remove',
+    removeFromBus: 'Remove from bus',
+    removeWire: 'Remove wire',
+    unpin: 'Unpin',
+    confirmRemoveLine: (p: { line: string }) =>
+      `Take “${p.line}” off the bus? Its wires go with it.`,
+    confirmRemoveWire: (p: { line: string; node: string }) =>
+      `Delete the wire that brings ${p.line} to ${p.node}?`,
+    // Plugging a bus into a node.
+    plugLabel: (p: { node: string }) => `Plug the bus into ${p.node}`,
+    plugTip: 'Drag to the bus to plug it in',
+    pluggedIn: (p: { count: number }) =>
+      p.count === 1 ? 'Plugged in 1 line' : `Plugged in ${p.count} lines`,
+    nothingToPlug: 'Nothing to plug in',
+    allLoop: 'Every line on the bus would loop.',
+    leftOut: (p: { lines: string }) => `Left out, would loop: ${p.lines}.`,
+    configSet: (p: { label: string; value: string }) => `${p.label} set to ${p.value}.`,
+    listTitle: (p: { node: string }) => `Lines for ${p.node}`,
+    listLabel: (p: { node: string; count: number; spare: number }) =>
+      `${p.node} takes ${p.count === 1 ? '1 line' : `${p.count} lines`}${p.spare ? `, ${p.spare} more on the bus` : ''}`,
+    add: 'Add',
+    leaveOut: 'Leave out',
+    unplug: 'Unplug',
+    confirmUnplug: (p: { node: string }) => `Unplug ${p.node}? Its wires from the bus go.`
   },
 
   // The toolbox on the left edge of the canvas. The names are also the tooltips.

@@ -34,6 +34,9 @@ class Flow {
   nodes = $state.raw<WorkflowNode[]>([]);
   nodeLookup = new Map<string, unknown>();
   edges: Array<{ selected?: boolean }> = [];
+  /** Nothing in hand: no wire dragged out of a port, none clicked. */
+  connection = { inProgress: false };
+  clickConnectStartHandle = null;
 
   constructor(nodes: WorkflowNode[]) {
     for (const n of nodes) this.put(n, n.position);
