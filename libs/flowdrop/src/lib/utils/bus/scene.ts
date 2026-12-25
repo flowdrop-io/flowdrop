@@ -27,6 +27,8 @@ export interface BusEnd {
   edges: Array<{ source: string; target: string }>;
   /** Lines in a cable. */
   count: number;
+  /** Lines of the bus that a cable does not carry. */
+  spare: number;
 }
 
 export interface BusScene {
@@ -50,6 +52,11 @@ export interface BusCard {
 /** Where a cable enters its node: on the left edge, this far down the header. */
 const PLUG_TOP = 20;
 
+/** The point on a card's left edge where a cable enters. */
+export function plugPoint(x: number, y: number, height: number): BusPoint {
+  return [x, y + Math.min(PLUG_TOP, height / 2)];
+}
+
 export function busScenes(workflow: Workflow): BusScene[] {
   const buses = readBuses(workflow);
   return [...buses].map(([id, bus]) => {
@@ -65,6 +72,7 @@ export function busScenes(workflow: Workflow): BusScene[] {
         if (end.kind === 'tap') return edge.id === end.edgeId;
         return edge.target === end.nodeId && isCableEdge(edge, bus, workflow.nodes);
       });
+      const count = end.kind === 'plug' ? new Set(carried.map(({ line }) => line)).size : 0;
       return {
         key: `${end.kind}:${end.kind === 'tap' ? end.edgeId : end.kind === 'line' ? end.line : end.for}`,
         kind: end.kind,
@@ -72,7 +80,8 @@ export function busScenes(workflow: Workflow): BusScene[] {
         for: end.for,
         line: end.kind === 'plug' ? '' : end.line,
         edges: carried.map(({ edge }) => pair(edge)),
-        count: end.kind === 'plug' ? new Set(carried.map(({ line }) => line)).size : 0
+        count,
+        spare: end.kind === 'plug' ? Object.keys(bus.lines).length - count : 0
       };
     });
     return { id, label: bus.label, path: bus.path, pins: bus.pins, ends };
@@ -113,7 +122,7 @@ export function busGeometry(
     if (!at) return [];
     const port: BusPoint | undefined =
       end.kind === 'plug'
-        ? [at.x, at.y + Math.min(PLUG_TOP, at.height / 2)]
+        ? plugPoint(at.x, at.y, at.height)
         : (end.kind === 'line' ? at.outputs : at.inputs).find((handle) => handle.id === end.for)
             ?.at;
     if (!port) return [];

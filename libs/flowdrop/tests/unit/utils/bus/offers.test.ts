@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { plugBus, takeLine } from '$lib/utils/bus/edits.js';
+import { busLines, busNear, lineTakers, plugOffers, plugReport } from '$lib/utils/bus/offers.js';
+import { edge, node, workflow } from './fixtures.js';
+
+const nodes = () => [
+  node('read', { outputs: ['title', ['tags', 'array']] }),
+  node('sum', { inputs: ['content'], outputs: ['summary'] }),
+  node('mail', { inputs: ['subject'] }),
+  node('merge', {
+    outputs: ['merged'],
+    dynamic: true,
+    extensions: { bus: { config: { output_mode: 'object' } } }
+  })
+];
+
+/** A bus with title, tags and the summary, which comes after the merge node. */
+const start = () =>
+  workflow(nodes(), [edge('merge', 'merged', 'sum', 'content')], {
+    bus: {
+      label: 'Bus',
+      path: [
+        [0, 0],
+        [0, 100]
+      ],
+      lines: {
+        title: 'read-output-title',
+        tags: 'read-output-tags',
+        summary: 'sum-output-summary',
+        gone: 'nobody-output-x'
+      }
+    }
+  });
+
+const plugged = () => plugBus(start(), { busId: 'bus', nodeId: 'merge' });
+
+describe('busLines', () => {
+  it('lists the lines whose source is there, with its data type', () => {
+    expect(busLines(start(), 'bus').map((item) => [item.line, item.dataType])).toEqual([
+      ['title', 'string'],
+      ['tags', 'array'],
+      ['summary', 'string']
+    ]);
+    expect(busLines(start(), 'other')).toEqual([]);
+  });
+});
+
+describe('plugOffers', () => {
+  it('splits the cable from the rest and says which would loop', () => {
+    const { taken, others } = plugOffers(plugged(), 'bus', 'merge');
+    expect(taken.map((item) => item.line)).toEqual(['title', 'tags']);
+    expect(others.map((item) => [item.line, item.loops])).toEqual([['summary', true]]);
+  });
+});
+
+describe('lineTakers', () => {
+  it('names each taker of a line once, and none for a line nobody takes', () => {
+    const taken = takeLine(plugged(), {
+      busId: 'bus',
+      line: 'title',
+      nodeId: 'mail',
+      portId: 'subject'
+    });
+    const takers = lineTakers(taken, 'bus');
+    expect(takers.get('title')?.map((item) => item.id)).toEqual(['merge', 'mail']);
+    expect(takers.get('summary')).toEqual([]);
+  });
+});
+
+describe('plugReport', () => {
+  it('counts the cable, the loops left out and the config the plug set', () => {
+    expect(plugReport(start(), plugged(), 'bus', 'merge')).toEqual({
+      plugged: 2,
+      loops: ['summary'],
+      config: [{ label: 'output_mode', value: 'object' }]
+    });
+  });
+
+  it('reports no config that was already so', () => {
+    const before = start();
+    before.nodes[3].data.config = { output_mode: 'object' };
+    const after = plugBus(before, { busId: 'bus', nodeId: 'merge' });
+    expect(plugReport(before, after, 'bus', 'merge').config).toEqual([]);
+  });
+});
+
+describe('busNear', () => {
+  it('finds the bus within reach, with the spot on it', () => {
+    expect(busNear(start(), [20, 50], 26)).toEqual({ busId: 'bus', at: [0, 50] });
+    expect(busNear(start(), [30, 50], 26)).toBeNull();
+  });
+});
