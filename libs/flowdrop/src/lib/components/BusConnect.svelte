@@ -190,14 +190,14 @@
   }
 
   /** A connection was dragged and let go (xyflow's `onconnectend`). */
-  export function connectEnd(...[event, state]: Parameters<OnConnectEnd>): void {
+  export const connectEnd: OnConnectEnd = (event, state) => {
     const from = state.fromHandle;
     // A handle under or near the pointer wins, whether it takes the wire or not.
     if (!connectable || !from || state.toHandle) return;
     const point = 'changedTouches' in event ? event.changedTouches[0] : event;
     const bus = busAt(point.clientX, point.clientY);
     if (bus) drop(bus.busId, from, point.clientX, point.clientY);
-  }
+  };
 
   /** The lines of a plugged node, at a screen point. */
   export function openLines(busId: string, nodeId: string, x: number, y: number): void {

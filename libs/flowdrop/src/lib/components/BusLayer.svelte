@@ -173,9 +173,9 @@
   }
 
   /** The canvas's `onconnectend`: a wire let go on a bus. */
-  export function connectEnd(...args: Parameters<OnConnectEnd>): void {
-    connect?.connectEnd(...args);
-  }
+  export const connectEnd: OnConnectEnd = (event, state) => {
+    connect?.connectEnd(event, state);
+  };
 
   const stored = $derived(busScenes(workflow));
   const scenes = $derived(
