@@ -1627,6 +1627,7 @@ export const defaultMessages = {
     keepMine: 'Keep mine',
     loadTheirs: 'Load saved version',
     cancel: 'Cancel',
+    buses: 'Drawn buses or the wires on them',
     stepOnly: ({ label }: { label: string }) => `Step "${label}"`,
     stepSettings: ({ label }: { label: string }) => `Step "${label}": settings changed`,
     stepLabel: ({ label }: { label: string }) => `Step "${label}": name changed`,

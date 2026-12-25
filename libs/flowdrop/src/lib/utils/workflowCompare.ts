@@ -17,6 +17,8 @@ export interface WorkflowComparison {
   edgesOnlyTheirs: number;
   interfaceChanged: boolean;
   chatChanged: boolean;
+  /** The drawn buses, or which wires run through them, differ. */
+  busesChanged: boolean;
   same: boolean;
 }
 
@@ -47,6 +49,16 @@ function edgeKey(edge: WorkflowEdge): string {
 function countOnlyIn(from: WorkflowEdge[], other: WorkflowEdge[]): number {
   const keys = new Set(other.map(edgeKey));
   return from.filter((e) => !keys.has(edgeKey(e))).length;
+}
+
+/** The drawn buses and the wires on them; a workflow with none gives the same as any other. */
+function busDrawing(workflow: Workflow): string {
+  const buses = Object.entries(workflow.metadata?.buses ?? {});
+  const wires = (workflow.edges ?? [])
+    .filter((e) => e.data?.bus !== undefined)
+    .map((e) => stable([edgeKey(e), e.data?.bus, e.data?.line]))
+    .sort();
+  return stable([Object.fromEntries(buses), wires]);
 }
 
 export function compareWorkflows(mine: Workflow, theirs: Workflow): WorkflowComparison {
@@ -80,6 +92,7 @@ export function compareWorkflows(mine: Workflow, theirs: Workflow): WorkflowComp
   const edgesOnlyTheirs = countOnlyIn(theirs.edges ?? [], mine.edges ?? []);
   const interfaceChanged = stable(mine.interface) !== stable(theirs.interface);
   const chatChanged = stable(mine.playground) !== stable(theirs.playground);
+  const busesChanged = busDrawing(mine) !== busDrawing(theirs);
 
   const result: WorkflowComparison = {
     nodesOnlyMine,
@@ -89,6 +102,7 @@ export function compareWorkflows(mine: Workflow, theirs: Workflow): WorkflowComp
     edgesOnlyTheirs,
     interfaceChanged,
     chatChanged,
+    busesChanged,
     same: false
   };
   if (mine.name !== theirs.name) result.name = { mine: mine.name, theirs: theirs.name };
@@ -104,6 +118,7 @@ export function compareWorkflows(mine: Workflow, theirs: Workflow): WorkflowComp
     edgesOnlyMine === 0 &&
     edgesOnlyTheirs === 0 &&
     !interfaceChanged &&
-    !chatChanged;
+    !chatChanged &&
+    !busesChanged;
   return result;
 }

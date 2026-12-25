@@ -69,6 +69,31 @@ describe('compareWorkflows', () => {
     expect(r.edgesOnlyTheirs).toBe(0);
   });
 
+  it('flags a change of the drawn buses, or of which wires run through them', () => {
+    const buses = {
+      bus: {
+        label: 'B',
+        path: [
+          [0, 0],
+          [0, 100]
+        ]
+      }
+    };
+    const drawn = wf();
+    drawn.metadata.buses = buses as unknown as Workflow['metadata']['buses'];
+    expect(compareWorkflows(drawn, wf())).toMatchObject({ busesChanged: true, same: false });
+    expect(compareWorkflows(drawn, structuredClone(drawn)).same).toBe(true);
+
+    const onBus = wf();
+    onBus.edges[0].data = { bus: 'bus', line: 'o' };
+    expect(compareWorkflows(wf(), onBus)).toMatchObject({ busesChanged: true, same: false });
+
+    // A PHP backend writes an empty map as a list.
+    const empty = wf();
+    empty.metadata.buses = [] as unknown as Workflow['metadata']['buses'];
+    expect(compareWorkflows(wf(), empty).same).toBe(true);
+  });
+
   it('flags interface, chat, name and description changes', () => {
     const theirs = wf({
       name: 'Other',

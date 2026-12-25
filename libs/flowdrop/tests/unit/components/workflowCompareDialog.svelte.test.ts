@@ -11,6 +11,7 @@ const base: WorkflowComparison = {
   edgesOnlyTheirs: 2,
   interfaceChanged: false,
   chatChanged: false,
+  busesChanged: false,
   same: false
 };
 
@@ -42,6 +43,11 @@ describe('WorkflowCompareDialog', () => {
     expect(text).toContain('Only in the saved version');
     expect(text).toContain('2 wires');
     expect(text).toContain('Step "Summarise": settings changed');
+  });
+
+  it('says that the drawn buses differ', () => {
+    render({ ...base, busesChanged: true });
+    expect(target.textContent).toContain('Drawn buses');
   });
 
   it('says so when nothing differs', () => {
