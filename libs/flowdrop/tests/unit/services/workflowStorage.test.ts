@@ -36,6 +36,17 @@ describe('Workflow Storage Service', () => {
     expect(redrawn!.metadata).toMatchObject({ format: 'agentspec', buses });
   });
 
+  it('updateWorkflow does not bring back metadata that was removed', async () => {
+    const { id: _id, ...data } = createTestWorkflow();
+    const buses = { bus: { label: 'B', path: [] } };
+    const metadata = { ...data.metadata!, author: 'A', tags: ['t'], buses };
+    const saved = await saveWorkflow({ ...data, metadata });
+    const { buses: _removed, author: _author, tags: _tags, ...rest } = saved.metadata!;
+    const updated = await updateWorkflow(saved.id, { metadata: rest });
+    expect(updated!.metadata).not.toHaveProperty('buses');
+    expect(updated!.metadata).toMatchObject({ author: 'A', tags: ['t'] });
+  });
+
   describe('saveWorkflow', () => {
     it('should save a new workflow', async () => {
       const { id: _id, ...workflowData } = createTestWorkflow();
