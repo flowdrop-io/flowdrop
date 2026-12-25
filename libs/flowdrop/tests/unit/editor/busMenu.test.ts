@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { buildNodeBusEntries, buildPortBusEntries } from '$lib/editor/busMenu.js';
-import { addBus, addLine, plugBus } from '$lib/utils/bus/edits.js';
+import { addBus, addBusLine, plugBus } from '$lib/utils/bus/edits.js';
 import { busScenes } from '$lib/utils/bus/scene.js';
 import { lineWires } from '$lib/utils/bus/offers.js';
 import type { Workflow } from '$lib/types/index.js';
@@ -42,7 +42,7 @@ describe('bus menu entries', () => {
       disabled: true,
       hint: 'Only data can go on a bus'
     });
-    doc = addLine(doc, { busId: 'x', nodeId: 'a', portId: 'value' });
+    doc = addBusLine(doc, { busId: 'x', nodeId: 'a', portId: 'value' });
     expect(buildPortBusEntries(doc, output('value'), act)[0]).toMatchObject({
       disabled: true,
       hint: 'Already on the bus'
@@ -65,7 +65,7 @@ describe('bus menu entries', () => {
 
   it('offers to plug a node that can be, then its lines, and nothing elsewhere', () => {
     let doc = addBus(base(), { busId: 'x', label: 'One', path });
-    doc = addLine(doc, { busId: 'x', nodeId: 'a', portId: 'value' });
+    doc = addBusLine(doc, { busId: 'x', nodeId: 'a', portId: 'value' });
     expect(labels(buildNodeBusEntries(doc, 'b', actions()))).toEqual([]);
     expect(labels(buildNodeBusEntries(doc, 'm', actions()))).toEqual(['Plug into bus']);
     doc = plugBus(doc, { busId: 'x', nodeId: 'm' });
@@ -76,7 +76,7 @@ describe('bus menu entries', () => {
 describe('what a bus connects', () => {
   it('lists each line with its output and the inputs that take it', () => {
     let doc = addBus(base(), { busId: 'x', label: 'One', path });
-    doc = addLine(doc, { busId: 'x', nodeId: 'a', portId: 'value' });
+    doc = addBusLine(doc, { busId: 'x', nodeId: 'a', portId: 'value' });
     doc = plugBus(doc, { busId: 'x', nodeId: 'm' });
     const [line] = lineWires(doc, 'x');
     expect([line.line, line.source.id, line.port]).toEqual(['value', 'a', 'value']);
@@ -85,11 +85,11 @@ describe('what a bus connects', () => {
 
   it('counts beside a cable only the lines it could still take', () => {
     let doc = addBus(base(), { busId: 'x', label: 'One', path });
-    doc = addLine(doc, { busId: 'x', nodeId: 'a', portId: 'value' });
+    doc = addBusLine(doc, { busId: 'x', nodeId: 'a', portId: 'value' });
     doc = plugBus(doc, { busId: 'x', nodeId: 'm' });
     const spare = () => busScenes(doc)[0].ends.find((end) => end.kind === 'plug')?.spare;
     // The merge node's own output would loop: listed, not counted.
-    doc = addLine(doc, { busId: 'x', nodeId: 'm', portId: 'merged' });
+    doc = addBusLine(doc, { busId: 'x', nodeId: 'm', portId: 'merged' });
     expect(spare()).toBe(0);
   });
 });

@@ -204,15 +204,6 @@ export interface WorkflowStoreActions {
     portMappings?: PortMapping[];
   }) => void;
   pushHistory: (description?: string, workflow?: Workflow) => void;
-  addBus: (args: NewBus) => string | null;
-  reshapeBus: (args: BusArgs<typeof bus.reshapeBus>) => boolean;
-  renameBus: (args: BusArgs<typeof bus.renameBus>) => boolean;
-  removeBus: (args: BusArgs<typeof bus.removeBus>) => boolean;
-  addLine: (args: BusArgs<typeof bus.addLine>) => boolean;
-  takeLine: (args: BusArgs<typeof bus.takeLine>) => boolean;
-  removeLine: (args: BusArgs<typeof bus.removeLine>) => boolean;
-  plugBus: (args: BusArgs<typeof bus.plugBus>) => boolean;
-  unplugBus: (args: BusArgs<typeof bus.unplugBus>) => boolean;
 }
 
 // =========================================================================
@@ -321,16 +312,7 @@ export class WorkflowStore {
       batchUpdate: this.batchUpdate.bind(this),
       editInterface: this.editInterface.bind(this),
       swapNode: this.swapNode.bind(this),
-      pushHistory: this.pushHistory.bind(this),
-      addBus: this.addBus.bind(this),
-      reshapeBus: this.reshapeBus.bind(this),
-      renameBus: this.renameBus.bind(this),
-      removeBus: this.removeBus.bind(this),
-      addLine: this.addLine.bind(this),
-      takeLine: this.takeLine.bind(this),
-      removeLine: this.removeLine.bind(this),
-      plugBus: this.plugBus.bind(this),
-      unplugBus: this.unplugBus.bind(this)
+      pushHistory: this.pushHistory.bind(this)
     });
   }
 
@@ -1152,7 +1134,9 @@ export class WorkflowStore {
     this.#setWorkflow({ ...next, metadata: buildMetadata(next.metadata) });
     this.#pushToHistory(description);
     this.#bumpVersion();
-    this.#notifyWorkflowChange(changeType);
+    // Taking a line nobody takes off the bus removes no edge.
+    const noneRemoved = changeType === 'edge_remove' && next.edges === current.edges;
+    this.#notifyWorkflowChange(noneRemoved ? 'metadata' : changeType);
     return true;
   }
 
@@ -1181,18 +1165,18 @@ export class WorkflowStore {
   }
 
   /** Start a line from an output. */
-  addLine(args: BusArgs<typeof bus.addLine>): boolean {
-    return this.#editBus('Add bus line', 'metadata', bus.addLine, args);
+  addBusLine(args: BusArgs<typeof bus.addBusLine>): boolean {
+    return this.#editBus('Add bus line', 'metadata', bus.addBusLine, args);
   }
 
   /** Take a line into an input. */
-  takeLine(args: BusArgs<typeof bus.takeLine>): boolean {
-    return this.#editBus('Add connection', 'edge_add', bus.takeLine, args);
+  takeBusLine(args: BusArgs<typeof bus.takeBusLine>): boolean {
+    return this.#editBus('Add connection', 'edge_add', bus.takeBusLine, args);
   }
 
   /** Take a line off a bus, along with its wires. */
-  removeLine(args: BusArgs<typeof bus.removeLine>): boolean {
-    return this.#editBus('Delete bus line', 'edge_remove', bus.removeLine, args);
+  removeBusLine(args: BusArgs<typeof bus.removeBusLine>): boolean {
+    return this.#editBus('Delete bus line', 'edge_remove', bus.removeBusLine, args);
   }
 
   /** Plug a bus into a node: the first time, or to add lines later. */

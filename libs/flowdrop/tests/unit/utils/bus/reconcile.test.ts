@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addLine,
+  addBusLine,
   plugBus,
-  removeLine,
+  removeBusLine,
   reshapeBus,
-  takeLine,
+  takeBusLine,
   unplugBus
 } from '$lib/utils/bus/edits.js';
 import { reconcileBuses } from '$lib/utils/bus/reconcile.js';
@@ -20,7 +20,7 @@ const without = (document: Workflow, id: string): Workflow => ({
 });
 const full = () =>
   reshapeBus(
-    takeLine(plugBus(withBus(), { busId: 'bus', nodeId: 'merge.1' }), {
+    takeBusLine(plugBus(withBus(), { busId: 'bus', nodeId: 'merge.1' }), {
       busId: 'bus',
       line: 'author',
       nodeId: 'email.1',
@@ -147,10 +147,10 @@ describe('reconcileBuses', () => {
         const edits: (() => Workflow)[] = [
           () => {
             const [nodeId, portId] = pick(outputs);
-            return addLine(document, { busId: 'bus', nodeId, portId });
+            return addBusLine(document, { busId: 'bus', nodeId, portId });
           },
           () =>
-            takeLine(document, {
+            takeBusLine(document, {
               busId: 'bus',
               line: pick(lines),
               nodeId: target[0],
@@ -158,7 +158,7 @@ describe('reconcileBuses', () => {
             }),
           () => plugBus(document, { busId: 'bus', nodeId: 'merge.1' }),
           () => unplugBus(document, { busId: 'bus', nodeId: 'merge.1', lines: [pick(lines)] }),
-          () => removeLine(document, { busId: 'bus', line: pick(lines) }),
+          () => removeBusLine(document, { busId: 'bus', line: pick(lines) }),
           () => {
             const attached = busAttachments(document, 'bus', bus(document));
             return attached.length
@@ -200,7 +200,7 @@ describe('reconcileBuses', () => {
 it('drops the plug of a node that only takes the bus through a static input', () => {
   const start = withBus();
   start.nodes[2].data.metadata.inputs.push(port('context', 'input'));
-  const plugged = takeLine(plugBus(start, { busId: 'bus', nodeId: 'merge.1' }), {
+  const plugged = takeBusLine(plugBus(start, { busId: 'bus', nodeId: 'merge.1' }), {
     busId: 'bus',
     line: 'title',
     nodeId: 'merge.1',

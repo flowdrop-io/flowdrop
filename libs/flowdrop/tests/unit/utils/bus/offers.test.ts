@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addLine, plugBus, takeLine } from '$lib/utils/bus/edits.js';
+import { addBusLine, plugBus, takeBusLine } from '$lib/utils/bus/edits.js';
 import { busLines, busNear, lineTakers, plugOffers, plugReport } from '$lib/utils/bus/offers.js';
 import { edge, node, workflow } from './fixtures.js';
 
@@ -63,7 +63,7 @@ describe('a line named like the loopback input', () => {
       dataType: 'string'
     });
     document.edges = [edge('merge', 'merged', 'sum', 'content')];
-    document = addLine(document, { busId: 'bus', nodeId: 'sum', portId: 'loop_back' });
+    document = addBusLine(document, { busId: 'bus', nodeId: 'sum', portId: 'loop_back' });
     const { others } = plugOffers(document, 'bus', 'merge');
     expect(others.find((item) => item.line === 'loop_back')!.loops).toBe(true);
     const next = plugBus(document, { busId: 'bus', nodeId: 'merge' });
@@ -75,7 +75,7 @@ describe('a line named like the loopback input', () => {
 
 describe('lineTakers', () => {
   it('names each taker of a line once, and none for a line nobody takes', () => {
-    const taken = takeLine(plugged(), {
+    const taken = takeBusLine(plugged(), {
       busId: 'bus',
       line: 'title',
       nodeId: 'mail',

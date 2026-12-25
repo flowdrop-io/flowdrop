@@ -1,4 +1,4 @@
-import { addBus, addLine } from '$lib/utils/bus/edits.js';
+import { addBus, addBusLine } from '$lib/utils/bus/edits.js';
 import { buildHandleId } from '$lib/utils/handleIds.js';
 import type {
   NodePort,
@@ -121,7 +121,7 @@ export function withBus(): Workflow {
     ['read.1', 'body'],
     ['user.1', 'author']
   ]) {
-    result = addLine(result, { busId: 'bus', nodeId, portId });
+    result = addBusLine(result, { busId: 'bus', nodeId, portId });
   }
   return result;
 }

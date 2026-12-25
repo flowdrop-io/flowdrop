@@ -42,7 +42,7 @@ const BUS = { label: 'Article fields', path: PATH, lines: LINES };
 function wired(): Workflow {
   const fd = createFlowDropInstance({ id: 'wired' });
   fd.workflow.initialize(withBus());
-  fd.workflow.takeLine({ busId: 'bus', line: 'title', nodeId: 'email.1', portId: 'to' });
+  fd.workflow.takeBusLine({ busId: 'bus', line: 'title', nodeId: 'email.1', portId: 'to' });
   fd.workflow.plugBus({ busId: 'bus', nodeId: 'merge.1' });
   return JSON.parse(JSON.stringify(fd.workflow.current)) as Workflow;
 }
@@ -77,7 +77,7 @@ describe('WorkflowStore: drawn buses', () => {
 
   describe('each bus action is one step', () => {
     type Case = [name: string, start: () => Workflow, act: () => unknown, changeType: string];
-    const actions = () => store().actions;
+    const actions = store;
     const cases: Case[] = [
       [
         'addBus',
@@ -106,21 +106,22 @@ describe('WorkflowStore: drawn buses', () => {
       ],
       ['removeBus', wired, () => actions().removeBus({ busId: 'bus' }), 'metadata'],
       [
-        'addLine',
+        'addBusLine',
         withBus,
-        () => actions().addLine({ busId: 'bus', nodeId: 'sum.1', portId: 'summary' }),
+        () => actions().addBusLine({ busId: 'bus', nodeId: 'sum.1', portId: 'summary' }),
         'metadata'
       ],
       [
-        'takeLine',
+        'takeBusLine',
         withBus,
-        () => actions().takeLine({ busId: 'bus', line: 'title', nodeId: 'email.1', portId: 'to' }),
+        () =>
+          actions().takeBusLine({ busId: 'bus', line: 'title', nodeId: 'email.1', portId: 'to' }),
         'edge_add'
       ],
       [
-        'removeLine',
+        'removeBusLine',
         wired,
-        () => actions().removeLine({ busId: 'bus', line: 'title' }),
+        () => actions().removeBusLine({ busId: 'bus', line: 'title' }),
         'edge_remove'
       ],
       [
@@ -175,11 +176,21 @@ describe('WorkflowStore: drawn buses', () => {
       expect(onDirty).not.toHaveBeenCalled();
     });
 
+    it('reports a line nobody takes as a change of the drawing, not of the edges', () => {
+      load(withBus());
+      expect(store().removeBusLine({ busId: 'bus', line: 'title' })).toBe(true);
+      expect(onChange.mock.calls[0][1]).toBe('metadata');
+    });
+
+    it('is offered on the store only, not on its actions', () => {
+      expect(Object.keys(store().actions).filter((name) => /bus/i.test(name))).toEqual([]);
+    });
+
     it('records nothing when there is nothing to do', () => {
       load(withBus());
       expect(store().renameBus({ busId: 'bus', label: 'Article fields' })).toBe(false);
       expect(
-        store().takeLine({ busId: 'bus', line: 'nope', nodeId: 'email.1', portId: 'to' })
+        store().takeBusLine({ busId: 'bus', line: 'nope', nodeId: 'email.1', portId: 'to' })
       ).toBe(false);
       expect(store().addBus({ label: 'B', path: [[0, 0]] })).toBeNull();
       expect(entries()).toBe(1);

@@ -168,7 +168,7 @@ export function checkLine(
 }
 
 /** Start a line from an output. No edge is made until something takes it. */
-export function addLine(
+export function addBusLine(
   workflow: Workflow,
   args: { busId: string; nodeId: string; portId: string }
 ): Workflow {
@@ -222,7 +222,7 @@ function busEdge(
  * Take a line into an input. It replaces a wire the input already has from the
  * same bus; a plain wire from the same output just joins the bus.
  */
-export function takeLine(
+export function takeBusLine(
   workflow: Workflow,
   args: { busId: string; line: string; nodeId: string; portId: string }
 ): Workflow {
@@ -286,7 +286,7 @@ function dropCables(
 }
 
 /** Take a line off the bus, along with its wires. */
-export function removeLine(workflow: Workflow, args: { busId: string; line: string }): Workflow {
+export function removeBusLine(workflow: Workflow, args: { busId: string; line: string }): Workflow {
   const found = find(workflow, args.busId);
   if (!found || !Object.hasOwn(found.bus.lines, args.line)) return workflow;
   const buses = new Map([[args.busId, found.bus]]);

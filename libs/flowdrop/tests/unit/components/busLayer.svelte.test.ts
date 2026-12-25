@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import { routeBus } from '$lib/utils/bus/route.js';
-import { addBus, addLine, takeLine } from '$lib/utils/bus/edits.js';
+import { addBus, addBusLine, takeBusLine } from '$lib/utils/bus/edits.js';
 import { buildHandleId } from '$lib/utils/handleIds.js';
 import { createFlowDropInstance } from '$lib/stores/instanceContainer.svelte.js';
 import { FLOWDROP_INSTANCE_KEY } from '$lib/stores/getInstance.svelte.js';
@@ -91,8 +91,8 @@ function twoBuses(): Workflow {
         [500, y]
       ]
     });
-    result = addLine(result, { busId, nodeId: source, portId: output });
-    result = takeLine(result, { busId, line: output, nodeId: target, portId: 'in' });
+    result = addBusLine(result, { busId, nodeId: source, portId: output });
+    result = takeBusLine(result, { busId, line: output, nodeId: target, portId: 'in' });
   }
   return result;
 }

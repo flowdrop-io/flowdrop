@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   addBus,
-  addLine,
+  addBusLine,
   checkLine,
   checkPlug,
   checkTake,
   followBusSwap,
   plugBus,
   removeBus,
-  removeLine,
+  removeBusLine,
   renameBus,
   reshapeBus,
-  takeLine,
+  takeBusLine,
   unplugBus
 } from '$lib/utils/bus/edits.js';
 import { readBuses } from '$lib/utils/bus/read.js';
@@ -25,7 +25,7 @@ const inputs = (workflow: Workflow, id: string) =>
     | { name: string; label: string; dataType: string }[]
     | undefined;
 const take = (workflow: Workflow, line: string, nodeId = 'email.1', portId = 'to') =>
-  takeLine(workflow, { busId: 'bus', line, nodeId, portId });
+  takeBusLine(workflow, { busId: 'bus', line, nodeId, portId });
 
 describe('the bus itself', () => {
   it('adds a bus without empty members', () => {
@@ -106,18 +106,26 @@ describe('lines', () => {
   it('names lines from the port, uniquely, without making edges', () => {
     const start = withBus();
     expect(start.edges).toEqual([]);
-    const next = addLine(start, { busId: 'bus', nodeId: 'read.1', portId: 'a-input-b-output-c' });
+    const next = addBusLine(start, {
+      busId: 'bus',
+      nodeId: 'read.1',
+      portId: 'a-input-b-output-c'
+    });
     expect(bus(next).lines).toEqual({
       title: 'read.1-output-title',
       body: 'read.1-output-body',
       author: 'user.1-output-author',
       a_input_b_output_c: 'read.1-output-a-input-b-output-c'
     });
-    expect(addLine(next, { busId: 'bus', nodeId: 'read.1', portId: 'title' })).toBe(next);
+    expect(addBusLine(next, { busId: 'bus', nodeId: 'read.1', portId: 'title' })).toBe(next);
   });
 
   it('carries a port whose name looks like a handle, from a node with a dot in its id', () => {
-    let next = addLine(withBus(), { busId: 'bus', nodeId: 'read.1', portId: 'a-input-b-output-c' });
+    let next = addBusLine(withBus(), {
+      busId: 'bus',
+      nodeId: 'read.1',
+      portId: 'a-input-b-output-c'
+    });
     next = take(next, 'a_input_b_output_c');
     next = plugBus(next, { busId: 'bus', nodeId: 'merge.1', lines: ['a_input_b_output_c'] });
     expect(next.edges.map((e) => e.sourceHandle)).toEqual([
@@ -126,7 +134,7 @@ describe('lines', () => {
     ]);
     expect(reconcileBuses(next)).toBe(next);
     expect(bus(next).plugs).toEqual(['merge.1']);
-    const gone = removeLine(next, { busId: 'bus', line: 'a_input_b_output_c' });
+    const gone = removeBusLine(next, { busId: 'bus', line: 'a_input_b_output_c' });
     expect(gone.edges).toEqual([]);
     expect(inputs(gone, 'merge.1')).toEqual([]);
   });
@@ -139,7 +147,7 @@ describe('lines', () => {
       ['read.1', 'nope', 'unknown-port']
     ]) {
       expect(checkLine(start, { busId: 'bus', nodeId, portId })).toBe(reason);
-      expect(addLine(start, { busId: 'bus', nodeId, portId })).toBe(start);
+      expect(addBusLine(start, { busId: 'bus', nodeId, portId })).toBe(start);
     }
   });
 
@@ -179,10 +187,10 @@ describe('lines', () => {
     const start = withBus();
     start.edges = [edge('read.1', 'body', 'sum.1', 'content')];
     start.edges.push(edge('sum.1', 'summary', 'email.1', 'to'));
-    const lined = addLine(start, { busId: 'bus', nodeId: 'email.1', portId: 'sent' });
+    const lined = addBusLine(start, { busId: 'bus', nodeId: 'email.1', portId: 'sent' });
     const args = { busId: 'bus', line: 'sent', nodeId: 'sum.1', portId: 'content' };
     expect(checkTake(lined, args)).toBe('loop');
-    expect(takeLine(lined, args)).toBe(lined);
+    expect(takeBusLine(lined, args)).toBe(lined);
     expect(checkTake(lined, { ...args, nodeId: 'email.1', portId: 'loop_back' })).toBeNull();
   });
 
@@ -200,7 +208,7 @@ describe('lines', () => {
 
   it('removes a line with its wires', () => {
     const start = take(take(withBus(), 'title'), 'body', 'email.1', 'subject');
-    const next = removeLine(start, { busId: 'bus', line: 'title' });
+    const next = removeBusLine(start, { busId: 'bus', line: 'title' });
     expect(Object.keys(bus(next).lines)).toEqual(['body', 'author']);
     expect(next.edges.map((e) => e.data?.line)).toEqual(['body']);
   });
@@ -225,7 +233,7 @@ describe('plugs', () => {
     expect(plug(next)).toBe(next);
 
     next.nodes[2].data.config.output_mode = 'array';
-    const later = plug(addLine(next, { busId: 'bus', nodeId: 'sum.1', portId: 'summary' }), [
+    const later = plug(addBusLine(next, { busId: 'bus', nodeId: 'sum.1', portId: 'summary' }), [
       'summary'
     ]);
     expect(later.nodes[2].data.config.output_mode).toBe('array');
@@ -236,7 +244,7 @@ describe('plugs', () => {
     let start = plug(withBus());
     start.nodes[2].data.config.output_mode = 'array';
     start = addBus(start, { busId: 'second', label: '', path: bus(start).path });
-    start = addLine(start, { busId: 'second', nodeId: 'sum.1', portId: 'summary' });
+    start = addBusLine(start, { busId: 'second', nodeId: 'sum.1', portId: 'summary' });
     const next = plugBus(start, { busId: 'second', nodeId: 'merge.1' });
     expect(readBuses(next).get('second')!.plugs).toEqual(['merge.1']);
     expect(next.nodes[2].data.config.output_mode).toBe('array');
@@ -281,7 +289,7 @@ describe('plugs', () => {
   );
 
   it('leaves out lines that would loop', () => {
-    const start = addLine(withBus(), { busId: 'bus', nodeId: 'sum.1', portId: 'summary' });
+    const start = addBusLine(withBus(), { busId: 'bus', nodeId: 'sum.1', portId: 'summary' });
     start.edges = [edge('merge.1', 'merged', 'sum.1', 'content')];
     expect(inputs(plug(start), 'merge.1')!.map((i) => i.name)).toEqual(['title', 'body', 'author']);
   });
@@ -312,7 +320,7 @@ describe('plugs', () => {
 
   it.each([
     ['unplugBus', (w: Workflow) => unplugBus(w, { busId: 'bus', nodeId: 'merge.1' })],
-    ['removeLine', (w: Workflow) => removeLine(w, { busId: 'bus', line: 'title' })]
+    ['removeBusLine', (w: Workflow) => removeBusLine(w, { busId: 'bus', line: 'title' })]
   ])('%s keeps an input the user made or changed, and removes its wire', (_name, pull) => {
     const own = [
       { name: 'title', label: 'title', dataType: 'string', required: true },
@@ -330,7 +338,7 @@ describe('plugs', () => {
   });
 
   it('removing a line removes the input it fed', () => {
-    const next = removeLine(plug(withBus()), { busId: 'bus', line: 'title' });
+    const next = removeBusLine(plug(withBus()), { busId: 'bus', line: 'title' });
     expect(inputs(next, 'merge.1')!.map((i) => i.name)).toEqual(['body', 'author']);
     expect(next.edges).toHaveLength(2);
   });
@@ -354,7 +362,7 @@ describe('plugging into a node that already has inputs for the lines', () => {
       ['read.1', 'body'],
       ['user.1', 'author']
     ]) {
-      next = addLine(next, { busId: 'bus', nodeId, portId });
+      next = addBusLine(next, { busId: 'bus', nodeId, portId });
     }
     next = plugBus(next, args);
     expect(names(next)).toEqual(['title', 'body', 'author']);
@@ -391,7 +399,7 @@ describe('plugging into a node that already has inputs for the lines', () => {
       edges: plugged.edges.filter((e) => e.source !== 'read.1')
     });
     next = { ...next, nodes: [sketch().nodes[0], ...next.nodes] };
-    next = addLine(next, { busId: 'bus', nodeId: 'read.1', portId: 'title' });
+    next = addBusLine(next, { busId: 'bus', nodeId: 'read.1', portId: 'title' });
     next = plugBus(next, { ...args, lines: ['title'] });
     expect(names(next)).toEqual(['title', 'body', 'author']);
     expect(next.edges.at(-1)).toMatchObject({ targetHandle: 'merge.1-input-title' });
@@ -466,7 +474,7 @@ describe('names that mean something of their own', () => {
       ...start.nodes[0].data.metadata.outputs[0],
       id: port
     });
-    start = addLine(start, { busId: 'bus', nodeId: 'read.1', portId: port });
+    start = addBusLine(start, { busId: 'bus', nodeId: 'read.1', portId: port });
     return plugBus(start, { busId: 'bus', nodeId: 'merge.1' });
   };
 
@@ -537,8 +545,8 @@ describe('what this version does not know', () => {
     ]
   };
   const edits: [string, (w: Workflow) => Workflow][] = [
-    ['addLine', (w) => addLine(w, { busId: 'bus', nodeId: 'sum.1', portId: 'summary' })],
-    ['removeLine', (w) => removeLine(w, { busId: 'bus', line: 'body' })],
+    ['addBusLine', (w) => addBusLine(w, { busId: 'bus', nodeId: 'sum.1', portId: 'summary' })],
+    ['removeBusLine', (w) => removeBusLine(w, { busId: 'bus', line: 'body' })],
     [
       'reshapeBus path',
       (w) =>
@@ -555,7 +563,7 @@ describe('what this version does not know', () => {
     [
       'plugBus',
       (w) =>
-        plugBus(addLine(w, { busId: 'bus', nodeId: 'sum.1', portId: 'summary' }), {
+        plugBus(addBusLine(w, { busId: 'bus', nodeId: 'sum.1', portId: 'summary' }), {
           busId: 'bus',
           nodeId: 'merge.1'
         })
@@ -604,7 +612,7 @@ describe('what this version does not know', () => {
     const start = withBus();
     const stored = start.metadata.buses!.bus as unknown as { lines: Record<string, unknown> };
     stored.lines.summary = later;
-    const next = addLine(start, { busId: 'bus', nodeId: 'sum.1', portId: 'summary' });
+    const next = addBusLine(start, { busId: 'bus', nodeId: 'sum.1', portId: 'summary' });
     expect(next.metadata.buses!.bus.lines).toMatchObject({
       summary: later,
       summary_2: 'sum.1-output-summary'

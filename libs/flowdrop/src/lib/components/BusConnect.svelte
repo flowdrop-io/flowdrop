@@ -151,7 +151,7 @@
     if (checkLine(workflow, put) === 'control-output') {
       return void showInfo({ title: msg.dataOnly, body: msg.dataOnlyBody });
     }
-    const added = fd.workflow.addLine(put);
+    const added = fd.workflow.addBusLine(put);
     const lines = Object.entries(
       readBuses(fd.workflow.current ?? workflow).get(busId)?.lines ?? {}
     );
@@ -347,7 +347,7 @@
                 : from,
           disabled: !!refusal || taken,
           run: () => {
-            if (!fd.workflow.takeLine({ busId, line, nodeId, portId })) return;
+            if (!fd.workflow.takeBusLine({ busId, line, nodeId, portId })) return;
             say(msg.saidTaken({ node: node ? labelOf(node) : nodeId, line }));
           }
         }

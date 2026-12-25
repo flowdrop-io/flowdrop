@@ -287,11 +287,11 @@
     selected = null;
   }
 
-  function removeLine(busId: string, line: string): void {
+  function removeBusLine(busId: string, line: string): void {
     const taken = !!lineTakers(workflow, busId).get(line)?.length;
     const ask = taken && getBehaviorSettings().confirmDelete;
     if (ask && !window.confirm(msg.confirmRemoveLine({ line }))) return;
-    if (fd.workflow.removeLine({ busId, line })) say(msg.saidLineRemoved({ line }));
+    if (fd.workflow.removeBusLine({ busId, line })) say(msg.saidLineRemoved({ line }));
   }
 
   /** The lines of a bus, each with who takes it. */
@@ -303,7 +303,7 @@
         ? msg.takenBy({ nodes: nodes.map(nodeCanvasLabel).join(', ') })
         : msg.nobody,
       action: msg.remove,
-      run: () => removeLine(busId, line)
+      run: () => removeBusLine(busId, line)
     }));
     if (lines.length === 0) return [];
     return [{ id: 'separator-lines', separator: true, heading: msg.linesHeading }, ...lines];
@@ -351,7 +351,7 @@
             icon: 'mdi:trash-can-outline',
             label: msg.removeFromBus,
             danger: true,
-            run: () => removeLine(busId, end.line)
+            run: () => removeBusLine(busId, end.line)
           }
     ];
   }

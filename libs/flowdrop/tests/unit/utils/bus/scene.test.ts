@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildHandleId } from '$lib/utils/handleIds.js';
-import { takeLine, plugBus } from '$lib/utils/bus/edits.js';
+import { takeBusLine, plugBus } from '$lib/utils/bus/edits.js';
 import {
   busGeometry,
   busScenes,
@@ -11,10 +11,13 @@ import {
 import { withBus } from './fixtures.js';
 
 const wired = () =>
-  plugBus(takeLine(withBus(), { busId: 'bus', line: 'title', nodeId: 'email.1', portId: 'to' }), {
-    busId: 'bus',
-    nodeId: 'merge.1'
-  });
+  plugBus(
+    takeBusLine(withBus(), { busId: 'bus', line: 'title', nodeId: 'email.1', portId: 'to' }),
+    {
+      busId: 'bus',
+      nodeId: 'merge.1'
+    }
+  );
 
 const size = () => ({ width: 100, height: 80 });
 /** A card at (x, 0) with every port the scene asks for. */

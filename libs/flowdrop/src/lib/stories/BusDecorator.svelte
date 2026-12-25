@@ -9,7 +9,7 @@
   import BusLayer from '$lib/components/BusLayer.svelte';
   import UniversalNode from '$lib/components/UniversalNode.svelte';
   import { provideInstance } from '$lib/stores/getInstance.svelte.js';
-  import { addBus, addLine, plugBus, takeLine } from '$lib/utils/bus/edits.js';
+  import { addBus, addBusLine, plugBus, takeBusLine } from '$lib/utils/bus/edits.js';
   import { hideBusEdges } from '$lib/utils/bus/canvas.js';
   import type { Workflow, WorkflowNode } from '$lib/types/index.js';
   import CanvasChrome from './CanvasChrome.svelte';
@@ -87,9 +87,9 @@
     });
     if (empty) return workflow;
     for (const portId of ['title', 'body']) {
-      workflow = addLine(workflow, { busId: 'article', nodeId: 'read.1', portId });
+      workflow = addBusLine(workflow, { busId: 'article', nodeId: 'read.1', portId });
     }
-    workflow = takeLine(workflow, {
+    workflow = takeBusLine(workflow, {
       busId: 'article',
       line: 'title',
       nodeId: 'email.1',
