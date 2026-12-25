@@ -260,3 +260,77 @@ describe('mount: stored draft offer', () => {
     app.destroy();
   });
 });
+
+describe('mount: drafts and drawn buses', () => {
+  const BUS = {
+    label: 'B',
+    path: [
+      [0, 100],
+      [400, 100]
+    ],
+    lines: { value: 'a.1-output-value' }
+  };
+  const withBus = (): Workflow => {
+    const workflow = makeWorkflow();
+    workflow.metadata!.buses = { bus: structuredClone(BUS) } as never;
+    return workflow;
+  };
+
+  async function mounted(storage: DraftStorageAdapter, key: string, loaded = makeWorkflow()) {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const app = await mountFlowDropApp(el, {
+      instanceId: `draft-restore-${++seq}`,
+      portConfig: DEFAULT_PORT_CONFIG,
+      categories: [],
+      nodes: [textType],
+      workflow: loaded,
+      draftStorage: storage,
+      draftStorageKey: key,
+      features: { showToasts: false, autoSaveDraft: true, autoSaveDraftInterval: 20 }
+    });
+    await app.runCommand('list nodes');
+    return app;
+  }
+
+  it('offers a draft that differs only by its bus, and Restore brings the bus back', async () => {
+    const storage = memoryAdapter();
+    saveDraft(withBus(), 'k-bus', storage);
+    const app = await mounted(storage, 'k-bus');
+    await vi.waitFor(() => expect(shown).toHaveLength(1));
+
+    shown[0].actions[0].onClick();
+    expect(app.getWorkflow()?.metadata.buses).toEqual({ bus: BUS });
+    expect(loadDraft('k-bus', storage)?.workflow.metadata?.buses).toEqual({ bus: BUS });
+    app.destroy();
+  });
+
+  it('Restore removes a bus the draft had deleted', async () => {
+    const storage = memoryAdapter();
+    saveDraft(makeWorkflow(), 'k-bus-gone', storage);
+    const app = await mounted(storage, 'k-bus-gone', withBus());
+    await vi.waitFor(() => expect(shown).toHaveLength(1));
+
+    shown[0].actions[0].onClick();
+    expect(app.getWorkflow()?.metadata.buses).toBeUndefined();
+    app.destroy();
+  });
+
+  it('writes later edits of the bus alone, and of the wires on it', async () => {
+    const storage = memoryAdapter();
+    const app = await mounted(storage, 'k-bus-later', withBus());
+    const store = app.instance.workflow;
+    const stored = () => loadDraft('k-bus-later', storage)?.workflow;
+
+    store.renameBus({ busId: 'bus', label: 'First' });
+    await vi.waitFor(() => expect(stored()?.metadata?.buses?.bus.label).toBe('First'));
+    store.renameBus({ busId: 'bus', label: 'Second' });
+    await vi.waitFor(() => expect(stored()?.metadata?.buses?.bus.label).toBe('Second'));
+
+    // Only the edge's bus and line differ between these two.
+    const [wire] = store.current!.edges;
+    store.updateEdges([{ ...wire, data: { bus: 'bus', line: 'value' } }]);
+    await vi.waitFor(() => expect(stored()?.edges[0].data?.bus).toBe('bus'));
+    app.destroy();
+  });
+});

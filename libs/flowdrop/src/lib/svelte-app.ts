@@ -1076,7 +1076,9 @@ export async function mountFlowDropApp(
                     name: draft.workflow.name,
                     description: draft.workflow.description,
                     interface: draft.workflow.interface,
-                    playground: draft.workflow.playground
+                    playground: draft.workflow.playground,
+                    // Explicit, so a bus the draft had deleted goes too.
+                    metadata: { buses: draft.workflow.metadata?.buses }
                   });
                   manager.forceSave();
                 }
