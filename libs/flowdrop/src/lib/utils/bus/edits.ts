@@ -219,8 +219,8 @@ function busEdge(
 }
 
 /**
- * Take a line into an input. It replaces a wire the input already has from the
- * same bus; a plain wire from the same output just joins the bus.
+ * Take a line into an input. It adds a wire and removes none, as a plain
+ * connection does; a plain wire from the same output just joins the bus.
  */
 export function takeBusLine(
   workflow: Workflow,
@@ -235,15 +235,19 @@ export function takeBusLine(
   const targetHandle = buildHandleId(target.id, 'input', args.portId);
   const buses = readBuses(workflow);
   const into = workflow.edges.filter((edge) => edge.targetHandle === targetHandle);
-  const onBus = into.filter((edge) => edgeBus(edge, buses)?.bus === args.busId);
-  if (onBus.some((edge) => edge.data?.line === args.line)) return workflow;
+  const taken = into.some((edge) => {
+    const on = edgeBus(edge, buses);
+    return on?.bus === args.busId && on.line === args.line;
+  });
+  if (taken) return workflow;
 
   const data = { bus: args.busId, line: args.line };
   const wire = into.find((edge) => edge.sourceHandle === sourceHandle);
-  const kept = workflow.edges.filter((edge) => edge === wire || !onBus.includes(edge));
   const edges = wire
-    ? kept.map((edge) => (edge === wire ? { ...edge, data: { ...edge.data, ...data } } : edge))
-    : [...kept, busEdge(source, sourceHandle, target, targetHandle, data)];
+    ? workflow.edges.map((edge) =>
+        edge === wire ? { ...edge, data: { ...edge.data, ...data } } : edge
+      )
+    : [...workflow.edges, busEdge(source, sourceHandle, target, targetHandle, data)];
   return reconcileBuses({ ...workflow, edges });
 }
 
@@ -278,12 +282,12 @@ export function checkPutWire(
 /**
  * Put wires that are there already on a bus. They stay the same edges between
  * the same ports and only get the bus and the line, which is started if the
- * output has none. A wire on another bus stays there unless `move` is set.
- * Wires that cannot go on are left as they are.
+ * output has none. A wire that is on a bus already, and one that cannot go on,
+ * is left as it is.
  */
 export function putWiresOnBus(
   workflow: Workflow,
-  args: { busId: string; edgeIds: string[]; move?: boolean }
+  args: { busId: string; edgeIds: string[] }
 ): Workflow {
   const found = find(workflow, args.busId);
   if (!found) return workflow;
@@ -295,9 +299,7 @@ export function putWiresOnBus(
   let started = false;
   const edges = workflow.edges.map((edge) => {
     const ports = wanted.has(edge.id) ? wirePorts(workflow, edge) : null;
-    if (!ports || typeof ports === 'string') return edge;
-    const on = edgeBus(edge, buses);
-    if (on && (on.bus === args.busId || !args.move)) return edge;
+    if (!ports || typeof ports === 'string' || edgeBus(edge, buses)) return edge;
     let line = names.get(ports.handle);
     if (!line) {
       line = busLineName(ports.portId, Object.keys(lines));

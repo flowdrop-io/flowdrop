@@ -167,13 +167,15 @@ describe('lines', () => {
     expect(take(next, 'title')).toBe(next);
   });
 
-  it('replaces the wire of the same bus and leaves a plain one', () => {
+  it('adds a wire and takes none away, as a plain connection does', () => {
     const start = withBus();
     start.edges = [edge('sum.1', 'summary', 'email.1', 'to')];
-    const next = take(take(start, 'title'), 'body');
+    const next = take(take(take(start, 'title'), 'body'), 'author');
     expect(next.edges.map((e) => e.sourceHandle)).toEqual([
       'sum.1-output-summary',
-      'read.1-output-body'
+      'read.1-output-title',
+      'read.1-output-body',
+      'user.1-output-author'
     ]);
   });
 
@@ -688,17 +690,13 @@ describe('wires that are there already', () => {
     expect(put(start(), [trigger.id, 'gone'])).toEqual(start());
   });
 
-  it('moves a wire off another bus only when asked to', () => {
+  it('leaves a wire on another bus where it is', () => {
     const two = addBus(put(start(), [title.id]), {
       busId: 'b2',
       label: 'C',
       path: bus(withBus()).path
     });
     expect(put(two, [title.id], 'b2')).toBe(two);
-    const moved = putWiresOnBus(two, { busId: 'b2', edgeIds: [title.id], move: true });
-    expect(moved.edges[0].data).toEqual({ bus: 'b2', line: 'title' });
-    // The line stays where it was.
-    expect(Object.keys(bus(moved).lines)).toEqual(['title']);
   });
 
   it('a wire into a dynamic input of a plugged card joins the cable', () => {
