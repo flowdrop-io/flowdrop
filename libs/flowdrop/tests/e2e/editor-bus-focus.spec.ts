@@ -148,6 +148,28 @@ test('a click elsewhere puts a clicked port down', async ({ page }) => {
   await expect(item(page, 'Reshape')).toBeVisible();
 });
 
+// Click to connect with a far target: a port, then something that is not a port, then the other.
+for (const { workflow, between } of [
+  { workflow: 'bus-start', between: ['Fit View', 'Zoom Out', 'the empty canvas'] },
+  { workflow: 'bus-wires', between: ['Fit View', 'Zoom Out'] }
+]) {
+  for (const elsewhere of between) {
+    test(`a clicked port stays in hand over ${elsewhere}, ${workflow}`, async ({ page }) => {
+      await gotoEditor(page, workflow);
+      const port = (id: string) => page.locator(`.svelte-flow__handle[data-handleid="${id}"]`);
+      const edges = page.locator('.svelte-flow__edge');
+      await expect(edges.first()).toBeAttached();
+      const before = await edges.count();
+
+      await port('read.1-output-body').click();
+      if (elsewhere === 'the empty canvas') await clickAt(page, [420, 250]);
+      else await page.getByRole('button', { name: elsewhere }).click();
+      await port('email.1-input-subject').click();
+      await expect(edges).toHaveCount(before + 1);
+    });
+  }
+}
+
 test('Backspace and Delete while drawing leave the selected card', async ({ page }) => {
   await gotoEditor(page, 'bus-start');
   await node(page, 'user.1').click();

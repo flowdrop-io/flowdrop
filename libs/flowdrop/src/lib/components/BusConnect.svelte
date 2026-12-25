@@ -213,13 +213,15 @@
     const onclick = (event: MouseEvent) => {
       const from = flow.clickConnectStartHandle;
       const held = plugHeld && !plugHeld.press ? plugHeld.nodeId : null;
-      if (!from && !held) return;
-      if ((event.target as Element).closest('.fd-bus-plug')) return;
+      const target = event.target as Element;
+      // Without a bus, click to connect stays the canvas's own.
+      if (buses.size === 0 || (!from && !held) || target.closest('.fd-bus-plug')) return;
       const bus = busAt(event.clientX, event.clientY);
       if (held) plugHeld = null;
       if (!bus) {
-        // Clicked elsewhere, and not on another port: the port is put down too.
-        if (from && !(event.target as Element).closest('.svelte-flow__handle')) {
+        // A click on the canvas or a card puts the port down too; a button or the minimap,
+        // and another port, do not.
+        if (target.closest('.svelte-flow__pane') && !target.closest('.svelte-flow__handle')) {
           flow.clickConnectStartHandle = null;
         }
         return;
