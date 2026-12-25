@@ -82,6 +82,19 @@ export function nearestOnPath(path: readonly BusPoint[], point: BusPoint): PathS
   return best;
 }
 
+/** The shortest part of a path that passes all the given spots on it. */
+export function pathThrough(path: readonly BusPoint[], spots: readonly BusPoint[]): BusPoint[] {
+  const found = spots
+    .map((spot) => {
+      const { at, index } = nearestOnPath(path, spot);
+      return { at: spot, index, far: pathLength([path[index], at]) };
+    })
+    .sort((a, b) => a.index - b.index || a.far - b.far);
+  if (found.length < 2) return [];
+  const [first, last] = [found[0], found[found.length - 1]];
+  return [first.at, ...path.slice(first.index + 1, last.index + 1), last.at];
+}
+
 /** Move a straight piece sideways to the point. Returns the path itself when it stays. */
 export function movePiece(path: BusPoint[], index: number, to: BusPoint): BusPoint[] {
   if (index < 0 || index >= path.length - 1) return path;

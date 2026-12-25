@@ -2,12 +2,16 @@
  * Where the wires between ports and a bus run.
  *
  * Every wire goes to the spot on the bus that gives the shortest, straightest
- * route; a pinned one stays at its pin.
+ * route; a pinned one stays at its pin. The wires nearest to the bus go first and
+ * each keeps off those before it, so wires that must turn a corner beside a card
+ * nest: the port nearest to the bus gets the column nearest to the card. A wire
+ * meets the bus at a slant, in the direction its data runs.
  *
  * @module utils/bus/route
  */
 
 import type { BusPoint } from '../../types/index.js';
+import { segmentCrossing } from '../../layout/geometry.js';
 import { BUS_GRID, nearestOnPath, pathLength } from './path.js';
 
 /** A card a wire should not cross. */
@@ -27,54 +31,92 @@ export interface BusEndpoint {
   port: BusPoint;
   /** An output leaves its card to the right, anything else to the left. */
   direction: 'input' | 'output';
-  /** A cable is routed before the single wires. */
+  /** A cable is wider, so wires keep further off it. */
   cable?: boolean;
+  /** The lines it carries: they decide which way its joint slants. Without any it meets the bus square. */
+  lines?: readonly string[];
   pin?: BusPoint;
 }
 
 export interface BusRoute {
   /** Where the wire meets the bus. */
   at: BusPoint;
-  /** From the port to the bus. */
+  /** From the port to `at`. */
   points: BusPoint[];
 }
 
 const BEND_COST = 30;
-const CROSSING_COST = 400;
-const SHARED_SPOT_COST = 60;
-/** Running over a cable, where a wire looks as if it were joined to it. */
-const CABLE_COST = 200;
-const CABLE_GAP = 9;
-/** A cable bends further out than a wire, which leaves room for the wires of its card. */
-const CABLE_LEAD = 40;
+const CARD_COST = 400;
+/** Lying on or right beside another wire, and crossing one. */
+const OVERLAP_COST = 120;
+const CROSSING_COST = 50;
+/** Wires closer than this look like one; a cable needs more room. */
+const WIRE_GAP = 8;
+const CABLE_GAP = 13;
 const OWN_CARD_GAP = 8;
-/** How far a wire leaves a port before it bends, and the stagger of bent wires. */
+/** How far a wire leaves a port before it bends, and the step to the next column. */
 const LEAD = 20;
-const STAGGER = 7;
-const STAGGER_STEPS = 4;
+const COLUMN = 10;
+/** How many columns past those in use are tried on a wire that bends twice. */
+const MAX_COLUMNS = 12;
 /** How many grid steps either side of the straight spot are tried on each piece. */
 const SEARCH_STEPS = 8;
+/** The length of a slanted joint, along the bus and off it. */
+const SLANT = 14;
 
-/** The orthogonal wire from a port to the spot `at` of a piece of the bus. */
+/** The square wire from a port to the spot `at` of a piece of the bus. */
 function wire(
   at: BusPoint,
   vertical: boolean,
   port: BusPoint,
   out: boolean,
-  lead: number,
-  clear = 8
-) {
+  lead: number
+): BusPoint[] {
   const k = out ? lead : -lead;
   const forward = out ? at[0] > port[0] : at[0] < port[0];
   if (at[1] === port[1] && (!vertical || forward)) return [port, at];
-  if (!vertical && (out ? at[0] >= port[0] + clear : at[0] <= port[0] - clear)) {
-    return [port, [at[0], port[1]], at] as BusPoint[];
+  if (!vertical && (out ? at[0] >= port[0] + LEAD : at[0] <= port[0] - LEAD)) {
+    return [port, [at[0], port[1]], at];
   }
-  if (vertical) {
-    return [port, [port[0] + k, port[1]], [port[0] + k, at[1]], at] as BusPoint[];
-  }
+  if (vertical) return [port, [port[0] + k, port[1]], [port[0] + k, at[1]], at];
   const y = at[1] + (port[1] < at[1] ? -lead : lead);
-  return [port, [port[0] + k, port[1]], [port[0] + k, y], [at[0], y], at] as BusPoint[];
+  return [port, [port[0] + k, port[1]], [port[0] + k, y], [at[0], y], at];
+}
+
+/** The wire with its last bit slanted, to meet the bus at `joint` instead of right across. */
+function slanted(points: BusPoint[], joint: BusPoint): BusPoint[] {
+  const foot = points[points.length - 1];
+  const before = points[points.length - 2];
+  const length = Math.abs(foot[0] - before[0]) + Math.abs(foot[1] - before[1]);
+  const along = Math.abs(joint[0] - foot[0]) + Math.abs(joint[1] - foot[1]);
+  if (!along || length <= along) return points;
+  const turn: BusPoint = [
+    foot[0] - Math.sign(foot[0] - before[0]) * along,
+    foot[1] - Math.sign(foot[1] - before[1]) * along
+  ];
+  return [...points.slice(0, -1), turn, joint];
+}
+
+/** What it costs to run where another wire already runs. */
+function clash(points: BusPoint[], other: BusPoint[], gap: number): number {
+  let cost = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]];
+    for (let k = 1; k < other.length; k++) {
+      const [c, d] = [other[k - 1], other[k]];
+      if (segmentCrossing(a, b, c, d)) cost += CROSSING_COST;
+      // Side by side: both level or both upright, too close, over some length.
+      for (const axis of [0, 1] as const) {
+        const across = axis ? 0 : 1;
+        if (a[across] !== b[across] || c[across] !== d[across]) continue;
+        const shared =
+          Math.min(Math.max(a[axis], b[axis]), Math.max(c[axis], d[axis])) -
+          Math.max(Math.min(a[axis], b[axis]), Math.min(c[axis], d[axis]));
+        if (shared > 0 && Math.abs(a[across] - c[across]) < gap) cost += OVERLAP_COST;
+      }
+    }
+  }
+  return cost;
 }
 
 /**
@@ -97,28 +139,45 @@ function crosses(points: BusPoint[], nodeId: string, obstacles: readonly BusObst
   });
 }
 
-/** Whether a wire touches a cable anywhere but where the cable meets the bus. */
-function touchesCable(points: BusPoint[], cables: readonly BusPoint[][]): boolean {
-  return cables.some((cable) =>
-    cable.slice(1).some((to, i) => {
-      const from = cable[i];
-      // From the port to the bus: the last piece stops short of the bus itself.
-      const short = i === cable.length - 2 ? CABLE_GAP + 1 : 0;
-      const end: BusPoint = [
-        to[0] - Math.sign(to[0] - from[0]) * short,
-        to[1] - Math.sign(to[1] - from[1]) * short
-      ];
-      return points.slice(1).some((b, k) => {
-        const a = points[k];
-        return (
-          Math.max(a[0], b[0]) > Math.min(from[0], end[0]) - CABLE_GAP &&
-          Math.min(a[0], b[0]) < Math.max(from[0], end[0]) + CABLE_GAP &&
-          Math.max(a[1], b[1]) > Math.min(from[1], end[1]) - CABLE_GAP &&
-          Math.min(a[1], b[1]) < Math.max(from[1], end[1]) + CABLE_GAP
-        );
-      });
-    })
-  );
+/** How far along the bus a spot is. */
+function along(path: readonly BusPoint[], point: BusPoint): number {
+  const { at, index } = nearestOnPath(path, point);
+  return pathLength([...path.slice(0, index + 1), at]);
+}
+
+/**
+ * Which way each joint leans: 1 towards the end of the path, -1 towards its
+ * start. It leans to the other end of its lines, so an output's wire turns the
+ * way its data goes on and an input's comes from where its data was. The wires on
+ * one side of a card lean together: leaning to each other, their joints would
+ * meet. Worked out from where the ports are, so it does not depend on the routes.
+ */
+function leans(path: readonly BusPoint[], endpoints: readonly BusEndpoint[]): Map<string, 1 | -1> {
+  const middle = (values: number[]) =>
+    values.reduce((sum, value) => sum + value, 0) / values.length;
+  const spots = endpoints
+    .filter((end) => end.lines?.length)
+    .map((end) => ({ end, at: along(path, end.pin ?? end.port) }));
+  // A pinned wire is wherever it was put, so it leans by itself.
+  const groups = new Map<string, typeof spots>();
+  for (const spot of spots) {
+    const { key, nodeId, direction, pin } = spot.end;
+    const group = JSON.stringify(pin ? [key] : [nodeId, direction]);
+    groups.set(group, [...(groups.get(group) ?? []), spot]);
+  }
+  const result = new Map<string, 1 | -1>();
+  for (const group of groups.values()) {
+    const { direction } = group[0].end;
+    const lines = new Set(group.flatMap(({ end }) => end.lines!));
+    const others = spots.filter(
+      ({ end }) => end.direction !== direction && end.lines!.some((line) => lines.has(line))
+    );
+    const here = middle(group.map(({ at }) => at));
+    const there = others.length ? middle(others.map(({ at }) => at)) : here;
+    const ahead = there === here ? direction === 'output' : there > here;
+    for (const { end } of group) result.set(end.key, ahead ? 1 : -1);
+  }
+  return result;
 }
 
 /** A route for every endpoint, by its key. `path` has two points or more. */
@@ -128,70 +187,81 @@ export function routeBus(
   obstacles: readonly BusObstacle[] = []
 ): Map<string, BusRoute> {
   const routes = new Map<string, BusRoute>();
-  const used = new Set<string>();
-  const cables: BusPoint[][] = [];
-  let bent = 0;
+  const costs = new Map<string, number>();
+  const lean = leans(path, endpoints);
 
-  for (const end of [...endpoints].sort((a, b) => Number(!!b.cable) - Number(!!a.cable))) {
+  function place(end: BusEndpoint): void {
     const out = end.direction === 'output';
-    const lead = end.cable ? CABLE_LEAD : LEAD + (bent % STAGGER_STEPS) * STAGGER;
-    // Beside a cable a wire may also bend outside it.
-    const leads = cables.length && !end.cable ? [lead, lead + CABLE_LEAD] : [lead];
-    const first = end.cable ? CABLE_LEAD : LEAD;
-    let route: BusRoute | undefined;
+    const placed = endpoints.flatMap((other) => {
+      const route = other === end ? undefined : routes.get(other.key);
+      // Two lines into one input lie on each other all the way.
+      if (!route || (other.port[0] === end.port[0] && other.port[1] === end.port[1])) return [];
+      return [{ points: route.points, gap: other.cable || end.cable ? CABLE_GAP : WIRE_GAP }];
+    });
+    const steps = SEARCH_STEPS + placed.length;
+    const columns = Math.min(MAX_COLUMNS, placed.length + 1);
+    let best = Infinity;
+    let bestClash = 0;
 
-    if (end.pin) {
-      const spot = nearestOnPath(path, end.pin);
-      route = { at: spot.at, points: wire(spot.at, spot.vertical, end.port, out, lead) };
-    } else {
-      let best = Infinity;
-      for (let i = 0; i < path.length - 1; i++) {
-        const a = path[i];
-        const b = path[i + 1];
-        const vertical = a[0] === b[0];
-        const axis = vertical ? 1 : 0;
-        const low = Math.min(a[axis], b[axis]);
-        const high = Math.max(a[axis], b[axis]);
-        const clamp = (value: number) => Math.min(high, Math.max(low, value));
-        const straight = clamp(vertical ? end.port[1] : end.port[0] + (out ? first : -first));
-        for (let k = 0; k <= SEARCH_STEPS; k++) {
-          for (const sign of k ? [1, -1] : [1]) {
-            const value = clamp(straight + sign * k * BUS_GRID);
-            const at: BusPoint = vertical ? [a[0], value] : [value, a[1]];
-            for (const reach of leads) {
-              const points = wire(
-                at,
-                vertical,
-                end.port,
-                out,
-                reach,
-                end.cable ? CABLE_LEAD : undefined
-              );
-              let total =
-                pathLength(points) +
-                BEND_COST * (points.length - 2) +
-                k * 4 +
-                (points.length > 2 && used.has(at.join()) ? SHARED_SPOT_COST : 0);
-              // The cards are only looked at for a route that could still win.
-              if (total >= best) continue;
-              if (touchesCable(points, cables)) total += CABLE_COST;
-              if (total >= best) continue;
-              if (crosses(points, end.nodeId, obstacles)) total += CROSSING_COST;
-              if (total < best) {
-                best = total;
-                route = { at, points };
-              }
-            }
+    const attempt = (foot: BusPoint, joint: BusPoint, vertical: boolean, extra: number) => {
+      for (let column = 0; column < columns; column++) {
+        const square = wire(foot, vertical, end.port, out, LEAD + column * COLUMN);
+        let total = pathLength(square) + BEND_COST * (square.length - 2) + extra + column;
+        // The rest is only looked at for a route that could still win.
+        if (total < best) {
+          const points = slanted(square, joint);
+          let clashes = 0;
+          for (const other of placed) clashes += clash(points, other.points, other.gap);
+          total += clashes;
+          if (total < best && crosses(square, end.nodeId, obstacles)) total += CARD_COST;
+          if (total < best) {
+            best = total;
+            bestClash = clashes;
+            routes.set(end.key, { at: points[points.length - 1], points });
           }
+        }
+        // Only a wire that bends twice has a column of its own to choose.
+        if (square.length < 4) break;
+      }
+    };
+
+    for (let i = 0; i < path.length - 1; i++) {
+      const [a, b] = [path[i], path[i + 1]];
+      const pin = end.pin && nearestOnPath(path, end.pin);
+      if (pin && pin.index !== i) continue;
+      const vertical = a[0] === b[0];
+      const axis = vertical ? 1 : 0;
+      const low = Math.min(a[axis], b[axis]);
+      const high = Math.max(a[axis], b[axis]);
+      const clamp = (value: number) => Math.min(high, Math.max(low, value));
+      const on = (value: number): BusPoint => (vertical ? [a[0], value] : [value, a[1]]);
+      // The way the joint leans, as a step along this piece.
+      const step = SLANT * (lean.get(end.key) ?? 0) * Math.sign(b[axis] - a[axis]);
+      if (pin) {
+        const joint = pin.at[axis];
+        attempt(on(clamp(joint - step)), pin.at, vertical, 0);
+        continue;
+      }
+      const straight = clamp(vertical ? end.port[1] : end.port[0] + (out ? LEAD : -LEAD));
+      for (let k = 0; k <= steps; k++) {
+        // Every further spot costs more than this one, and none can win any more.
+        if (k * 4 >= best) break;
+        for (const sign of k ? [1, -1] : [1]) {
+          const foot = clamp(straight + sign * k * BUS_GRID);
+          attempt(on(foot), on(clamp(foot + step)), vertical, k * 4);
         }
       }
     }
-
-    if (!route) continue;
-    if (end.cable) cables.push(route.points);
-    if (route.points.length > 2) bent++;
-    used.add(route.at.join());
-    routes.set(end.key, route);
+    costs.set(end.key, bestClash);
   }
+
+  // Pinned wires cannot give way, so they go first; then the ports nearest to the bus.
+  const order = endpoints
+    .map((end) => ({ end, distance: nearestOnPath(path, end.port).distance }))
+    .sort((a, b) => Number(!!b.end.pin) - Number(!!a.end.pin) || a.distance - b.distance)
+    .map(({ end }) => end);
+  for (const end of order) place(end);
+  // A wire that clashes may have a better way now that all the others are known.
+  for (const end of order) if (costs.get(end.key)) place(end);
   return routes;
 }

@@ -8,7 +8,14 @@ import {
   type BusDrawing,
   type BusDrawingAction
 } from '$lib/utils/bus/drawing.js';
-import { movePiece, nearestOnPath, pathLength, stepEnd, tidyPath } from '$lib/utils/bus/path.js';
+import {
+  pathThrough,
+  movePiece,
+  nearestOnPath,
+  pathLength,
+  stepEnd,
+  tidyPath
+} from '$lib/utils/bus/path.js';
 import { routeBus, type BusEndpoint } from '$lib/utils/bus/route.js';
 import type { BusPoint } from '$lib/types/index.js';
 
@@ -223,5 +230,104 @@ describe('routing', () => {
       { key: 'c', nodeId: 'c', port: [100, 500], direction: 'input', cable: true }
     ];
     expect([...routeBus(bus, ends).keys()].sort()).toEqual(['a', 'b', 'c']);
+  });
+
+  it.each([
+    ['above', -200],
+    ['below', 900]
+  ])('nests the wires of a card for a level bus %s it', (_, y) => {
+    const level: BusPoint[] = [
+      [-600, y],
+      [900, y]
+    ];
+    const ends: BusEndpoint[] = Array.from({ length: 12 }, (_, i) => ({
+      key: `out${i}`,
+      nodeId: 'c',
+      port: [200, 60 + i * 20],
+      direction: 'output',
+      lines: [`l${i}`]
+    }));
+    const card = { nodeId: 'c', x: 0, y: 0, width: 200, height: 320 };
+    const drawn = routeBus(level, ends, [card]);
+    const routes = ends.map((end) => drawn.get(end.key)!);
+    // The port nearest to the bus has the column nearest to the card, and none is shared.
+    const columns = routes.map(({ points }) => points[1][0]);
+    const outward = [...columns].sort((a, b) => a - b);
+    expect(columns).toEqual(y < 0 ? outward : outward.reverse());
+    expect(new Set(columns).size).toBe(12);
+  });
+
+  it('gives cards stacked in one column their own columns too', () => {
+    const level: BusPoint[] = [
+      [0, 700],
+      [900, 700]
+    ];
+    const ends: BusEndpoint[] = [60, 80, 310, 330].map((y) => ({
+      key: String(y),
+      nodeId: y < 300 ? 'top' : 'low',
+      port: [200, y],
+      direction: 'output'
+    }));
+    const columns = [...routeBus(level, ends).values()].map(({ points }) => points[1][0]);
+    expect(new Set(columns).size).toBe(4);
+  });
+
+  it('slants each joint the way its data runs', () => {
+    const taker: BusEndpoint = {
+      key: 'b',
+      nodeId: 'b',
+      port: [400, 300],
+      direction: 'input',
+      lines: ['x']
+    };
+    const routes = routeBus(bus, [{ ...source, lines: ['x'] }, taker]);
+    // Down the bus: on after the port's height, off before it.
+    expect(routes.get('a')!.at[1]).toBeGreaterThan(50);
+    expect(routes.get('b')!.at[1]).toBeLessThan(300);
+    const up = routeBus(bus, [
+      { ...source, port: [100, 300], lines: ['x'] },
+      { ...taker, port: [400, 50] }
+    ]);
+    expect(up.get('a')!.at[1]).toBeLessThan(300);
+    expect(up.get('b')!.at[1]).toBeGreaterThan(50);
+  });
+
+  it('leans the wires of one card the same way, so their joints stay apart', () => {
+    const at = (key: string, port: BusPoint, direction: 'input' | 'output', lines: string[]) => ({
+      key,
+      nodeId: direction === 'output' ? 'from' : key,
+      port,
+      direction,
+      lines
+    });
+    const routes = routeBus(bus, [
+      at('a', [100, 200], 'output', ['a']),
+      at('b', [100, 240], 'output', ['b']),
+      at('a in', [400, 380], 'input', ['a']),
+      at('b in', [400, 20], 'input', ['b'])
+    ]);
+    expect(routes.get('b')!.at[1] - routes.get('a')!.at[1]).toBe(40);
+  });
+
+  it('keeps a slanted joint at its pin', () => {
+    const route = routeBus(bus, [{ ...source, lines: ['x'], pin: [200, 300] }]).get('a')!;
+    expect(route.at).toEqual([200, 300]);
+    expect(route.points.at(-1)).toEqual([200, 300]);
+  });
+});
+
+describe('pathThrough', () => {
+  it('is the part of the path between the outermost spots', () => {
+    const spots: BusPoint[] = [
+      [100, 200],
+      [0, 50],
+      [0, 150]
+    ];
+    expect(pathThrough(L, spots)).toEqual([
+      [0, 50],
+      [0, 200],
+      [100, 200]
+    ]);
+    expect(pathThrough(L, [[0, 50]])).toEqual([]);
   });
 });

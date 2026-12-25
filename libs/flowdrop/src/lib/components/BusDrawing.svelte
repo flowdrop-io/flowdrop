@@ -38,12 +38,13 @@
   import { useStore, ViewportPortal, type InternalNode } from '@xyflow/svelte';
   import type { Attachment } from 'svelte/attachments';
   import { on } from 'svelte/events';
+  import { ARROW_HALF_WIDTH_PX, ARROW_LENGTH_PX } from '../config/constants.js';
   import { lanePath } from '../layout/lanePath.js';
   import { m } from '../messages/index.js';
   import type { ReshapePart } from '../utils/bus/keyboard.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
   import type { BusPoint, WorkflowNode } from '../types/index.js';
-  import { nearestOnPath } from '../utils/bus/path.js';
+  import { nearestOnPath, pathThrough } from '../utils/bus/path.js';
   import { routeBus } from '../utils/bus/route.js';
   import {
     busGeometry,
@@ -73,9 +74,26 @@
     description: string;
     /** The part the arrow keys move, while reshaping. */
     part?: ReshapePart;
+    /** The lines being followed: they stay lit and the rest fades. Empty fades all of it. */
+    follow?: readonly string[] | null;
+    /** The pointer is on a wire that can be followed (its key), or has left it. */
+    onpeek?: (key: string | null) => void;
+    /** A wire was clicked, to keep following it. */
+    onkeep?: (key: string) => void;
   }
 
-  const { scene, nodes, edit, offer = null, onlines, description, part }: Props = $props();
+  const {
+    scene,
+    nodes,
+    edit,
+    offer = null,
+    onlines,
+    description,
+    part,
+    follow = null,
+    onpeek,
+    onkeep
+  }: Props = $props();
 
   const fd = getInstance();
   const flow = useStore();
@@ -83,6 +101,11 @@
 
   /** Corner radius of a wire, in flow px. */
   const CORNER = 6;
+  /** From the middle of a port to the edge of its handle, where a plain wire's arrow ends too. */
+  const PORT_REACH = 10;
+  /** The plug and the bigger arrow of a cable. */
+  const PLUG_REACH = 4;
+  const CABLE_ARROW = { length: 14, half: 9 };
 
   /** xyflow's view of a node. Reading `flow.nodes` follows moves and measuring. */
   function internal(nodeId: string): InternalNode | undefined {
@@ -240,18 +263,60 @@
       const route = drawn.routes.get(end.key);
       const port = drawn.ports.get(end.key);
       if (!route || !port) return [];
+      const cable = end.kind === 'plug';
+      const arrow = cable ? CABLE_ARROW : { length: ARROW_LENGTH_PX, half: ARROW_HALF_WIDTH_PX };
+      const tip = port.port[0] - (cable ? PLUG_REACH : PORT_REACH);
+      // Drawn the way the data runs, as a plain wire is: an input's wire ends in its arrow.
+      const into = end.kind !== 'line';
+      const drawnPath = into
+        ? lanePath([...route.points].reverse(), CORNER, port.port[0] - tip + arrow.length)
+        : lanePath(route.points, CORNER, 0);
       return [
         {
           end,
+          lit: !!follow && end.lines.some((line) => follow.includes(line)),
+          arrow: into
+            ? `${tip},${port.port[1]} ${tip - arrow.length},${port.port[1] - arrow.half} ${tip - arrow.length},${port.port[1] + arrow.half}`
+            : '',
           at: route.at,
           port: port.port,
           pinned: !!port.pin,
           hot: isHot(end),
-          d: lanePath(route.points, CORNER, 0).d
+          d: drawnPath.d
         }
       ];
     })
   );
+
+  /** The part of the bus the followed lines run through. */
+  const trace = $derived.by(() => {
+    const spots = follow ? wires.filter((wire) => wire.lit).map((wire) => wire.at) : [];
+    const points = pathThrough(drawn.path, spots);
+    return points.length ? `M ${points.map((point) => point.join()).join(' L ')}` : '';
+  });
+
+  /** What follows a wire: pointing at it peeks, a click keeps it. */
+  function followed(key: string): Attachment<Element> {
+    return (element) => {
+      const offs = [
+        on(element, 'pointerenter', (event) => {
+          // Not in the middle of a drag.
+          if (!(event as PointerEvent).buttons) onpeek?.(key);
+        }),
+        on(element, 'pointerleave', () => onpeek?.(null)),
+        on(element, 'click', () => onkeep?.(key))
+      ];
+      return () => offs.forEach((off) => off());
+    };
+  }
+
+  /** Room to take hold of a point, without covering the middle of the one beside it. */
+  function pointReach(at: BusPoint): number {
+    const apart = wires
+      .map((wire) => Math.hypot(wire.at[0] - at[0], wire.at[1] - at[1]))
+      .filter((distance) => distance > 0);
+    return Math.max(4, Math.min(reach(9), ...apart.map((distance) => distance / 2)));
+  }
 
   /** The line names beside the ports: one label per port, with every line it takes. */
   const lineNames = $derived.by(() => {
@@ -269,6 +334,7 @@
   <svg
     class="fd-bus"
     class:fd-bus--selected={edit?.selected}
+    class:fd-bus--follow={follow}
     aria-hidden="true"
     data-testid="bus"
     data-bus-id={scene.id}
@@ -287,7 +353,7 @@
       />
     {/if}
     {#each wires as wire (wire.end.key)}
-      <g class="fd-bus__run">
+      <g class="fd-bus__run" class:fd-bus__run--lit={wire.lit} data-lit={wire.lit || undefined}>
         {#if wire.end.kind === 'plug'}
           <g
             class="fd-bus__cable"
@@ -298,6 +364,7 @@
           >
             <path class="fd-bus__cable-body" d={wire.d} />
             <path class="fd-bus__cable-hollow" d={wire.d} />
+            <polygon class="fd-bus__head" points={wire.arrow} data-testid="bus-arrow" />
           </g>
         {:else}
           <path
@@ -309,6 +376,14 @@
             data-for={wire.end.for}
             data-hot={wire.hot || undefined}
           />
+          {#if wire.arrow}
+            <polygon
+              class="fd-bus__head"
+              class:fd-bus__head--hot={wire.hot}
+              points={wire.arrow}
+              data-testid="bus-arrow"
+            />
+          {/if}
         {/if}
         {#if edit?.grips}
           <path
@@ -318,12 +393,25 @@
             data-testid="bus-wire-hit"
             data-for={wire.end.for}
             {@attach handle(() => ({ kind: 'pin', for: wire.end.for }), 'wire')}
+            {@attach followed(wire.end.key)}
+          />
+        {:else if !edit && onpeek}
+          <path
+            class="fd-bus__wire-hit"
+            style:stroke-width="{reach(14)}px"
+            d={wire.d}
+            data-testid="bus-wire-follow"
+            data-for={wire.end.for}
+            {@attach followed(wire.end.key)}
           />
         {/if}
       </g>
     {/each}
     <path class="fd-bus__band" d={drawn.d} data-testid="bus-path" />
     <path class="fd-bus__core" d={drawn.d} />
+    {#if trace}
+      <path class="fd-bus__trace" d={trace} data-testid="bus-trace" />
+    {/if}
     {#if edit?.grips}
       {#each pieces as piece (piece.index)}
         <path
@@ -429,12 +517,18 @@
 </ViewportPortal>
 
 <ViewportPortal target="front">
-  <svg class="fd-bus" class:fd-bus--selected={edit?.selected} aria-hidden="true">
+  <svg
+    class="fd-bus"
+    class:fd-bus--selected={edit?.selected}
+    class:fd-bus--follow={follow}
+    aria-hidden="true"
+  >
     {#each wires as wire (wire.end.key)}
       {#if wire.end.kind === 'plug'}
         <rect
           class="fd-bus__plug"
           class:fd-bus__plug--hot={wire.hot}
+          class:fd-bus__plug--lit={wire.lit}
           x={wire.port[0] - 4}
           y={wire.port[1] - 9}
           width="8"
@@ -447,6 +541,7 @@
         class="fd-bus__point"
         class:fd-bus__point--hot={wire.hot}
         class:fd-bus__point--pinned={wire.pinned}
+        class:fd-bus__point--lit={wire.lit}
         cx={wire.at[0]}
         cy={wire.at[1]}
         r={wire.pinned ? 6.5 : 4}
@@ -459,7 +554,7 @@
           class="fd-bus__area fd-bus__area--point"
           cx={wire.at[0]}
           cy={wire.at[1]}
-          r={reach(9)}
+          r={pointReach(wire.at)}
           data-testid="bus-point-area"
           data-for={wire.end.for}
           {@attach handle(
@@ -467,6 +562,7 @@
             'bus',
             () => (wire.pinned ? msg.pinnedTip : msg.pinTip)
           )}
+          {@attach followed(wire.end.key)}
         />
       {/if}
     {/each}
@@ -577,8 +673,14 @@
     stroke: var(--fd-success);
   }
 
-  .fd-bus__plug {
+  .fd-bus__plug,
+  .fd-bus__head {
     fill: var(--fd-edge-data);
+  }
+
+  .fd-bus__head--hot,
+  .fd-bus__cable--hot .fd-bus__head {
+    fill: var(--fd-success);
   }
 
   .fd-bus__plug--hot {
@@ -656,13 +758,44 @@
     cursor: pointer;
   }
 
-  .fd-bus__run:has(.fd-bus__wire-hit:hover) .fd-bus__wire {
+  /* Following a line: its wires and its part of the bus stay, the rest fades. The
+     wait keeps the canvas still while the pointer only passes over wires. */
+  .fd-bus--follow .fd-bus__run:not(.fd-bus__run--lit),
+  .fd-bus--follow .fd-bus__band,
+  .fd-bus--follow .fd-bus__core,
+  .fd-bus--follow .fd-bus__plug:not(.fd-bus__plug--lit),
+  .fd-bus--follow .fd-bus__point:not(.fd-bus__point--lit) {
+    opacity: 0.2;
+    transition: opacity 120ms ease 80ms;
+  }
+
+  .fd-bus__run--lit .fd-bus__wire {
     stroke: var(--fd-edge-data-selected);
     stroke-width: 3px;
   }
 
-  .fd-bus__run:has(.fd-bus__wire-hit:hover) .fd-bus__cable-body {
+  .fd-bus__run--lit .fd-bus__cable-body {
     stroke: var(--fd-edge-data-selected);
+  }
+
+  .fd-bus__run--lit .fd-bus__head,
+  .fd-bus__plug--lit {
+    fill: var(--fd-edge-data-selected);
+  }
+
+  .fd-bus__point--lit {
+    stroke: var(--fd-edge-data-selected);
+  }
+
+  .fd-bus__trace {
+    stroke: var(--fd-edge-data-selected);
+    stroke-width: 5px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fd-bus--follow * {
+      transition: none !important;
+    }
   }
 
   /* Where the count of a cable is, as something to press. */
@@ -843,10 +976,14 @@
     }
 
     .fd-bus__plug,
+    .fd-bus__head,
     .fd-bus__point--pinned {
       fill: CanvasText;
     }
 
+    .fd-bus__run--lit .fd-bus__wire,
+    .fd-bus__run--lit .fd-bus__cable-body,
+    .fd-bus__trace,
     .fd-bus__halo,
     .fd-bus__offer,
     .fd-bus__part,

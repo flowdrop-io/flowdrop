@@ -22,7 +22,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Drafts keep the buses, and comparing your version with the saved one after a save conflict shows when
     they differ.
   - Tidy up leaves the bus where it is and moves cards off it, right and down. "Tidy node" keeps the
-    card off the bus too.
+    card off the bus too. A wire that runs through the bus still says which card comes first, but cards are
+    not lined up for it.
+  - Pointing at a wire of a bus follows its line: the output, its part of the bus and every input that takes it
+    stay lit and the rest fades. A click keeps it until Esc or a click on the empty canvas. It works on a
+    read-only canvas too.
+  - Wires leaving a bus end in an arrowhead, and every wire meets the bus at a slant that leans the way its data
+    runs, so a joint does not look like a crossing. Beside a card the wires to a level bus nest, each in its own
+    column, so they do not lie on or cross each other.
   - Wires that are there already can go on too: right-click a wire (or press Shift+F10 on it) and choose
     "Put on bus"; with several wires selected, all that can go on do, and the menu says how many stay and why.
     "Take off the bus", on the menu of a wire at the bus or of a cable, makes plain wires of them again. It is

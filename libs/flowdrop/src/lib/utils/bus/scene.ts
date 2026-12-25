@@ -28,6 +28,8 @@ export interface BusEnd {
   line: string;
   /** The edges this wire stands for. It is hot when one of them is. */
   edges: Array<{ source: string; target: string }>;
+  /** The lines this wire stands for. */
+  lines: string[];
   /** Lines in a cable. */
   count: number;
   /** Lines of the bus that a cable does not carry and could take. */
@@ -75,7 +77,8 @@ export function busScenes(workflow: Workflow): BusScene[] {
         if (end.kind === 'tap') return edge.id === end.edgeId;
         return edge.target === end.nodeId && isCableEdge(edge, bus, workflow.nodes);
       });
-      const count = end.kind === 'plug' ? new Set(carried.map(({ line }) => line)).size : 0;
+      const lines =
+        end.kind === 'plug' ? [...new Set(carried.map(({ line }) => line))] : [end.line];
       return {
         key: `${end.kind}:${end.kind === 'tap' ? end.edgeId : end.kind === 'line' ? end.line : end.for}`,
         kind: end.kind,
@@ -84,7 +87,8 @@ export function busScenes(workflow: Workflow): BusScene[] {
         for: end.for,
         line: end.kind === 'plug' ? '' : end.line,
         edges: carried.map(({ edge }) => pair(edge)),
-        count,
+        lines,
+        count: end.kind === 'plug' ? lines.length : 0,
         // Only what could still be added: a line that would loop is not on offer.
         spare:
           end.kind === 'plug'
@@ -141,6 +145,7 @@ export function busGeometry(
         nodeId: end.nodeId,
         port,
         direction: end.kind === 'line' ? 'output' : 'input',
+        lines: end.lines,
         ...(end.kind === 'plug' && { cable: true }),
         ...(pin && { pin })
       }

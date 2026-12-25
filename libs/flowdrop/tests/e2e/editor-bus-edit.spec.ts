@@ -149,7 +149,7 @@ test.describe('Editing a bus', () => {
     const before = await save(page);
     const transform = await view(page);
     const places = await cards(page);
-    const from = await onScreen(page, [420, 140]);
+    const from = await onScreen(page, [420, 200]);
     const to = await onScreen(page, [480, 180]);
 
     await page.mouse.move(from.x, from.y);
@@ -188,8 +188,8 @@ test.describe('Editing a bus', () => {
   });
 
   test('Esc during a drag puts everything back', async ({ page }) => {
-    const from = await onScreen(page, [420, 140]);
-    const to = await onScreen(page, [480, 140]);
+    const from = await onScreen(page, [420, 200]);
+    const to = await onScreen(page, [480, 200]);
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 8 });
@@ -229,7 +229,7 @@ test.describe('Editing a bus', () => {
     expect(saved.metadata.buses!.article.pins).toEqual([{ for: title, at: [420, 300] }]);
 
     // The pin stays on the path when the path moves.
-    await drag(page, [420, 140], [380, 140]);
+    await drag(page, [420, 200], [380, 200]);
     expect(await at()).toEqual([380, 300]);
     expect((await save(page)).metadata.buses!.article.pins).toEqual([
       { for: title, at: [380, 300] }
@@ -275,18 +275,18 @@ test.describe('Editing a bus', () => {
     await card.click({ position: { x: 100, y: 20 } });
     await expect(selectedNodes(page)).toHaveCount(1);
 
-    await press(page, [420, 140]);
+    await press(page, [420, 200]);
     await expect(bus(page)).toHaveAttribute('data-selected', 'true');
     await expect(selectedNodes(page)).toHaveCount(0);
 
     await card.click({ position: { x: 100, y: 20 } });
     await expect(bus(page)).not.toHaveAttribute('data-selected');
 
-    await press(page, [420, 140]);
+    await press(page, [420, 200]);
     await page.keyboard.press('Escape');
     await expect(bus(page)).not.toHaveAttribute('data-selected');
 
-    await press(page, [420, 140]);
+    await press(page, [420, 200]);
     await press(page, [700, 250]);
     await expect(bus(page)).not.toHaveAttribute('data-selected');
     // Nothing of this was an edit.
@@ -330,7 +330,7 @@ test.describe('Editing a bus', () => {
   for (const key of ['Delete', 'Backspace']) {
     test(`${key} deletes the selected bus and leaves its wires plain`, async ({ page }) => {
       const before = await save(page);
-      await press(page, [420, 140]);
+      await press(page, [420, 200]);
       await page.keyboard.press(key);
 
       await expect(bus(page)).toHaveCount(0);
@@ -383,7 +383,7 @@ test.describe('Editing a bus', () => {
   });
 
   test('Shift+F10 on the selected bus opens its menu', async ({ page }) => {
-    await press(page, [420, 140]);
+    await press(page, [420, 200]);
     await page.keyboard.press('Shift+F10');
     await expect(item(page, 'Delete bus')).toBeVisible();
     await expect(item(page, 'Delete bus')).toHaveCount(1);
@@ -395,7 +395,7 @@ test.describe('Editing a bus', () => {
     const hits = page.locator(
       '[data-testid="bus-piece"], [data-testid="bus-end"], [data-testid="bus-point-area"]'
     );
-    await press(page, [420, 140]);
+    await press(page, [420, 200]);
     await page.getByRole('button', { name: 'Select area' }).click();
     await expect(hits).toHaveCount(0);
     await expect(bus(page)).not.toHaveAttribute('data-selected');
@@ -430,8 +430,8 @@ test.describe('Editing a bus by touch', () => {
     await gotoEditor(page, 'bus');
     await expect(end(page, 1)).toBeAttached();
     const cdp = await page.context().newCDPSession(page);
-    const from = await onScreen(page, [420, 140]);
-    const to = await onScreen(page, [480, 140]);
+    const from = await onScreen(page, [420, 200]);
+    const to = await onScreen(page, [480, 200]);
     const transform = await view(page);
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) =>
       cdp.send('Input.dispatchTouchEvent', {

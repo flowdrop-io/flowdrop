@@ -37,6 +37,7 @@ const { default: BusLayer } = await import('$lib/components/BusLayer.svelte');
 /** The part of xyflow's store the layer reads: moving a node makes a new list. */
 class Flow {
   nodes = $state.raw<WorkflowNode[]>([]);
+  viewport = { x: 0, y: 0, zoom: 1 };
   nodeLookup = new Map<string, unknown>();
   edges: Array<{ selected?: boolean }> = [];
   /** Nothing in hand: no wire dragged out of a port, none clicked. */
@@ -261,5 +262,34 @@ describe('BusLayer', () => {
     expect(document.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe(
       'extra → b.in'
     );
+  });
+
+  it('follows a line from its output to its input, on its own bus only', () => {
+    const on = document.querySelector(
+      '[data-testid="bus-wire-follow"][data-for="a-output-value"]'
+    )!;
+    const lit = () =>
+      [...document.querySelectorAll('[data-lit] [data-testid="bus-wire"]')].map((path) =>
+        path.getAttribute('data-for')
+      );
+    const send = (type: string) => {
+      on.dispatchEvent(new PointerEvent(type));
+      flushSync();
+    };
+
+    send('pointerenter');
+    expect(lit()).toEqual(['a-output-value', 'b-input-in']);
+    expect(document.querySelectorAll('[data-testid="bus-trace"]')).toHaveLength(1);
+    send('pointerleave');
+    expect(lit()).toEqual([]);
+
+    // A click keeps it.
+    send('pointerenter');
+    send('click');
+    send('pointerleave');
+    expect(lit()).toHaveLength(2);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    flushSync();
+    expect(lit()).toEqual([]);
   });
 });

@@ -2169,6 +2169,7 @@
                   editable={canvasEditable && props.editorMode !== 'test' && tool !== 'bus'}
                   grips={tool === 'move'}
                   connectable={canvasEditable && props.editorMode !== 'test'}
+                  followable={tool === 'move'}
                 />
               {/if}
               {#if toolboxShown && tool === 'bus'}
