@@ -10,16 +10,34 @@
   **Not for** menus that hang off a button (use the `Menu` primitive).
 -->
 
+<script lang="ts" module>
+  import type { ContextMenuEntry } from '../editor/contextMenu.js';
+
+  /** What the editor's own menus may add to an entry. */
+  export type CanvasMenuEntry = ContextMenuEntry & {
+    /** A separator's heading over the entries after it. */
+    heading?: string;
+    /** Muted second line. */
+    hint?: string;
+    /** What choosing the entry does, at its end: "Add", "Remove". */
+    action?: string;
+    /** Drawn quieter; still to be chosen. */
+    dimmed?: boolean;
+  };
+</script>
+
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
   import { on } from 'svelte/events';
   import Icon from '@iconify/svelte';
   import { m } from '$lib/messages/index.js';
-  import { isSeparator, type ContextMenuEntry } from '../editor/contextMenu.js';
+  import { isSeparator } from '../editor/contextMenu.js';
 
   interface Props {
     /** Resolved entries (separators already cleaned). */
-    entries: ContextMenuEntry[];
+    entries: CanvasMenuEntry[];
+    /** A heading that also names the menu, for a menu that asks something. */
+    title?: string;
     /** Left edge of the menu, in viewport (client) px. */
     x: number;
     /** Top edge of the menu, in viewport (client) px. */
@@ -30,7 +48,7 @@
     onclose: () => void;
   }
 
-  const { entries, x, y, onselect, onclose }: Props = $props();
+  const { entries, title, x, y, onselect, onclose }: Props = $props();
 
   /** The icon column exists only when some entry has an icon. */
   const hasIcons = $derived(entries.some((e) => !isSeparator(e) && e.icon));
@@ -75,7 +93,8 @@
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     // Optional: jsdom has no Popover API.
     el.showPopover?.();
-    el.querySelector<HTMLButtonElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus({
+    // With nothing to choose the menu itself takes the focus, so Escape still closes it.
+    (el.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? el).focus({
       preventScroll: true
     });
 
@@ -89,7 +108,15 @@
         },
         { capture: true }
       ),
-      on(window, 'wheel', () => onclose(), { capture: true, passive: true }),
+      // A long menu scrolls; a wheel anywhere else is a zoom or a pan.
+      on(
+        window,
+        'wheel',
+        (event) => {
+          if (!(event.target instanceof Node && el.contains(event.target))) onclose();
+        },
+        { capture: true, passive: true }
+      ),
       on(window, 'blur', () => onclose())
     ];
     return () => removers.forEach((remove) => remove());
@@ -151,20 +178,27 @@
   class="canvas-context-menu nodrag nopan nowheel"
   role="menu"
   tabindex="-1"
-  aria-label={m().contextMenu.menuLabel}
+  aria-label={title ?? m().contextMenu.menuLabel}
   onkeydown={handleKeydown}
   {@attach open}
   {@attach place}
   oncontextmenu={(event) => event.preventDefault()}
 >
+  {#if title}
+    <div class="canvas-context-menu__heading" role="presentation">{title}</div>
+  {/if}
   {#each entries as entry (entry.id)}
     {#if isSeparator(entry)}
       <div class="canvas-context-menu__separator" role="separator"></div>
+      {#if entry.heading}
+        <div class="canvas-context-menu__heading" role="presentation">{entry.heading}</div>
+      {/if}
     {:else}
       <button
         type="button"
         class="canvas-context-menu__item"
         class:canvas-context-menu__item--danger={entry.danger}
+        class:canvas-context-menu__item--dimmed={entry.dimmed}
         role="menuitem"
         tabindex="-1"
         aria-disabled={entry.disabled ? 'true' : undefined}
@@ -177,7 +211,15 @@
             {/if}
           </span>
         {/if}
-        <span class="canvas-context-menu__label">{entry.label}</span>
+        <span class="canvas-context-menu__label">
+          {entry.label}
+          {#if entry.hint}
+            <span class="canvas-context-menu__hint">{entry.hint}</span>
+          {/if}
+        </span>
+        {#if entry.action}
+          <span class="canvas-context-menu__action">{entry.action}</span>
+        {/if}
         {#if entry.shortcut}
           <kbd class="canvas-context-menu__shortcut" aria-hidden="true">{entry.shortcut}</kbd>
         {/if}
@@ -192,9 +234,10 @@
     position: fixed;
     inset: auto;
     margin: 0;
-    overflow: visible;
     min-width: 11rem;
     max-width: 18rem;
+    max-height: min(70vh, 30rem);
+    overflow-y: auto;
     padding: 0.25rem;
     background-color: var(--fd-background);
     border: 1px solid var(--fd-border);
@@ -270,6 +313,32 @@
   .canvas-context-menu__item--danger:hover,
   .canvas-context-menu__item--danger:focus-visible {
     background-color: var(--fd-error-muted);
+  }
+
+  /* A reason is read whole, so it wraps. */
+  .canvas-context-menu__hint {
+    display: block;
+    white-space: normal;
+    color: var(--fd-muted-foreground);
+    font-size: var(--fd-text-xs);
+  }
+
+  .canvas-context-menu__action {
+    flex-shrink: 0;
+    margin-left: var(--fd-space-md);
+    color: var(--fd-muted-foreground);
+    font-size: var(--fd-text-xs);
+  }
+
+  .canvas-context-menu__item--dimmed .canvas-context-menu__label {
+    color: var(--fd-muted-foreground);
+  }
+
+  .canvas-context-menu__heading {
+    padding: var(--fd-space-2xs) 0.5rem;
+    color: var(--fd-muted-foreground);
+    font-size: var(--fd-text-xs);
+    font-weight: 600;
   }
 
   .canvas-context-menu__separator {
