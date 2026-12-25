@@ -151,6 +151,8 @@ export interface AutoLayoutCommand {
 
 export interface BeautifyLayoutCommand {
   type: 'beautify_layout';
+  /** Only these nodes, as a group; all others stay where they are. Default: all. */
+  nodeIds?: string[];
   /** Report the steps and the score without applying them. */
   dryRun?: boolean;
   /** Gap between cards side by side, px. Default: the editor setting. */

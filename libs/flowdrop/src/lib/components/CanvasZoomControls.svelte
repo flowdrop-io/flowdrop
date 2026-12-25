@@ -31,6 +31,8 @@
     onfit?: () => void;
     /** Tidy up the whole graph. No broom without it (read-only canvas). */
     ontidy?: () => void;
+    /** How many selected nodes Tidy up is limited to; 0 for the whole graph. */
+    tidyCount?: number;
     /** Lay out the whole graph anew. No button without it (read-only canvas). */
     onautolayout?: () => void;
     /** Whether the buses are drawn, or plain wires in their place. */
@@ -45,6 +47,7 @@
     hasCycles = false,
     onfit,
     ontidy,
+    tidyCount = 0,
     onautolayout,
     busesShown = true,
     onbuses
@@ -59,7 +62,9 @@
 
   const getMsgs = getMessages();
   const msg = $derived(getMsgs().canvasStatus);
-  const tidyLabel = $derived(getMsgs().tidy.button);
+  const tidyLabel = $derived(
+    tidyCount ? getMsgs().contextMenu.tidyNodes({ n: tidyCount }) : getMsgs().tidy.button
+  );
   const tidyTitle = $derived(`${tidyLabel} (${getMsgs().contextMenu.shortcutTidyLayout})`);
   const busesLabel = $derived(busesShown ? getMsgs().bus.showWires : getMsgs().bus.showBuses);
   const flowStore = useStore();

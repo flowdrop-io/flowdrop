@@ -237,6 +237,17 @@ describe('parser: layout node', () => {
     expect(parseCommand(input).ok).toBe(false);
   });
 
+  it('layout beautify only takes the nodes it is limited to, before the flags', () => {
+    expect(parse('layout beautify only form send --dry-run --gap-y 60')).toEqual({
+      type: 'beautify_layout',
+      nodeIds: ['form', 'send'],
+      dryRun: true,
+      gapY: 60
+    });
+    expect(parseCommand('layout beautify only').ok).toBe(false);
+    expect(parseCommand('layout beautify only --dry-run').ok).toBe(false);
+  });
+
   it('leaves layout auto alone', () => {
     expect(parse('layout auto')).toEqual({ type: 'auto_layout' });
   });

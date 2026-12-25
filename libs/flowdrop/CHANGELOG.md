@@ -21,9 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     bus, and an unused input made for the line is wired again, before a new input is added.
   - Drafts keep the buses, and comparing your version with the saved one after a save conflict shows when
     they differ.
-  - Tidy up leaves the bus where it is and moves cards off it, right and down. "Tidy node" keeps the
-    card off the bus too. A wire that runs through the bus still says which card comes first, but cards are
-    not lined up for it.
+  - Tidy up leaves the bus where it is and opens a lane for it between the columns, every card staying on its side.
+    "Tidy node" keeps the card off the bus too.
   - `layout auto` draws every bus anew around the cards it placed: up and down between the columns, level over or
     under the rows, whichever gives the shortest and clearest wires. Pins go with the old path. It is one undo step.
   - Pointing at a wire of a bus follows its line: the output, its part of the bus and every input that takes it
@@ -55,6 +54,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     state sent to the Assistant say which bus a wire is on, and `connect` says when the output is on a bus;
     it does not put the new wire there.
 - **Auto layout button** beside Tidy up: `layout auto`, then the view fits the result. One undo step.
+- **Tidy up a selection.** With two or more nodes selected, the broom, Shift+S, Shift+Alt+T and "Tidy n nodes" arrange
+  those as a group; all others stay where they are. Console: `layout beautify only <nodeId> ...`; tools:
+  `beautify_layout` with `nodeIds`.
 - **Canvas toolbox** on the left edge of an editable canvas: Move view (the default, a plain drag pans and
   Shift+drag selects, as before), Select area and Bus. The `showToolbox` option of `mountFlowDropApp` and
   `mountWorkflowEditor`, and the prop of the same name on `<App>` (default `true`), hides it.
@@ -71,6 +73,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Tidy up and `layout auto` no longer scatter the cards.** Both count how far a wire runs, so a card is not sent a
+  page down to straighten one wire. Loose cards are not taken for the start of the flow: Tidy up leaves them in their
+  place, `layout auto` puts them in rows under it. Separate flows are laid out one by one, a note stays beside its
+  card and does not push cards away, and Tidy up after `layout auto` finds nothing to do.
 - `layout auto` puts every node that only feeds others on the left. It started from one of them and moved the
   others past the last column, so their wires ran backwards. A horizontal layout is also tidied before it is
   shown: rows line up, and ports are reordered where that cuts crossings.

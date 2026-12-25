@@ -532,8 +532,13 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
   },
   beautify_layout: {
     description:
-      'Tidy the layout of all nodes. Moves existing nodes. Puts every node into its column, clears overlaps and tight spacing, reorders ports and straightens wires to cut crossings; prints one line per step and the score before and after, or says nothing improved. Refuses a graph of more than 120 nodes (code TOO_LARGE): tidy those one node at a time with beautify_node. Use dryRun to preview. gapX / gapY set the spacing to keep between cards for this call (default: the layout gap settings of the editor). One undo step.',
+      'Tidy the layout: all nodes, or only nodeIds. Moves nodes: every connected node into its column, overlaps and tight spacing cleared, ports reordered, wires straight and short. Prints the steps and the score, or that nothing improved. Refuses more than 120 nodes (code TOO_LARGE): tidy fewer at a time. gapX / gapY set the spacing to keep between cards for this call (default: the layout gap settings of the editor). One undo step.',
     inputSchema: object({
+      nodeIds: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Default: all.'
+      },
       dryRun: {
         type: 'boolean',
         description: 'Report the steps and the score without changing the workflow.'
@@ -543,10 +548,12 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
     }),
     build: (a) => ({
       type: 'beautify_layout',
+      ...(a.nodeIds ? { nodeIds: a.nodeIds as string[] } : {}),
       ...(a.dryRun === true ? { dryRun: true } : {}),
       ...gapArgs(a)
     }),
-    summarize: (c) => `${c.dryRun ? 'Preview tidy of' : 'Tidy'} layout`
+    summarize: (c) =>
+      `${c.dryRun ? 'Preview tidy of' : 'Tidy'} ${c.nodeIds ? c.nodeIds.join(', ') : 'layout'}`
   },
   inspect_node_layout: {
     description:

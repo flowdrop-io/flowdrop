@@ -119,4 +119,44 @@ test.describe('Tidy up around a drawn bus', () => {
     await expect.poll(path).toBe(before.path);
     expect(await settled(page)).toEqual(before.cards);
   });
+
+  test('with several nodes selected the broom tidies only those', async ({ page }) => {
+    await gotoEditor(page, 'bus');
+    const before = await positions(page);
+    const nodes = page.locator('.svelte-flow__node');
+    const ids = await nodes.evaluateAll((all: HTMLElement[]) => all.map((n) => n.dataset.id!));
+    // Two cards put too close first, so there is something to tidy.
+    await page.getByRole('button', { name: 'Console' }).click();
+    const input = page.locator('.console-input__field');
+    const last = ids[ids.length - 1];
+    await input.fill(`move ${last} to 4000, 2000`);
+    await input.press('Enter');
+    await input.fill(`move ${ids[0]} to 4300, 2040`);
+    await input.press('Enter');
+    await page.getByRole('button', { name: 'Fit View' }).click();
+    await settled(page);
+    const start = await settled(page);
+    expect(start).not.toEqual(before);
+
+    await page.locator(`.svelte-flow__node[data-id="${last}"]`).click();
+    // By what the browser says it is, as xyflow decides.
+    const modifier = await page.evaluate(() =>
+      navigator.userAgent.includes('Mac') ? 'Meta' : 'Control'
+    );
+    await page.keyboard.down(modifier);
+    // Not a real click: Control-click opens the menu on a Mac.
+    await page
+      .locator(`.svelte-flow__node[data-id="${ids[0]}"]`)
+      .dispatchEvent('click', { bubbles: true });
+    await page.keyboard.up(modifier);
+    const broom = page.getByRole('button', { name: 'Tidy 2 nodes' });
+    await broom.click();
+    await expect.poll(() => positions(page)).not.toEqual(start);
+    const after = await settled(page);
+    const moved = after
+      .filter((place, i) => place !== start[i])
+      .map((place) => place.split(' ')[0]);
+    expect(moved.every((id) => [ids[0], last].includes(id))).toBe(true);
+    expect(moved.length).toBeGreaterThan(0);
+  });
 });

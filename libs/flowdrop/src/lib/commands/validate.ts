@@ -83,7 +83,7 @@ const RULES: Record<Command['type'], FieldRules> = {
   swap_node: { required: { ...NODE_ID, newTypeId: 'string' } },
   move_node: { required: { ...NODE_ID, position: 'point' } },
   auto_layout: { optional: { direction: ['horizontal', 'vertical'] } },
-  beautify_layout: { optional: { dryRun: 'boolean', ...GAPS } },
+  beautify_layout: { optional: { nodeIds: 'strings', dryRun: 'boolean', ...GAPS } },
   inspect_node_layout: { required: NODE_ID, optional: GAPS },
   beautify_node: {
     required: NODE_ID,

@@ -1192,22 +1192,39 @@
     return result.ok && result.data && 'changed' in result.data ? result.data : undefined;
   }
 
-  /** Tidy the whole graph (`layout beautify`): one undo step, or "already tidy" and nothing moves. */
-  function tidyLayout(): void {
+  /** The selected nodes when they are a group: what Tidy up then works on. */
+  const tidyGroup = $derived.by(() => {
+    const ids = flowNodes.filter((n) => n.selected).map((n) => n.id);
+    return ids.length > 1 ? ids : [];
+  });
+
+  /**
+   * Tidy the whole graph, or these nodes only (`layout beautify`): one undo step, or "already
+   * tidy" and nothing moves.
+   */
+  function tidyLayout(nodeIds: readonly string[] = tidyGroup): void {
     if (!canvasEditable) return;
     const context = layoutContext();
     if (!context || flowNodes.length === 0) return;
+    const msgs = getMsgs().tidy;
     const from = positionsOf(flowNodes);
-    const result = executeCommand({ type: 'beautify_layout' }, context);
+    const result = executeCommand(
+      { type: 'beautify_layout', ...(nodeIds.length ? { nodeIds: [...nodeIds] } : {}) },
+      context
+    );
     // A refusal (too many nodes) is not "already tidy": say what it is.
     if (!result.ok) {
       showError({
-        title: result.code === 'TOO_LARGE' ? getMsgs().tidy.tooLarge : getMsgs().tidy.button,
+        title: result.code === 'TOO_LARGE' ? msgs.tooLarge : msgs.button,
         body: result.error
       });
       return;
     }
-    announceTidy(layoutData(result), from, getMsgs().tidy.alreadyTidy);
+    announceTidy(
+      layoutData(result),
+      from,
+      nodeIds.length ? msgs.nodesAlreadyTidy : msgs.alreadyTidy
+    );
   }
 
   /** Place every card and bus anew (`layout auto`): one undo step, and the view fits the result. */
@@ -1230,41 +1247,19 @@
     canvasControllerRef?.canvasFitWhenMeasured();
   }
 
-  /**
-   * Tidy these nodes one after another (`layout node beautify`). One node is one command; several
-   * are one transaction, so one undo step, and none at all when nothing moved.
-   */
+  /** Tidy these nodes: one by itself (`layout node beautify`), several as a group. */
   function tidyNodes(ids: readonly string[]): void {
     if (!canvasEditable || ids.length === 0) return;
-    const msgs = getMsgs().tidy;
-    const already = ids.length > 1 ? msgs.nodesAlreadyTidy : msgs.nodeAlreadyTidy;
+    if (ids.length > 1) {
+      tidyLayout(ids);
+      return;
+    }
     const context = layoutContext();
     if (!context) return;
     const from = positionsOf(flowNodes);
-    const results: CommandResult[] = [];
-    if (ids.length === 1) {
-      // A beautify that changes nothing writes nothing, so it leaves no undo entry.
-      results.push(executeCommand({ type: 'beautify_node', nodeId: ids[0] }, context));
-    } else {
-      context.dispatch.startTransaction(`Tidy ${ids.length} nodes`);
-      for (const nodeId of ids) {
-        const result = executeCommand({ type: 'beautify_node', nodeId }, context);
-        results.push(result);
-        if (!result.ok) break;
-      }
-      const moved = results.every((r) => r.ok) && results.some((r) => layoutData(r)?.changed);
-      if (moved) context.dispatch.commitTransaction();
-      else context.dispatch.cancelTransaction();
-    }
-    const steps = results.map(layoutData).filter((d): d is LayoutResultData => !!d);
-    const data: LayoutResultData | undefined = steps.length
-      ? {
-          changed: steps.some((d) => d.changed),
-          before: steps[0].before,
-          after: steps[steps.length - 1].after
-        }
-      : undefined;
-    announceTidy(data, from, already);
+    // A beautify that changes nothing writes nothing, so it leaves no undo entry.
+    const result = executeCommand({ type: 'beautify_node', nodeId: ids[0] }, context);
+    announceTidy(layoutData(result), from, getMsgs().tidy.nodeAlreadyTidy);
   }
 
   function positionsOf(nodes: readonly WorkflowNodeType[]): Map<string, { x: number; y: number }> {
@@ -2221,7 +2216,8 @@
               edgeCount={flowEdges.length}
               {hasCycles}
               onfit={() => canvasControllerRef?.canvasFitView()}
-              ontidy={canvasEditable ? tidyLayout : undefined}
+              ontidy={canvasEditable ? () => tidyLayout() : undefined}
+              tidyCount={tidyGroup.length}
               onautolayout={canvasEditable ? autoLayout : undefined}
               {busesShown}
               onbuses={hasBuses ? () => (busesShown = !busesShown) : undefined}

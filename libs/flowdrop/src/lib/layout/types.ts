@@ -21,6 +21,8 @@ export const DEFAULT_LAYOUT_GAP_Y = 40;
  * bigger graph is refused with a clear message instead of freezing the editor.
  */
 export const MAX_SWEEP_CARDS = 120;
+/** How far cards stay from a drawn bus: less than from each other, a bus is a line. */
+export const BUS_CLEARANCE = 60;
 /** A return lane runs this far under the lowest card of its loop body. */
 export const LANE_CLEARANCE = 40;
 /** Distance between stacked return-lane tracks. */
@@ -61,6 +63,8 @@ export interface LayoutCard {
    * outputs. Spacing, overlaps and columns count it as part of the card.
    */
   tags?: { left: number; right: number };
+  /** Something that needs less air beside it than a card (a piece of a drawn bus). */
+  clearance?: number;
 }
 
 /** The x range a card takes on the canvas, its interface tags included. */

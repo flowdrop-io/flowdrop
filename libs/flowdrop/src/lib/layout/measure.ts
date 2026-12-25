@@ -258,8 +258,9 @@ function cardConflict(
 ): 'overlap' | 'spacing' | null {
   if (a.kind !== 'card' && b.kind !== 'card') return null;
   const { gx, gy } = gaps(a, b);
+  const gapX = Math.min(options.gapX, a.clearance ?? Infinity, b.clearance ?? Infinity);
   if (gx < 0 && gy < 0) return 'overlap';
-  if ((gx < 0 && gy < options.gapY) || (gy < 0 && gx < options.gapX)) return 'spacing';
+  if ((gx < 0 && gy < options.gapY) || (gy < 0 && gx < gapX)) return 'spacing';
   return null;
 }
 

@@ -345,14 +345,16 @@ const rules: ParserRule[] = [
     pattern: /^layout\s+auto$/i,
     parse: () => ({ type: 'auto_layout' })
   },
-  // layout beautify [--dry-run] [--gap-x <n>] [--gap-y <n>] — the graph sweep; the flags come in
-  // any order. `--sweep` is accepted and changes nothing: the sweep is the default.
+  // layout beautify [only <nodeId> ...] [--dry-run] [--gap-x <n>] [--gap-y <n>] — the whole graph, or
+  // only these nodes; the flags come last, in any order. `--sweep` is accepted and changes nothing: the sweep is the default.
   {
-    pattern: /^layout\s+beautify((?:\s+(?:--sweep|--dry-run|--gap-[xy]\s+-?\d+(?:\.\d+)?))*)$/i,
+    pattern:
+      /^layout\s+beautify(?:\s+only((?:\s+(?!--)\S+)+))?((?:\s+(?:--sweep|--dry-run|--gap-[xy]\s+-?\d+(?:\.\d+)?))*)$/i,
     parse: (m) => ({
       type: 'beautify_layout',
-      ...(/--dry-run/i.test(m[1]) ? { dryRun: true } : {}),
-      ...gapFlags(m[1])
+      ...(m[1] ? { nodeIds: m[1].trim().split(/\s+/) } : {}),
+      ...(/--dry-run/i.test(m[2]) ? { dryRun: true } : {}),
+      ...gapFlags(m[2])
     })
   },
   // bus [list]

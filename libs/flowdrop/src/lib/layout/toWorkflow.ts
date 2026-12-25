@@ -122,7 +122,7 @@ export function applyProposalToNodes(
  */
 export function applySweepToNodes(
   nodes: readonly WorkflowNode[],
-  result: SweepResult
+  result: Pick<SweepResult, 'graph' | 'steps'>
 ): NodeLayoutUpdate[] {
   const updates = new Map(applyProposalToNodes(nodes, result.steps).map((u) => [u.nodeId, u]));
   const swept = new Map(

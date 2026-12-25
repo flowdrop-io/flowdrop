@@ -32,12 +32,14 @@ import {
   inspect as inspectLayout,
   beautify as beautifyLayout,
   formatBeautify,
-  sweep as sweepLayout,
+  arrangeGraph,
+  tidyGraph,
   formatSweep,
   applyProposalToNodes,
   applySweepToNodes,
   DEFAULT_LAYOUT_GAP_X,
   DEFAULT_LAYOUT_OPTIONS,
+  BUS_CLEARANCE,
   LAYOUT_GRID,
   MAX_SWEEP_CARDS
 } from '../layout/index.js';
@@ -1112,7 +1114,7 @@ export const COMMAND_HELP: Array<{
   },
   {
     name: 'layout',
-    syntax: 'layout beautify [--dry-run] [--gap-x <px>] [--gap-y <px>]',
+    syntax: 'layout beautify [only <nodeId> ...] [--dry-run] [--gap-x <px>] [--gap-y <px>]',
     description:
       'Tidy the whole graph: every node into its column, overlaps and tight spacing cleared, ports reordered and wires straightened to cut crossings, back at the original top-left. Prints one line per step and the score before and after; --dry-run only previews. --gap-x / --gap-y (multiples of the grid) override the layout gap settings for this call. One undo step'
   },
@@ -1660,6 +1662,8 @@ function executeAutoLayout(
   }
 
   const isVertical = command.direction === 'vertical';
+  const arranged = isVertical ? null : arrangedNodes(workflow, context);
+  if (arranged) return applyAutoLayout(workflow, arranged, command, context);
 
   // Filter out loopback edges (loop_back port) — they go backwards and
   // would reverse the layout direction if included.
@@ -1714,13 +1718,11 @@ function executeAutoLayout(
 
   const tagReserve = isVertical ? undefined : interfaceTagReserve(workflow);
   const buses = readBuses(workflow).size;
-  // Between the columns a bus needs room for itself and its wires, a second one a lane more.
-  const busGap = buses ? DEFAULT_LAYOUT_GAP_X + 40 * Math.min(buses, 5) : 0;
   const positions = computeAutoLayout(
     flow,
     {
       ...tagWidthFallback(tagReserve),
-      ...(busGap && { horizontalGap: busGap })
+      ...(buses && { horizontalGap: DEFAULT_LAYOUT_GAP_X + 40 * Math.min(buses, 5) })
     },
     nodeDimensions.size > 0 ? nodeDimensions : undefined,
     // Interface tags sit beside the ports: keep the columns far enough apart for them.
@@ -1741,44 +1743,50 @@ function executeAutoLayout(
     };
   });
 
-  // What Tidy up would still improve. It works in columns, so not for a vertical layout.
-  const updatedNodes = isVertical
-    ? layered
-    : tidiedNodes({ ...workflow, nodes: layered }, context, busGap);
+  return applyAutoLayout(workflow, layered, command, context);
+}
 
-  // The buses are drawn anew for where the cards are now, in the same undo step.
-  const placed = { ...workflow, nodes: updatedNodes };
+/** Write the new places, and the buses drawn anew for them, as one undo step. */
+function applyAutoLayout(
+  workflow: Workflow,
+  nodes: WorkflowNode[],
+  command: Extract<Command, { type: 'auto_layout' }>,
+  context: CommandContext
+): CommandResult {
+  const placed = { ...workflow, nodes };
   const drawn = redrawBuses(placed, context);
   context.dispatch.batchUpdate({
-    nodes: updatedNodes,
+    nodes,
     ...(drawn !== placed && { metadata: { buses: drawn.metadata?.buses } })
   });
-
-  const direction = command.direction ?? 'horizontal';
   return {
     ok: true,
-    message: `Auto-layout applied to ${workflow.nodes.length} nodes (${direction})`
+    message: `Auto-layout applied to ${nodes.length} nodes (${command.direction ?? 'horizontal'})`
   };
 }
 
 /**
- * The nodes after a sweep that does not know the drawn buses, which get new paths afterwards.
- * As they are when there is nothing to improve, too many of them, or an edge names no port: the
- * sweep does not see it, and would put its cards side by side.
+ * The nodes placed anew by the layout model, or null when it does not see the whole workflow: an
+ * edge that names no port is not in it, and its cards would count as loose.
  */
-function tidiedNodes(workflow: Workflow, context: CommandContext, gapX: number): WorkflowNode[] {
+function arrangedNodes(workflow: Workflow, context: CommandContext): WorkflowNode[] | null {
   const layout = layoutOptionsFor({}, context);
   const { bus: _bus, ...graph } = layoutGraphOf(workflow, context);
-  if (
-    !layout.ok ||
-    graph.wires.length < workflow.edges.length ||
-    graph.cards.filter((c) => c.kind === 'card').length > MAX_SWEEP_CARDS
-  ) {
-    return workflow.nodes;
-  }
-  const options = { ...layout.options, gapX: Math.max(layout.options.gapX, gapX) };
-  const result = sweepLayout(graph, options);
-  return result.accepted ? sweptNodes(workflow.nodes, result) : workflow.nodes;
+  if (!layout.ok || graph.wires.length < workflow.edges.length) return null;
+  const { gapX } = layout.options;
+  // Between the columns a bus needs room for itself and its wires, a second one a lane more.
+  const buses = readBuses(workflow).size;
+  const busGap = buses ? DEFAULT_LAYOUT_GAP_X + 40 * Math.min(buses, 5) : 0;
+  const result = arrangeGraph(
+    graph,
+    { ...layout.options, gapX: Math.max(gapX, busGap) },
+    { x: 100, y: 100 }
+  );
+  const at = new Map(result.graph.cards.map(({ id, x, y }) => [id, { x, y }]));
+  return sweptNodes(workflow.nodes, result).map((n) => ({
+    ...n,
+    position: at.get(n.id) ?? n.position
+  }));
 }
 
 function executeBeautifyLayout(
@@ -1893,7 +1901,10 @@ function executeBeautifyNode(
   // One card tidied on its own keeps off the bus the way it keeps off a note.
   const graph = layoutGraphOf(workflow, context);
   const busPieces = (graph.bus ?? []).map((box, i): LayoutCard => {
-    return { ...box, id: `bus:${i}`, kind: 'note', inputs: [], outputs: [] };
+    return {
+      ...{ ...box, id: `bus:${i}`, kind: 'note', inputs: [], outputs: [] },
+      clearance: BUS_CLEARANCE
+    };
   });
   const result = beautifyLayout(
     { ...graph, cards: [...graph.cards, ...busPieces] },
@@ -1949,7 +1960,24 @@ function executeSweepLayout(
   if (!layout.ok) return layout.result;
   const dryRun = command.dryRun === true;
   const graph = layoutGraphOf(workflow, context);
-  const cardCount = graph.cards.filter((c) => c.kind === 'card').length;
+  let only: Set<string> | undefined;
+  if (command.nodeIds?.length) {
+    only = new Set();
+    for (const id of command.nodeIds) {
+      const node = resolveNode(id, workflow.nodes);
+      if (!node) {
+        return {
+          ok: false,
+          error: nodeNotFoundMessage(id, workflow.nodes),
+          code: 'NODE_NOT_FOUND'
+        };
+      }
+      only.add(node.id);
+    }
+  }
+  const cardCount = graph.cards.filter(
+    (c) => c.kind === 'card' && (!only || only.has(c.id))
+  ).length;
   if (cardCount > MAX_SWEEP_CARDS) {
     return {
       ok: false,
@@ -1957,7 +1985,7 @@ function executeSweepLayout(
       code: 'TOO_LARGE'
     };
   }
-  const result = sweepLayout(graph, layout.options);
+  const result = tidyGraph(graph, layout.options, only);
   const message = shortenLayoutIds(formatSweep(result, dryRun), workflow.nodes);
   const data = layoutResultData(result.accepted, result.before, result.after);
   if (dryRun || !result.accepted) return { ok: true, message, data };
@@ -1967,7 +1995,10 @@ function executeSweepLayout(
 }
 
 /** The nodes where a sweep put them, with the port order it chose. */
-function sweptNodes(nodes: WorkflowNode[], result: SweepResult): WorkflowNode[] {
+function sweptNodes(
+  nodes: WorkflowNode[],
+  result: Pick<SweepResult, 'graph' | 'steps'>
+): WorkflowNode[] {
   const updates = new Map(applySweepToNodes(nodes, result).map((u) => [u.nodeId, u]));
   return nodes.map((n) => {
     const update = updates.get(n.id);
