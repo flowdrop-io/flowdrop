@@ -257,6 +257,25 @@ describe('plugs', () => {
     ]);
   });
 
+  it.each([undefined, ['title']])(
+    'points the edge of a renamed input at a new one instead of adding another (lines %j)',
+    (lines) => {
+      const start = plug(withBus());
+      const before = start.edges[0];
+      inputs(start, 'merge.1')![0].name = 'heading';
+      const next = plug(start, lines);
+      expect(next.edges.map((e) => e.data?.line)).toEqual(['title', 'body', 'author']);
+      expect(next.edges[0]).toMatchObject({ id: before.id, targetHandle: 'merge.1-input-title' });
+      expect(inputs(next, 'merge.1')!.map((i) => i.name)).toEqual([
+        'heading',
+        'body',
+        'author',
+        'title'
+      ]);
+      expect(plug(next)).toBe(next);
+    }
+  );
+
   it('leaves out lines that would loop', () => {
     const start = addLine(withBus(), { busId: 'bus', nodeId: 'sum.1', portId: 'summary' });
     start.edges = [edge('merge.1', 'merged', 'sum.1', 'content')];

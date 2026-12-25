@@ -334,6 +334,16 @@ export function plugBus(
   ];
   const config = { ...node.data.config, ...(plugged ? {} : metadata.extensions?.bus?.config) };
   const target: WorkflowNode = { ...node, data: { ...node.data, config } };
+  // Edges of this bus whose input is gone, for instance renamed. A new input takes
+  // such an edge over, so the line never ends up with two.
+  const ports = new Set(
+    busPorts(node, 'input').map((port) => buildHandleId(node.id, 'input', port.id))
+  );
+  const lost = workflow.edges.filter(
+    (edge) => edge.target === node.id && !ports.has(edge.targetHandle ?? '')
+  );
+  /** What replaces a lost edge; null drops a second one of the same line. */
+  const replaced = new Map<WorkflowEdge, WorkflowEdge | null>();
   const added: WorkflowEdge[] = [];
   for (const line of args.lines ?? Object.keys(bus.lines)) {
     if (!Object.hasOwn(bus.lines, line) || fed.has(line)) continue;
@@ -347,15 +357,24 @@ export function plugBus(
     taken.push(name);
     fed.add(line);
     inputs.push({ name, label: line, dataType: port.dataType });
-    added.push(busEdge(source, handle, target, targetHandle, { bus: args.busId, line }));
+    const [edge, ...rest] = lost.filter((candidate) => edgeBus(candidate, buses)?.line === line);
+    if (!edge) {
+      added.push(busEdge(source, handle, target, targetHandle, { bus: args.busId, line }));
+      continue;
+    }
+    replaced.set(edge, { ...edge, targetHandle });
+    for (const spare of rest) replaced.set(spare, null);
   }
-  if (added.length === 0 && (!first || fed.size === 0)) return workflow;
+  if (inputs.length === dynamicInputs(node).length && (!first || fed.size === 0)) return workflow;
 
   config.dynamicInputs = inputs;
   const next = {
     ...workflow,
     nodes: workflow.nodes.map((candidate) => (candidate === node ? target : candidate)),
-    edges: [...workflow.edges, ...added]
+    edges: [
+      ...workflow.edges.flatMap((edge) => (replaced.has(edge) ? (replaced.get(edge) ?? []) : edge)),
+      ...added
+    ]
   };
   const plugs = first ? [...storedList(stored, 'plugs'), node.id] : storedList(stored, 'plugs');
   return putBus(next, args.busId, patchBus(stored, { plugs }));
