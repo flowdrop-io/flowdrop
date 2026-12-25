@@ -162,9 +162,9 @@ test.describe('Editor Performance — large graph with a bus', () => {
     expect(Math.max(unattachedMs, attachedMs)).toBeLessThan(MOUNT_BUDGET_MS);
   });
 
-  test('letting go of a card with four busy buses, against none and one', async ({ page }) => {
-    const times: Record<number, number> = {};
-    for (const buses of [0, 1, 4]) {
+  // One graph per test: opening it is the slow part, and each has the whole time limit.
+  for (const buses of [0, 1, 4]) {
+    test(`letting go of a card with ${buses} busy buses`, async ({ page }) => {
       await page.goto(`/test/editor?workflow=perf&bus=${buses}&count=${NODE_COUNT}`);
       await waitForEditor(page);
       await expect
@@ -189,13 +189,12 @@ test.describe('Editor Performance — large graph with a bus', () => {
         );
         runs.push(Date.now() - start);
       }
-      times[buses] = runs.sort((a, b) => a - b)[1];
-    }
+      const median = runs.sort((a, b) => a - b)[1];
 
-    console.log(
-      `\n  let go of a card (${NODE_COUNT} nodes, median of 3): ${times[0]} ms no bus, ` +
-        `${times[1]} ms one bus, ${times[4]} ms four buses of 12 lines\n`
-    );
-    expect(times[4]).toBeLessThan(MOUNT_BUDGET_MS);
-  });
+      console.log(
+        `\n  let go of a card (${NODE_COUNT} nodes, median of 3): ${median} ms, ${buses} buses of 12 lines\n`
+      );
+      expect(median).toBeLessThan(MOUNT_BUDGET_MS);
+    });
+  }
 });
