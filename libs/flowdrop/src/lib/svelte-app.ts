@@ -1375,6 +1375,8 @@ export async function mountWorkflowEditor(
     builtinEditors?: boolean;
     /** Customise the canvas context menu — see {@link FlowDropMountOptions.contextMenu}. */
     contextMenu?: ContextMenuOptions;
+    /** Show the canvas toolbox — see {@link FlowDropMountOptions.showToolbox}. @default true */
+    showToolbox?: boolean;
     /**
      * Open the editor locked: the workflow is read-only, nothing can change it
      * (canvas, undo), and a banner above the canvas lists `reasons` (plain text,
@@ -1397,6 +1399,7 @@ export async function mountWorkflowEditor(
     instanceId,
     builtinEditors,
     contextMenu,
+    showToolbox,
     lock,
     onLockAction
   } = options;
@@ -1431,7 +1434,8 @@ export async function mountWorkflowEditor(
       endpointConfig: config,
       authProvider,
       builtinEditors,
-      contextMenu
+      contextMenu,
+      showToolbox
     }
   });
 
