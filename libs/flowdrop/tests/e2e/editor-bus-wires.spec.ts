@@ -146,10 +146,9 @@ test('puts every selected wire on in one step, and none stays selected', async (
   expect(on.on).toEqual({ ...START, [TITLE]: 'article.title', [AUTHOR]: 'article.author' });
   expect(on.rest).toEqual(before.rest);
 
-  // A wire that is not drawn must not be left selected, for Delete to remove.
+  // A wire that is not drawn must not be left selected, for Backspace to remove.
   page.on('dialog', (dialog) => void dialog.accept());
-  await page.locator('.svelte-flow__pane').click({ position: { x: 5, y: 450 } });
-  await page.keyboard.press('Delete');
+  await page.keyboard.press('Backspace');
   expect(wires(await save(page)).on).toEqual(on.on);
 
   await undo(page);
@@ -157,14 +156,14 @@ test('puts every selected wire on in one step, and none stays selected', async (
   await expect(edge(page, AUTHOR)).toHaveCount(1);
 });
 
-test('a selected wire that went on the bus is not deleted by Delete', async ({ page }) => {
+test('a selected wire that went on the bus is not deleted by Backspace', async ({ page }) => {
   await gotoEditor(page, 'bus-wires');
   await pick(page, TITLE, AUTHOR);
   await rightClick(page, AUTHOR);
   await item(page, 'Put on bus').click();
   await expect(edge(page, TITLE)).toHaveCount(0);
   page.on('dialog', (dialog) => void dialog.accept());
-  await page.keyboard.press('Delete');
+  await page.keyboard.press('Backspace');
   expect(Object.keys(wires(await save(page)).on)).toHaveLength(3);
 });
 
