@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { plugBus, takeLine } from '$lib/utils/bus/edits.js';
+import { addLine, plugBus, takeLine } from '$lib/utils/bus/edits.js';
 import { busLines, busNear, lineTakers, plugOffers, plugReport } from '$lib/utils/bus/offers.js';
 import { edge, node, workflow } from './fixtures.js';
 
@@ -50,6 +50,26 @@ describe('plugOffers', () => {
     const { taken, others } = plugOffers(plugged(), 'bus', 'merge');
     expect(taken.map((item) => item.line)).toEqual(['title', 'tags']);
     expect(others.map((item) => [item.line, item.loops])).toEqual([['summary', true]]);
+  });
+});
+
+describe('a line named like the loopback input', () => {
+  it('says it loops, and plugging leaves it out', () => {
+    let document = start();
+    document.nodes[1].data.metadata.outputs.push({
+      id: 'loop_back',
+      name: 'loop_back',
+      type: 'output',
+      dataType: 'string'
+    });
+    document.edges = [edge('merge', 'merged', 'sum', 'content')];
+    document = addLine(document, { busId: 'bus', nodeId: 'sum', portId: 'loop_back' });
+    const { others } = plugOffers(document, 'bus', 'merge');
+    expect(others.find((item) => item.line === 'loop_back')!.loops).toBe(true);
+    const next = plugBus(document, { busId: 'bus', nodeId: 'merge' });
+    expect(next.edges.filter((e) => e.target === 'merge').map((e) => e.sourceHandle)).not.toContain(
+      'sum-output-loop_back'
+    );
   });
 });
 

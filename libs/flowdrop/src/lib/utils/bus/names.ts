@@ -48,9 +48,14 @@ export function busLineName(wanted: string, taken: Iterable<string> = []): strin
   return unique(base, new Set(taken));
 }
 
-/** The name of a dynamic input made for a line: a legal, free and unreserved port name. */
+/**
+ * The name of a dynamic input made for a line: a legal, free and unreserved port
+ * name. A reserved name is prefixed, and so is one starting with `loop_back`,
+ * since a target handle that contains it counts as a loopback input.
+ */
 export function busInputName(line: string, taken: Iterable<string> = []): string {
-  return busLineName(line, [...RESERVED_PORT_NAMES, ...taken]);
+  const reserved = RESERVED_PORT_NAMES.includes(line) || line.startsWith('loop_back');
+  return busLineName(reserved ? `line_${line}` : line, taken);
 }
 
 /**

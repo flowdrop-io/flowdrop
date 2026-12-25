@@ -493,8 +493,13 @@ describe('names that mean something of their own', () => {
     const next = from(port);
     expect(Object.keys(bus(next).lines)).toEqual([port]);
     expect(inputs(next, 'merge.1')).toEqual([
-      { name: `${port}_2`, label: port, dataType: 'string' }
+      { name: `line_${port}`, label: port, dataType: 'string' }
     ]);
+    expect(inputs(unplugBus(next, { busId: 'bus', nodeId: 'merge.1' }), 'merge.1')).toEqual([]);
+  });
+
+  it('never starts an input name with the loopback port name', () => {
+    expect(inputs(from('loop_back_value'), 'merge.1')![0].name).toBe('line_loop_back_value');
   });
 
   it('never starts an input name with two underscores', () => {

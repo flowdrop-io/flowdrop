@@ -9,6 +9,7 @@
 import type { BusPoint, Workflow, WorkflowNode } from '../../types/index.js';
 import { buildHandleId, extractPortId } from '../handleIds.js';
 import { closesLoop } from './loop.js';
+import { busInputName } from './names.js';
 import { nearestOnPath } from './path.js';
 import { busPorts, edgeBus, isCableEdge, outputNode, readBuses } from './read.js';
 
@@ -39,7 +40,7 @@ export function lineLoops(workflow: Workflow, item: BusLine, nodeId: string): bo
     workflow.edges,
     item.source.id,
     nodeId,
-    buildHandleId(nodeId, 'input', item.line)
+    buildHandleId(nodeId, 'input', busInputName(item.line))
   );
 }
 
