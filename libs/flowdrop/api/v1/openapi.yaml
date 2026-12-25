@@ -298,6 +298,12 @@ components:
       $ref: './components/schemas/workflow.yaml#/WorkflowMetadata'
     PortBinding:
       $ref: './components/schemas/workflow.yaml#/PortBinding'
+    WorkflowBus:
+      $ref: './components/schemas/workflow.yaml#/WorkflowBus'
+    WorkflowBusPin:
+      $ref: './components/schemas/workflow.yaml#/WorkflowBusPin'
+    WorkflowBusPoint:
+      $ref: './components/schemas/workflow.yaml#/WorkflowBusPoint'
     WorkflowInterfaceEntry:
       $ref: './components/schemas/workflow.yaml#/WorkflowInterfaceEntry'
     WorkflowInterface:

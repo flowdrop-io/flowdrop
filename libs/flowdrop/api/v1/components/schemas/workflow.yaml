@@ -132,6 +132,15 @@ WorkflowEdge:
         targetCategory:
           type: string
           description: Target node category
+        bus:
+          type: string
+          description: |
+            Id of the drawn bus the edge runs through, a key of
+            `metadata.buses`. Drawing only: the edge connects its ports as any
+            other edge, and no engine reads this.
+        line:
+          type: string
+          description: Name of the line of that bus the edge takes. Drawing only.
   required:
     - id
     - source
@@ -179,10 +188,92 @@ WorkflowMetadata:
         Custom formats can be registered via WorkflowFormatRegistry.
       example: flowdrop
       default: flowdrop
+    buses:
+      description: |
+        Buses drawn on the canvas, by id, for editors only. A bus carries many
+        wires along one path; the workflow itself holds ordinary port-to-port
+        edges, which name their bus in `data.bus` and `data.line`. A server
+        stores this as sent.
+
+        An id is a letter, then letters, digits and underscores: never a dot.
+        The key is absent when there is no bus. A backend that does not tell an
+        empty object from an empty list (PHP) may send `[]` for none.
+      anyOf:
+        - type: object
+          additionalProperties:
+            $ref: '#/WorkflowBus'
+        - type: array
+          maxItems: 0
+          items: {}
   required:
     - schemaVersion
     - createdAt
     - updatedAt
+
+WorkflowBusPoint:
+  type: array
+  description: A point of a drawn bus, `[x, y]` in canvas pixels.
+  items:
+    type: number
+  minItems: 2
+  maxItems: 2
+
+WorkflowBusPin:
+  type: object
+  description: A point of a bus wire that was placed by hand.
+  properties:
+    for:
+      type: string
+      description: The handle id of the wire, or the node id for the cable of a plugged-in node.
+      example: read.1-output-title
+    at:
+      $ref: '#/WorkflowBusPoint'
+  required:
+    - for
+    - at
+  additionalProperties: true
+
+WorkflowBus:
+  type: object
+  description: |
+    A bus drawn on the canvas (see `WorkflowMetadata.buses`). Members that a
+    client does not know are kept as they are.
+  properties:
+    label:
+      type: string
+      example: Article fields
+    path:
+      type: array
+      items:
+        $ref: '#/WorkflowBusPoint'
+      minItems: 2
+      description: Corners of the bus; each piece is horizontal or vertical.
+    lines:
+      description: |
+        Line name to source handle id. A line name is a letter, then letters,
+        digits and underscores: never a dot. Absent when empty; may come back
+        as `[]`.
+      anyOf:
+        - type: object
+          additionalProperties:
+            type: string
+        - type: array
+          maxItems: 0
+          items: {}
+    plugs:
+      type: array
+      items:
+        type: string
+      description: Ids of the nodes drawn with one cable.
+    pins:
+      type: array
+      items:
+        $ref: '#/WorkflowBusPin'
+      description: Only the points placed by hand. A list, not a map, since node ids have dots.
+  required:
+    - label
+    - path
+  additionalProperties: true
 
 PortBinding:
   type: object

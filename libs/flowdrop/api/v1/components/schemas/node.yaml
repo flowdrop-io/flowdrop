@@ -545,7 +545,18 @@ NodeExtensions:
     - `agentspec:component_type` — Stores the Oracle Open Agent Spec component type
       (e.g., "llm_node", "branching_node") for nodes imported from Agent Spec.
       Used for round-trip preservation during import/export.
+    - `bus` — How a node type takes a drawn bus (see `WorkflowMetadata.buses`).
   properties:
+    bus:
+      type: object
+      description: How the node type takes a drawn bus.
+      properties:
+        config:
+          type: object
+          additionalProperties: true
+          description: |
+            Config values applied to a node when a bus is first plugged into it.
+      additionalProperties: true
     ui:
       $ref: '#/NodeUIExtensions'
     'agentspec:component_type':

@@ -602,8 +602,20 @@
     },
     "NodeExtensions": {
       "type": "object",
-      "description": "Custom extension properties for 3rd party integrations.\nAllows storing additional configuration and UI state data.\n\nUse namespaced keys (e.g., \"myapp:analytics\", \"acme:settings\") to avoid conflicts\nbetween different integrations.\n\n## Reserved Extension Keys\n\n- `agentspec:component_type` — Stores the Oracle Open Agent Spec component type\n  (e.g., \"llm_node\", \"branching_node\") for nodes imported from Agent Spec.\n  Used for round-trip preservation during import/export.\n",
+      "description": "Custom extension properties for 3rd party integrations.\nAllows storing additional configuration and UI state data.\n\nUse namespaced keys (e.g., \"myapp:analytics\", \"acme:settings\") to avoid conflicts\nbetween different integrations.\n\n## Reserved Extension Keys\n\n- `agentspec:component_type` — Stores the Oracle Open Agent Spec component type\n  (e.g., \"llm_node\", \"branching_node\") for nodes imported from Agent Spec.\n  Used for round-trip preservation during import/export.\n- `bus` — How a node type takes a drawn bus (see `WorkflowMetadata.buses`).\n",
       "properties": {
+        "bus": {
+          "type": "object",
+          "description": "How the node type takes a drawn bus.",
+          "properties": {
+            "config": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "Config values applied to a node when a bus is first plugged into it.\n"
+            }
+          },
+          "additionalProperties": true
+        },
         "ui": {
           "$ref": "#/$defs/NodeUIExtensions"
         },
@@ -1130,6 +1142,85 @@
         "variables"
       ]
     },
+    "WorkflowBus": {
+      "type": "object",
+      "description": "A bus drawn on the canvas (see `WorkflowMetadata.buses`). Members that a\nclient does not know are kept as they are.\n",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowBusPoint"
+          },
+          "minItems": 2,
+          "description": "Corners of the bus; each piece is horizontal or vertical."
+        },
+        "lines": {
+          "description": "Line name to source handle id. A line name is a letter, then letters,\ndigits and underscores: never a dot. Absent when empty; may come back\nas `[]`.\n",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "array",
+              "maxItems": 0,
+              "items": {}
+            }
+          ]
+        },
+        "plugs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids of the nodes drawn with one cable."
+        },
+        "pins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowBusPin"
+          },
+          "description": "Only the points placed by hand. A list, not a map, since node ids have dots."
+        }
+      },
+      "required": [
+        "label",
+        "path"
+      ],
+      "additionalProperties": true
+    },
+    "WorkflowBusPin": {
+      "type": "object",
+      "description": "A point of a bus wire that was placed by hand.",
+      "properties": {
+        "for": {
+          "type": "string",
+          "description": "The handle id of the wire, or the node id for the cable of a plugged-in node."
+        },
+        "at": {
+          "$ref": "#/$defs/WorkflowBusPoint"
+        }
+      },
+      "required": [
+        "for",
+        "at"
+      ],
+      "additionalProperties": true
+    },
+    "WorkflowBusPoint": {
+      "type": "array",
+      "description": "A point of a drawn bus, `[x, y]` in canvas pixels.",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
     "WorkflowEdge": {
       "type": "object",
       "properties": {
@@ -1215,6 +1306,14 @@
             "targetCategory": {
               "type": "string",
               "description": "Target node category"
+            },
+            "bus": {
+              "type": "string",
+              "description": "Id of the drawn bus the edge runs through, a key of\n`metadata.buses`. Drawing only: the edge connects its ports as any\nother edge, and no engine reads this.\n"
+            },
+            "line": {
+              "type": "string",
+              "description": "Name of the line of that bus the edge takes. Drawing only."
             }
           }
         }
@@ -1375,6 +1474,22 @@
           "type": "string",
           "description": "Workflow format identifier. Determines which node types are shown\nin the sidebar and how the workflow is exported.\nBuilt-in formats: 'flowdrop' (default), 'agentspec'.\nCustom formats can be registered via WorkflowFormatRegistry.\n",
           "default": "flowdrop"
+        },
+        "buses": {
+          "description": "Buses drawn on the canvas, by id, for editors only. A bus carries many\nwires along one path; the workflow itself holds ordinary port-to-port\nedges, which name their bus in `data.bus` and `data.line`. A server\nstores this as sent.\n\nAn id is a letter, then letters, digits and underscores: never a dot.\nThe key is absent when there is no bus. A backend that does not tell an\nempty object from an empty list (PHP) may send `[]` for none.\n",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/WorkflowBus"
+              }
+            },
+            {
+              "type": "array",
+              "maxItems": 0,
+              "items": {}
+            }
+          ]
         }
       },
       "required": [

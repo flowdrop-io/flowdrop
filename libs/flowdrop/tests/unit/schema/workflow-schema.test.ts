@@ -243,6 +243,29 @@ describe('Workflow JSON Schema', () => {
     });
   });
 
+  describe('the drawn bus', () => {
+    const { $defs } = schema;
+
+    it('describes what is saved on an edge and in the metadata', () => {
+      expect($defs.WorkflowEdge.properties.data.properties).toMatchObject({
+        bus: { type: 'string' },
+        line: { type: 'string' }
+      });
+      // an empty map may come back from PHP as []
+      const [map, none] = $defs.WorkflowMetadata.properties.buses.anyOf;
+      expect(map.additionalProperties.$ref).toBe('#/$defs/WorkflowBus');
+      expect(none).toMatchObject({ type: 'array', maxItems: 0 });
+      expect($defs.WorkflowBus.required).toEqual(['label', 'path']);
+      expect($defs.WorkflowBus.properties.pins.items.$ref).toBe('#/$defs/WorkflowBusPin');
+      expect($defs.WorkflowBus.additionalProperties).toBe(true);
+      expect($defs.WorkflowBusPin.additionalProperties).toBe(true);
+    });
+
+    it('describes how a node type takes a bus', () => {
+      expect($defs.NodeExtensions.properties.bus.properties.config.type).toBe('object');
+    });
+  });
+
   describe('no OpenAPI-only properties', () => {
     function findExamples(obj: unknown, path = '', inProperties = false): string[] {
       const found: string[] = [];
