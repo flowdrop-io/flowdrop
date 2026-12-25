@@ -67,7 +67,7 @@ export function readBus(value: unknown): ReadBus | null {
       lines.filter((entry): entry is [string, string] => typeof entry[1] === 'string')
     ),
     plugs: Array.isArray(value.plugs)
-      ? value.plugs.filter((id): id is string => typeof id === 'string')
+      ? [...new Set(value.plugs.filter((id): id is string => typeof id === 'string'))]
       : [],
     pins: Array.isArray(value.pins) ? value.pins.filter(isPin) : []
   };
@@ -108,7 +108,8 @@ export function readBuses(workflow: Workflow): Map<string, ReadBus> {
 
 /**
  * The bus and line an edge runs through, or null when it is a plain wire: it
- * names a readable bus and one of its lines, and starts at that line's source.
+ * names a readable bus and one of its lines, starts at that line's source and
+ * ends at an input.
  */
 export function edgeBus(
   edge: WorkflowEdge,
@@ -116,7 +117,7 @@ export function edgeBus(
 ): { bus: string; line: string } | null {
   const id: unknown = edge.data?.bus;
   const line: unknown = edge.data?.line;
-  if (typeof id !== 'string' || typeof line !== 'string') return null;
+  if (typeof id !== 'string' || typeof line !== 'string' || !edge.targetHandle) return null;
   const bus = buses.get(id);
   if (!bus || !Object.hasOwn(bus.lines, line) || bus.lines[line] !== edge.sourceHandle) return null;
   return { bus: id, line };
@@ -176,10 +177,11 @@ export function busAttachments(workflow: Workflow, busId: string, bus: ReadBus):
   const buses = new Map([[busId, bus]]);
   for (const edge of workflow.edges) {
     const on = edgeBus(edge, buses);
-    if (!on || !edge.targetHandle || isCableEdge(edge, bus, workflow.nodes)) continue;
+    if (!on || isCableEdge(edge, bus, workflow.nodes)) continue;
     result.push({
       kind: 'tap',
-      for: edge.targetHandle,
+      // edgeBus only takes an edge that has one.
+      for: edge.targetHandle!,
       nodeId: edge.target,
       line: on.line,
       edgeId: edge.id

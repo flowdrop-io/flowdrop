@@ -54,6 +54,12 @@ describe('reading buses', () => {
   });
 });
 
+describe('a list that names a node twice', () => {
+  it('plugs it once', () => {
+    expect(readBus({ path, plugs: ['m.1', 'n', 'm.1'] })!.plugs).toEqual(['m.1', 'n']);
+  });
+});
+
 describe('which edges are on a bus', () => {
   const buses = readBuses(
     workflow([], [], { bus: { label: 'B', path, lines: { title: 'a-output-title' } } })
@@ -73,6 +79,12 @@ describe('which edges are on a bus', () => {
     { bus: 'bus' }
   ])('is a plain wire with data %j', (data) => {
     expect(edgeBus(edge('a', 'title', 'b', 'x', data), buses)).toBeNull();
+  });
+
+  it('is a plain wire without an input to end at', () => {
+    const open = edge('a', 'title', 'b', 'x', { bus: 'bus', line: 'title' });
+    delete open.targetHandle;
+    expect(edgeBus(open, buses)).toBeNull();
   });
 
   it('is a plain wire when the source is not the line source', () => {
@@ -127,7 +139,7 @@ describe('names', () => {
 
   it('counts up past taken names', () => {
     expect(busLineName('title', ['title', 'title_2'])).toBe('title_3');
-    expect(busInputName('error', ['error_2'])).toBe('error_3');
+    expect(busInputName('error', ['line_error'])).toBe('line_error_2');
     expect(busId(['bus'])).toBe('bus_2');
   });
 });
