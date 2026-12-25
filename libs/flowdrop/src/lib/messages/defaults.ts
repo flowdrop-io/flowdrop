@@ -382,6 +382,9 @@ export const defaultMessages = {
     remove: 'Remove',
     removeFromBus: 'Remove from bus',
     removeWire: 'Remove wire',
+    takeOff: 'Take off the bus',
+    wiresStay: (p: { count: number; why: string }) =>
+      `${p.count} ${p.count === 1 ? 'stays' : 'stay'}: ${p.why.charAt(0).toLowerCase()}${p.why.slice(1)}`,
     unpin: 'Unpin',
     confirmRemoveLine: (p: { line: string }) =>
       `Take “${p.line}” off the bus? Its wires go with it.`,
@@ -458,6 +461,10 @@ export const defaultMessages = {
     saidUnplugged: (p: { node: string }) => `${p.node} unplugged.`,
     saidLineRemoved: (p: { line: string }) => `${p.line} taken off the bus.`,
     saidWireRemoved: 'Wire removed.',
+    saidPutOn: (p: { count: number }) =>
+      p.count === 1 ? 'Wire put on the bus.' : `${p.count} wires put on the bus.`,
+    saidTakenOff: (p: { count: number }) =>
+      p.count === 1 ? 'Wire taken off the bus.' : `${p.count} wires taken off the bus.`,
     saidPinned: 'Wire pinned.',
     saidUnpinned: 'Unpinned.'
   },

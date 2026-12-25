@@ -555,4 +555,41 @@ describe('WorkflowStore: drawn buses', () => {
       expect(now().buses.bus.plugs).toBeUndefined();
     });
   });
+
+  it('puts wires on a bus and takes them off, one step each', () => {
+    const plain = [
+      edge('read.1', 'title', 'email.1', 'to'),
+      edge('user.1', 'author', 'email.1', 'subject')
+    ];
+    load({ ...withBus(), edges: plain });
+    const ids = plain.map((e) => e.id);
+    const before = entries();
+    const start = now();
+
+    expect(store().putWiresOnBus({ busId: 'bus', edgeIds: ids })).toBe(true);
+    expect(entries()).toBe(before + 1);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const on = now();
+    expect(on.edges).toEqual([TAP, `${AUTHOR}>email.1-input-subject [bus.author]`]);
+
+    expect(store().takeWiresOffBus({ edgeIds: ids })).toBe(true);
+    expect(entries()).toBe(before + 2);
+    expect(now()).toEqual(start);
+    expect(store().takeWiresOffBus({ edgeIds: ids })).toBe(false);
+
+    fd.historyBindings.undo();
+    expect(now()).toEqual(on);
+    fd.historyBindings.undo();
+    expect(now()).toEqual(start);
+    fd.historyBindings.redo();
+    expect(now()).toEqual(on);
+  });
+
+  it('refuses both when locked', () => {
+    load({ ...withBus(), edges: [edge('read.1', 'title', 'email.1', 'to')] });
+    const ids = store().current!.edges.map((e) => e.id);
+    store().setLocked(true);
+    expect(store().putWiresOnBus({ busId: 'bus', edgeIds: ids })).toBe(false);
+    expect(store().takeWiresOffBus({ edgeIds: ids })).toBe(false);
+  });
 });

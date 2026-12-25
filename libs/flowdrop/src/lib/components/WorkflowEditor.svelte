@@ -1436,6 +1436,24 @@
     showContextMenu('node', [flowNodes.find((n) => n.id === nodeId) ?? node], clientX, clientY);
   }
 
+  /**
+   * The menu of a wire, which has one only while there is a bus to put it on.
+   * False leaves the press to do what it does without it. A selected wire
+   * stands for every selected wire, unless cards are selected with them.
+   */
+  function openWireMenu(edgeId: string, clientX: number, clientY: number): boolean {
+    const wire = flowEdges.find((edge) => edge.id === edgeId);
+    if (!canvasEditable || !wire || (wire.selected && flowNodes.some((n) => n.selected))) {
+      return false;
+    }
+    const ids = wire.selected
+      ? flowEdges.filter((edge) => edge.selected && !edge.hidden).map((edge) => edge.id)
+      : [edgeId];
+    if (!busLayer?.openWireMenu(ids, clientX, clientY)) return false;
+    openMenu = null;
+    return true;
+  }
+
   function handleNodeContextMenu({
     event,
     node
@@ -1674,6 +1692,12 @@
     if (!onCanvas(target) || target.closest('.canvas-context-menu')) return false;
 
     event.preventDefault();
+
+    const wireId = target.classList.contains('svelte-flow__edge') ? target.dataset.id : undefined;
+    if (wireId) {
+      const rect = target.getBoundingClientRect();
+      if (openWireMenu(wireId, rect.left + rect.width / 2, rect.top + rect.height / 2)) return true;
+    }
 
     const wrapper = target.classList.contains('svelte-flow__node') ? target : null;
     const nodeId = wrapper?.dataset.id;
@@ -2071,6 +2095,9 @@
             onnodecontextmenu={handleNodeContextMenu}
             onselectioncontextmenu={handleSelectionContextMenu}
             onpanecontextmenu={handlePaneContextMenu}
+            onedgecontextmenu={({ event, edge }) => {
+              if (openWireMenu(edge.id, event.clientX, event.clientY)) event.preventDefault();
+            }}
             minZoom={0.2}
             maxZoom={3}
             clickConnect={true}

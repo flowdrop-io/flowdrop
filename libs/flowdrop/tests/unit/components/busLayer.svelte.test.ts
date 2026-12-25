@@ -217,4 +217,49 @@ describe('BusLayer', () => {
     expect(grip().style.top).not.toBe(before);
     expect(checkPlug).not.toHaveBeenCalled();
   });
+
+  it('opens the wire chosen in the list, not another one at the same input', () => {
+    const document_ = twoBuses();
+    // A second line of bus one, wired into the input that already has one.
+    document_.nodes.push(at(node('e', { outputs: ['extra'] }), 0, 200));
+    document_.metadata.buses!.one.lines!.extra = 'e-output-extra';
+    document_.edges.push({
+      id: 'second',
+      source: 'e',
+      target: 'b',
+      sourceHandle: 'e-output-extra',
+      targetHandle: 'b-input-in',
+      data: { bus: 'one', line: 'extra' }
+    });
+    unmount(layer!);
+    flow = Object.assign(new Flow(document_.nodes), {
+      unselectNodesAndEdges: () => {},
+      viewport: { x: 0, y: 0, zoom: 1 }
+    });
+    canvas.flow = flow;
+    const own = mount(BusLayer, {
+      target: document.body,
+      props: { workflow: document_, editable: true },
+      context: new Map([[FLOWDROP_INSTANCE_KEY, fd]])
+    });
+    layer = own;
+    flushSync();
+    const choose = (label: string) => {
+      const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) =>
+        e.textContent?.includes(label)
+      );
+      expect(item, label).toBeDefined();
+      item!.click();
+      flushSync();
+    };
+    document
+      .querySelector('[data-bus-name="one"]')!
+      .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+    flushSync();
+    choose('Wires');
+    choose('extra → b.in');
+    expect(document.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe(
+      'extra → b.in'
+    );
+  });
 });

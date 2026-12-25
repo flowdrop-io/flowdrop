@@ -4,14 +4,17 @@ import {
   addBusLine,
   checkLine,
   checkPlug,
+  checkPutWire,
   checkTake,
   followBusSwap,
   plugBus,
+  putWiresOnBus,
   removeBus,
   removeBusLine,
   renameBus,
   reshapeBus,
   takeBusLine,
+  takeWiresOffBus,
   unplugBus
 } from '$lib/utils/bus/edits.js';
 import { readBuses } from '$lib/utils/bus/read.js';
@@ -617,5 +620,114 @@ describe('what this version does not know', () => {
       summary: later,
       summary_2: 'sum.1-output-summary'
     });
+  });
+});
+
+describe('wires that are there already', () => {
+  const title = edge('read.1', 'title', 'email.1', 'to');
+  const twice = edge('read.1', 'title', 'sum.1', 'content');
+  const author = edge('user.1', 'author', 'email.1', 'subject', { note: 'kept' });
+  const trigger = edge('read.1', 'go', 'sum.1', 'content');
+  const start = (): Workflow => ({
+    ...addBus(sketch(), { busId: 'bus', label: 'B', path: bus(withBus()).path }),
+    edges: [title, twice, author, trigger]
+  });
+  const put = (workflow: Workflow, ids: string[], busId = 'bus') =>
+    putWiresOnBus(workflow, { busId, edgeIds: ids });
+  const all = [title.id, twice.id, author.id, trigger.id];
+
+  it('puts several on at once, starting each line once; only data changes', () => {
+    const before = start();
+    const next = put(before, all);
+    expect(next.edges).toEqual([
+      { ...title, data: { bus: 'bus', line: 'title' } },
+      { ...twice, data: { bus: 'bus', line: 'title' } },
+      { ...author, data: { note: 'kept', bus: 'bus', line: 'author' } },
+      trigger
+    ]);
+    expect(next.edges[3]).toBe(trigger);
+    expect(next.nodes).toBe(before.nodes);
+    expect(bus(next).lines).toEqual({
+      title: 'read.1-output-title',
+      author: 'user.1-output-author'
+    });
+    expect(put(next, all)).toBe(next);
+  });
+
+  it('uses the line the output has, and leaves wires that were not named', () => {
+    const lined = addBusLine(start(), { busId: 'bus', nodeId: 'read.1', portId: 'title' });
+    const next = put(lined, [twice.id]);
+    expect(Object.keys(bus(next).lines)).toEqual(['title']);
+    expect(next.edges[0]).toBe(title);
+    expect(next.edges[1].data).toEqual({ bus: 'bus', line: 'title' });
+  });
+
+  it('says why a wire cannot go on', () => {
+    const at = (edgeId: string, busId = 'bus') => checkPutWire(start(), { busId, edgeId });
+    expect(at(title.id)).toBeNull();
+    expect(at(trigger.id)).toBe('control-output');
+    expect(at('gone')).toBe('unknown-port');
+    expect(at(title.id, 'nope')).toBe('unknown-bus');
+    const event = { ...start(), edges: [edge('read.1', 'title', 'email.1', 'event')] };
+    event.nodes = event.nodes.map((n) =>
+      n.id === 'email.1'
+        ? {
+            ...n,
+            data: {
+              ...n.data,
+              metadata: {
+                ...n.data.metadata,
+                inputs: [{ id: 'event', name: 'event', type: 'input', dataType: 'string' }]
+              }
+            }
+          }
+        : n
+    );
+    expect(checkPutWire(event, { busId: 'bus', edgeId: event.edges[0].id })).toBe('event-input');
+    expect(put(event, [event.edges[0].id])).toBe(event);
+    expect(put(start(), [trigger.id, 'gone'])).toEqual(start());
+  });
+
+  it('moves a wire off another bus only when asked to', () => {
+    const two = addBus(put(start(), [title.id]), {
+      busId: 'b2',
+      label: 'C',
+      path: bus(withBus()).path
+    });
+    expect(put(two, [title.id], 'b2')).toBe(two);
+    const moved = putWiresOnBus(two, { busId: 'b2', edgeIds: [title.id], move: true });
+    expect(moved.edges[0].data).toEqual({ bus: 'b2', line: 'title' });
+    // The line stays where it was.
+    expect(Object.keys(bus(moved).lines)).toEqual(['title']);
+  });
+
+  it('a wire into a dynamic input of a plugged card joins the cable', () => {
+    const plugged = plugBus(withBus(), { busId: 'bus', nodeId: 'merge.1', lines: ['body'] });
+    const wire = edge('read.1', 'title', 'merge.1', 'body');
+    const next = put({ ...plugged, edges: [...plugged.edges, wire] }, [wire.id]);
+    expect(next.nodes).toBe(plugged.nodes);
+    expect(bus(next).plugs).toEqual(['merge.1']);
+  });
+
+  it('takes them off: the edges are as before, the lines stay', () => {
+    const before = start();
+    const on = put(before, all);
+    const off = takeWiresOffBus(on, { edgeIds: all });
+    expect(off.edges).toEqual(before.edges);
+    expect(Object.keys(bus(off).lines)).toEqual(['title', 'author']);
+    expect(takeWiresOffBus(off, { edgeIds: all })).toBe(off);
+  });
+
+  it('drops the plug and the pin that have nothing left', () => {
+    const plugged = plugBus(withBus(), { busId: 'bus', nodeId: 'merge.1' });
+    const tapped = take(plugged, 'title');
+    const pinned = reshapeBus(tapped, {
+      busId: 'bus',
+      pins: [{ for: 'email.1-input-to', at: [290, 200] }]
+    });
+    const off = takeWiresOffBus(pinned, { edgeIds: pinned.edges.map((e) => e.id) });
+    expect(bus(off).plugs).toEqual([]);
+    expect(bus(off).pins).toEqual([]);
+    expect(off.nodes).toBe(pinned.nodes);
   });
 });

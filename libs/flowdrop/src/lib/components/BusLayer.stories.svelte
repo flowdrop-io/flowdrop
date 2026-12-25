@@ -19,7 +19,7 @@
     docs: {
       description: {
         story:
-          'Two lines from one card, one taken by an input and both by the plugged Merge. Tab to the name: Enter opens the bus menu, with Reshape and Wires.'
+          'Two lines from one card, one taken by an input and both by the plugged Merge. Tab to the name: Enter opens the bus menu, with Reshape and Wires; the menu of a wire there has Take off the bus.'
       }
     }
   }}

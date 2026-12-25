@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     they differ.
   - Tidy up leaves the bus where it is and moves cards off it, right and down. "Tidy node" keeps the
     card off the bus too.
+  - Wires that are there already can go on too: right-click a wire (or press Shift+F10 on it) and choose
+    "Put on bus"; with several wires selected, all of them go. "Take off the bus", on the menu of a wire at
+    the bus or of a cable, makes plain wires of them again. It is the same edge throughout.
   - Ends and straight pieces can be moved, wire points pinned, the bus renamed or deleted (its wires stay).
     Each action is one undo step.
   - Everything works from the keyboard. With the Bus tool a cursor appears on the canvas: arrows move and
@@ -32,7 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Workflow.metadata.buses`** and **`data.bus`** / **`data.line`** on edges, with the types `WorkflowBus`,
   `WorkflowBusPin` and `BusPoint`.
 - **Workflow store methods for buses:** `addBus`, `reshapeBus`, `renameBus`, `removeBus`, `addBusLine`,
-  `takeBusLine`, `removeBusLine`, `plugBus` and `unplugBus`.
+  `takeBusLine`, `removeBusLine`, `plugBus`, `unplugBus`, `putWiresOnBus` and `takeWiresOffBus`.
 - **`NodeExtensions.bus.config`**: config values a node type wants set when a bus is first plugged into it
   (for example an output mode that keeps the line names).
 

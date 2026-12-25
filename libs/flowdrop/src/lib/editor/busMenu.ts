@@ -8,7 +8,7 @@
 import type { CanvasMenuEntry } from '../components/CanvasContextMenu.svelte';
 import { defaultMessages } from '../messages/defaults.js';
 import type { Workflow } from '../types/index.js';
-import { checkLine, checkPlug } from '../utils/bus/edits.js';
+import { checkLine, checkPlug, checkPutWire } from '../utils/bus/edits.js';
 import { readBuses, type ReadBus } from '../utils/bus/read.js';
 import { buildHandleId } from '../utils/handleIds.js';
 import { isTriggerEventInput } from '../utils/reservedPorts.js';
@@ -76,6 +76,41 @@ export function buildPortBusEntries(
       disabled: !!reason,
       run: () => actions.put(id, target)
     };
+  });
+}
+
+/**
+ * "Put on bus" for one wire or several. A bus that none of them can go on is
+ * listed with the reason; when only some cannot, it says how many stay.
+ */
+export function buildWireBusEntries(
+  workflow: Workflow,
+  edgeIds: string[],
+  put: (busId: string, edgeIds: string[]) => void,
+  messages: BusMessages = defaultMessages.bus
+): CanvasMenuEntry[] {
+  return named(readBuses(workflow), messages).flatMap(({ id, name }): CanvasMenuEntry[] => {
+    const refusals = edgeIds.map((edgeId) => checkPutWire(workflow, { busId: id, edgeId }));
+    const refused = refusals.filter((refusal) => refusal !== null);
+    // A wire of a node whose type is not known: there is nothing to say about it.
+    if (refused.includes('unknown-port')) return [];
+    const none = refused.length === edgeIds.length;
+    const why =
+      refused[0] === 'event-input'
+        ? messages.eventInput
+        : refused.length
+          ? messages.dataOnly
+          : undefined;
+    return [
+      {
+        id: `bus-put-${id}`,
+        icon: 'mdi:call-merge',
+        label: messages.putOnBus({ name }),
+        hint: why && !none ? messages.wiresStay({ count: refused.length, why }) : why,
+        disabled: none,
+        run: () => put(id, edgeIds)
+      }
+    ];
   });
 }
 

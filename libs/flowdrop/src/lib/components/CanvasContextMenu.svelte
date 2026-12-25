@@ -63,7 +63,7 @@
   let menuEl: HTMLDivElement | undefined = $state();
 
   /** Element that had focus when the menu opened; focus returns there on keyboard close. */
-  let previouslyFocused: HTMLElement | null = null;
+  let previouslyFocused: HTMLElement | SVGElement | null = null;
 
   /** What the arrows reach: every entry to choose, and a refused one that says why. */
   const REACHABLE = '[role="menuitem"]:not([aria-disabled="true"]), [data-reason]';
@@ -95,8 +95,10 @@
    * does not do itself.
    */
   const open: Attachment<HTMLDivElement> = (el) => {
+    // A wire on the canvas is an SVG element.
+    const active = document.activeElement;
     previouslyFocused =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      active instanceof HTMLElement || active instanceof SVGElement ? active : null;
     // Optional: jsdom has no Popover API.
     el.showPopover?.();
     // With nothing to choose the menu itself takes the focus, so Escape still closes it.

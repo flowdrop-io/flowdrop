@@ -1174,6 +1174,16 @@ export class WorkflowStore {
     return this.#editBus('Add connection', 'edge_add', bus.takeBusLine, args);
   }
 
+  /** Put wires that are there already on a bus. */
+  putWiresOnBus(args: BusArgs<typeof bus.putWiresOnBus>): boolean {
+    return this.#editBus('Put wires on bus', 'metadata', bus.putWiresOnBus, args);
+  }
+
+  /** Make wires on a bus plain wires again. */
+  takeWiresOffBus(args: BusArgs<typeof bus.takeWiresOffBus>): boolean {
+    return this.#editBus('Take wires off bus', 'metadata', bus.takeWiresOffBus, args);
+  }
+
   /** Take a line off a bus, along with its wires. */
   removeBusLine(args: BusArgs<typeof bus.removeBusLine>): boolean {
     return this.#editBus('Delete bus line', 'edge_remove', bus.removeBusLine, args);

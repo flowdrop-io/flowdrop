@@ -247,6 +247,84 @@ export function takeBusLine(
   return reconcileBuses({ ...workflow, edges });
 }
 
+/** The two ports of an existing wire, or why it cannot go on a bus. */
+function wirePorts(workflow: Workflow, edge: WorkflowEdge | undefined) {
+  const handle = edge?.sourceHandle ?? '';
+  const output = outputPort(outputNode(workflow.nodes, handle), handle);
+  const target = edge && findNode(workflow, edge.target);
+  const input =
+    target?.data?.metadata &&
+    busPorts(target, 'input').find(
+      (port) => buildHandleId(target.id, 'input', port.id) === edge?.targetHandle
+    );
+  if (!output || !target || !input) return 'unknown-port';
+  if (CONTROL_TYPES.has(output.dataType)) return 'control-output';
+  if (isTriggerEventInput(target, input.id)) return 'event-input';
+  return { handle, portId: output.id };
+}
+
+export function checkPutWire(
+  workflow: Workflow,
+  args: { busId: string; edgeId: string }
+): BusRefusal | null {
+  if (!find(workflow, args.busId)) return 'unknown-bus';
+  const ports = wirePorts(
+    workflow,
+    workflow.edges.find((edge) => edge.id === args.edgeId)
+  );
+  return typeof ports === 'string' ? ports : null;
+}
+
+/**
+ * Put wires that are there already on a bus. They stay the same edges between
+ * the same ports and only get the bus and the line, which is started if the
+ * output has none. A wire on another bus stays there unless `move` is set.
+ * Wires that cannot go on are left as they are.
+ */
+export function putWiresOnBus(
+  workflow: Workflow,
+  args: { busId: string; edgeIds: string[]; move?: boolean }
+): Workflow {
+  const found = find(workflow, args.busId);
+  if (!found) return workflow;
+  const buses = readBuses(workflow);
+  const wanted = new Set(args.edgeIds);
+  const lines = { ...storedLines(found.stored) };
+  const names = new Map(Object.entries(found.bus.lines).map(([name, handle]) => [handle, name]));
+  let changed = false;
+  let started = false;
+  const edges = workflow.edges.map((edge) => {
+    const ports = wanted.has(edge.id) ? wirePorts(workflow, edge) : null;
+    if (!ports || typeof ports === 'string') return edge;
+    const on = edgeBus(edge, buses);
+    if (on && (on.bus === args.busId || !args.move)) return edge;
+    let line = names.get(ports.handle);
+    if (!line) {
+      line = busLineName(ports.portId, Object.keys(lines));
+      lines[line] = ports.handle;
+      names.set(ports.handle, line);
+      started = true;
+    }
+    changed = true;
+    return { ...edge, data: { ...edge.data, bus: args.busId, line } };
+  });
+  if (!changed) return workflow;
+  const next = { ...workflow, edges };
+  return reconcileBuses(
+    started ? putBus(next, args.busId, patchBus(found.stored, { lines })) : next
+  );
+}
+
+/** Make wires on a bus plain wires again. Their lines stay on the bus. */
+export function takeWiresOffBus(workflow: Workflow, args: { edgeIds: string[] }): Workflow {
+  const buses = readBuses(workflow);
+  const wanted = new Set(args.edgeIds);
+  const off = (edge: WorkflowEdge) => wanted.has(edge.id) && edgeBus(edge, buses) !== null;
+  if (!workflow.edges.some(off)) return workflow;
+  const edges = workflow.edges.map((edge) => (off(edge) ? plain(edge) : edge));
+  return reconcileBuses({ ...workflow, edges });
+}
+
 /**
  * Whether an input is still exactly what {@link plugBus} writes for a line: its
  * members, the line as label, and a name made from the line. Anything else was

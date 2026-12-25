@@ -1,10 +1,14 @@
 import { describe, it, expect, vi } from 'vitest';
-import { buildNodeBusEntries, buildPortBusEntries } from '$lib/editor/busMenu.js';
+import {
+  buildNodeBusEntries,
+  buildPortBusEntries,
+  buildWireBusEntries
+} from '$lib/editor/busMenu.js';
 import { addBus, addBusLine, plugBus } from '$lib/utils/bus/edits.js';
 import { busScenes } from '$lib/utils/bus/scene.js';
 import { lineWires } from '$lib/utils/bus/offers.js';
 import type { Workflow } from '$lib/types/index.js';
-import { node, workflow } from '../utils/bus/fixtures.js';
+import { edge, node, workflow } from '../utils/bus/fixtures.js';
 
 const path: [number, number][] = [
   [0, 0],
@@ -91,5 +95,38 @@ describe('what a bus connects', () => {
     // The merge node's own output would loop: listed, not counted.
     doc = addBusLine(doc, { busId: 'x', nodeId: 'm', portId: 'merged' });
     expect(spare()).toBe(0);
+  });
+});
+
+describe('bus entries of a wire', () => {
+  const data = edge('a', 'value', 'b', 'in');
+  const trigger = edge('a', 'done', 'b', 'in');
+  const start = (buses = 1): Workflow => {
+    let doc = { ...base(), edges: [data, trigger] };
+    doc = addBus(doc, { busId: 'x', label: 'One', path });
+    return buses > 1 ? addBus(doc, { busId: 'y', label: 'Two', path }) : doc;
+  };
+
+  it('offers nothing without a bus, or for a wire it does not know', () => {
+    const put = vi.fn();
+    expect(buildWireBusEntries({ ...base(), edges: [data] }, [data.id], put)).toEqual([]);
+    expect(buildWireBusEntries(start(), ['gone'], put)).toEqual([]);
+  });
+
+  it('puts the wires on, naming the bus when there are several', () => {
+    const put = vi.fn();
+    expect(labels(buildWireBusEntries(start(), [data.id], put))).toEqual(['Put on bus']);
+    const entries = buildWireBusEntries(start(2), [data.id], put);
+    expect(labels(entries)).toEqual(['Put on bus One', 'Put on bus Two']);
+    const second = entries[1];
+    if ('run' in second) (second.run as () => void)();
+    expect(put).toHaveBeenCalledWith('y', [data.id]);
+  });
+
+  it('lists a trigger wire with the reason, and says how many of several stay', () => {
+    const [only] = buildWireBusEntries(start(), [trigger.id], vi.fn());
+    expect(only).toMatchObject({ disabled: true, hint: 'Only data can go on a bus' });
+    const [both] = buildWireBusEntries(start(), [data.id, trigger.id], vi.fn());
+    expect(both).toMatchObject({ disabled: false, hint: '1 stays: only data can go on a bus' });
   });
 });

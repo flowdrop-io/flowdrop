@@ -30,6 +30,7 @@
 <script lang="ts">
   import { useStore, useSvelteFlow, type OnConnectEnd } from '@xyflow/svelte';
   import { tick } from 'svelte';
+  import { buildWireBusEntries } from '../editor/busMenu.js';
   import { focusCanvas, isCanvasItself, isCanvasKey, keepInView } from '../helpers/busDom.js';
   import { m } from '../messages/index.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
@@ -45,6 +46,7 @@
   } from '../utils/bus/keyboard.js';
   import { lineTakers, lineWires } from '../utils/bus/offers.js';
   import { BUS_GRID, pathLength } from '../utils/bus/path.js';
+  import { edgeBus, readBuses } from '../utils/bus/read.js';
   import { busScenes, labelSpot, type BusEnd } from '../utils/bus/scene.js';
   import { extractPortId } from '../utils/handleIds.js';
   import { nodeCanvasLabel } from '../utils/workflowInterface.js';
@@ -88,11 +90,12 @@
   let press: Press | null = null;
   let preview = $state.raw<{ id: string; shape: BusShape } | null>(null);
   let selected = $state<string | null>(null);
-  /** The open menu: of a bus, of the list of its wires, or of one wire. */
+  /** The open menu: of a bus, of the list of its wires, of one wire, or of canvas wires. */
   let menu = $state.raw<
     | ({ id: string; x: number; y: number } & (
         | { kind: 'bus' | 'wires' }
         | { kind: 'wire'; key: string }
+        | { kind: 'edges'; edgeIds: string[] }
       ))
     | null
   >(null);
@@ -141,6 +144,31 @@
     connect?.openLines(busId, nodeId, x, y);
   }
 
+  function putWires(busId: string, edgeIds: string[]): void {
+    const onBus = () => {
+      const current = fd.workflow.current ?? workflow;
+      const buses = readBuses(current);
+      return current.edges.filter((edge) => edgeBus(edge, buses)?.bus === busId).length;
+    };
+    const before = onBus();
+    if (!fd.workflow.putWiresOnBus({ busId, edgeIds })) return;
+    say(msg.saidPutOn({ count: onBus() - before }));
+    // The wire that had the keyboard is not drawn any more.
+    void tick().then(() => {
+      if (document.activeElement === document.body) focusCanvas(flow.domNode);
+    });
+  }
+
+  /**
+   * The canvas's menu for wires that are not on a bus. False when it has
+   * nothing to offer, so the caller leaves the press alone.
+   */
+  export function openWireMenu(edgeIds: string[], x: number, y: number): boolean {
+    if (!connectable || buildWireBusEntries(workflow, edgeIds, putWires).length === 0) return false;
+    menu = { kind: 'edges', id: '', edgeIds, x, y };
+    return true;
+  }
+
   function show(spot: BusPoint): void {
     keepInView(flow.domNode, flow.viewport, setViewport, spot);
   }
@@ -180,8 +208,7 @@
     sceneOf(busId)?.ends.find((end) => end.for === port);
 
   /** The menu of a wire, a little aside, so a double-click still reaches its point. */
-  function openWire(busId: string, port: string, x: number, y: number): void {
-    const end = endFor(busId, port);
+  function openWire(busId: string, end: BusEnd | undefined, x: number, y: number): void {
     if (!end) return;
     menu = null;
     if (end.kind === 'plug') connect?.openLines(busId, end.nodeId, x + 8, y + 8);
@@ -250,8 +277,9 @@
     release();
     if (!drag) {
       if (pressed === 'name') openMenu(busId, event.clientX, event.clientY);
-      else if (grab.kind === 'pin') openWire(busId, grab.for, event.clientX, event.clientY);
-      else select(busId);
+      else if (grab.kind === 'pin') {
+        openWire(busId, endFor(busId, grab.for), event.clientX, event.clientY);
+      } else select(busId);
     } else if (shape) {
       // Pins follow a new path by themselves.
       const changed = fd.workflow.reshapeBus(
@@ -339,6 +367,21 @@
               run: () => pin(busId, end.for)
             }
           ]),
+      ...(end.kind === 'tap'
+        ? [
+            {
+              id: 'take-off',
+              icon: 'mdi:call-split',
+              label: msg.takeOff,
+              run: () => {
+                const id = end.key.slice(end.kind.length + 1);
+                if (fd.workflow.takeWiresOffBus({ edgeIds: [id] })) {
+                  say(msg.saidTakenOff({ count: 1 }));
+                }
+              }
+            }
+          ]
+        : []),
       end.kind === 'tap'
         ? {
             id: 'remove-wire',
@@ -371,7 +414,7 @@
     return (sceneOf(busId)?.ends ?? []).map((end) => ({
       id: `wire-${end.key}`,
       label: wireTitle(end),
-      run: () => openWire(busId, end.for, x - 8, y - 8)
+      run: () => openWire(busId, end, x - 8, y - 8)
     }));
   }
 
@@ -537,6 +580,10 @@
   const shown = $derived.by((): { title?: string; entries: CanvasMenuEntry[] } | null => {
     if (!menu) return null;
     const { id, x, y } = menu;
+    if (menu.kind === 'edges') {
+      const entries = buildWireBusEntries(workflow, menu.edgeIds, putWires, msg);
+      return entries.length ? { entries } : null;
+    }
     if (menu.kind === 'wire') {
       const { key } = menu;
       const end = sceneOf(id)?.ends.find((candidate) => candidate.key === key);
@@ -675,8 +722,9 @@
           name: renaming?.id === scene.id ? renaming.value : null,
           onpress: (event, grab, pressed) => onpress(event, scene.id, grab, pressed),
           onmenu: (event, grab) => {
-            if (grab.kind === 'pin') openWire(scene.id, grab.for, event.clientX, event.clientY);
-            else openMenu(scene.id, event.clientX, event.clientY);
+            if (grab.kind === 'pin') {
+              openWire(scene.id, endFor(scene.id, grab.for), event.clientX, event.clientY);
+            } else openMenu(scene.id, event.clientX, event.clientY);
           },
           onunpin: (port) => unpin(scene.id, port),
           onname: (value) => (renaming = { id: scene.id, value }),

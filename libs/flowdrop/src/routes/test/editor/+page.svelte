@@ -1809,7 +1809,68 @@
     }
   };
 
+  // Bus wires (?workflow=bus-wires): a bus with one wire on it, into the plugged Merge, and
+  // the rest still plain, one of them a trigger. `bus-wires-two` has a second bus.
+  const withPort = (
+    node: (typeof busWorkflow.nodes)[number],
+    side: 'inputs' | 'outputs',
+    id: string
+  ) => {
+    const port = { id, name: id, type: side === 'inputs' ? 'input' : 'output' } as const;
+    const metadata = node.data.metadata;
+    return {
+      ...node,
+      data: {
+        ...node.data,
+        metadata: { ...metadata, [side]: [...metadata[side], { ...port, dataType: 'trigger' }] }
+      }
+    };
+  };
+  const busWiresWorkflow: Workflow = {
+    ...busWorkflow,
+    id: 'test-workflow-bus-wires',
+    name: 'Bus Wires Workflow',
+    nodes: busWorkflow.nodes.map((node) => {
+      if (node.id === 'sum.1') return withPort(node, 'outputs', 'done');
+      return node.id === 'save.1' ? withPort(node, 'inputs', 'go') : node;
+    }),
+    edges: [
+      ...busWorkflow.edges.map((edge) => {
+        if (edge.id === 'read.1-title-merge.1-title') return edge;
+        const { data: _data, ...plain } = edge;
+        return plain;
+      }),
+      busEdge('sum.1', 'done', 'save.1', 'go')
+    ],
+    metadata: {
+      ...busWorkflow.metadata,
+      buses: {
+        article: {
+          ...busWorkflow.metadata.buses!.article,
+          lines: { title: 'read.1-output-title' }
+        }
+      }
+    }
+  };
+
   const workflows: Record<string, Workflow> = {
+    'bus-wires': busWiresWorkflow,
+    'bus-wires-two': {
+      ...busWiresWorkflow,
+      metadata: {
+        ...busWiresWorkflow.metadata,
+        buses: {
+          ...busWiresWorkflow.metadata.buses,
+          second: {
+            label: 'Second',
+            path: [
+              [420, 700],
+              [960, 700]
+            ]
+          }
+        }
+      }
+    },
     bus: busWorkflow,
     'bus-start': busStartWorkflow,
     straight: straightWorkflow,

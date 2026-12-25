@@ -24,7 +24,7 @@
   import type { BusPoint, Workflow, WorkflowNode } from '../types/index.js';
   import { checkLine, checkPlug, checkTake } from '../utils/bus/edits.js';
   import { busLines, busNear, plugOffers, plugReport } from '../utils/bus/offers.js';
-  import { busPorts, readBuses } from '../utils/bus/read.js';
+  import { busPorts, edgeBus, isCableEdge, readBuses } from '../utils/bus/read.js';
   import { plugPoint } from '../utils/bus/scene.js';
   import { buildHandleId, extractPortId } from '../utils/handleIds.js';
   import { isTriggerEventInput } from '../utils/reservedPorts.js';
@@ -391,6 +391,22 @@
     say(line ? msg.saidLeftOut({ ...said, line }) : msg.saidUnplugged(said));
   }
 
+  /** The wires of a node's cable become plain wires; the node keeps its inputs. */
+  function takeOff(busId: string, nodeId: string): void {
+    const bus = buses.get(busId);
+    if (!bus) return;
+    const edgeIds = workflow.edges
+      .filter(
+        (edge) =>
+          edge.target === nodeId &&
+          edgeBus(edge, buses)?.bus === busId &&
+          isCableEdge(edge, bus, workflow.nodes)
+      )
+      .map((edge) => edge.id);
+    if (!fd.workflow.takeWiresOffBus({ edgeIds })) return;
+    say(msg.saidTakenOff({ count: edgeIds.length }));
+  }
+
   function add(busId: string, nodeId: string, line: string): void {
     const node = nodeOf(nodeId);
     if (!node || !fd.workflow.plugBus({ busId, nodeId, lines: [line] })) return;
@@ -431,6 +447,16 @@
                 const left = pins.filter((pin) => pin.for !== nodeId);
                 if (fd.workflow.reshapeBus({ busId, pins: left })) say(msg.saidUnpinned);
               }
+            }
+          ]
+        : []),
+      ...(taken.length
+        ? [
+            {
+              id: 'take-off',
+              icon: 'mdi:call-split',
+              label: msg.takeOff,
+              run: () => takeOff(busId, nodeId)
             }
           ]
         : []),
