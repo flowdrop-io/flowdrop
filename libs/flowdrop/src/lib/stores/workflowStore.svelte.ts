@@ -26,6 +26,10 @@ import {
   withoutRepliesOnNodes,
   type InterfaceInputEdit
 } from '../utils/playgroundChat.js';
+import * as bus from '../utils/bus/edits.js';
+import { busId } from '../utils/bus/names.js';
+import { storedBuses } from '../utils/bus/read.js';
+import { reconcileBuses } from '../utils/bus/reconcile.js';
 
 type WorkflowMetadata = Workflow['metadata'];
 
@@ -132,10 +136,22 @@ function hasWorkflowDataChanged(
     if (!currentEdge || !newEdge) return true;
     if (currentEdge.id !== newEdge.id) return true;
     if (currentEdge.source !== newEdge.source || currentEdge.target !== newEdge.target) return true;
+    // Which bus and line a wire runs through is saved with it.
+    if (
+      currentEdge.data?.bus !== newEdge.data?.bus ||
+      currentEdge.data?.line !== newEdge.data?.line
+    )
+      return true;
   }
 
   return false;
 }
+
+/** What a bus edit takes besides the workflow. */
+type BusArgs<Edit extends (workflow: Workflow, args: never) => Workflow> = Parameters<Edit>[1];
+
+/** A bus to draw; the store picks its id. */
+type NewBus = Omit<BusArgs<typeof bus.addBus>, 'bus'>;
 
 /**
  * Mutation actions for a {@link WorkflowStore}.
@@ -188,6 +204,15 @@ export interface WorkflowStoreActions {
     portMappings?: PortMapping[];
   }) => void;
   pushHistory: (description?: string, workflow?: Workflow) => void;
+  addBus: (args: NewBus) => string | null;
+  reshapeBus: (args: BusArgs<typeof bus.reshapeBus>) => boolean;
+  renameBus: (args: BusArgs<typeof bus.renameBus>) => boolean;
+  removeBus: (args: BusArgs<typeof bus.removeBus>) => boolean;
+  addLine: (args: BusArgs<typeof bus.addLine>) => boolean;
+  takeLine: (args: BusArgs<typeof bus.takeLine>) => boolean;
+  removeLine: (args: BusArgs<typeof bus.removeLine>) => boolean;
+  plugBus: (args: BusArgs<typeof bus.plugBus>) => boolean;
+  unplugBus: (args: BusArgs<typeof bus.unplugBus>) => boolean;
 }
 
 // =========================================================================
@@ -296,7 +321,16 @@ export class WorkflowStore {
       batchUpdate: this.batchUpdate.bind(this),
       editInterface: this.editInterface.bind(this),
       swapNode: this.swapNode.bind(this),
-      pushHistory: this.pushHistory.bind(this)
+      pushHistory: this.pushHistory.bind(this),
+      addBus: this.addBus.bind(this),
+      reshapeBus: this.reshapeBus.bind(this),
+      renameBus: this.renameBus.bind(this),
+      removeBus: this.removeBus.bind(this),
+      addLine: this.addLine.bind(this),
+      takeLine: this.takeLine.bind(this),
+      removeLine: this.removeLine.bind(this),
+      plugBus: this.plugBus.bind(this),
+      unplugBus: this.unplugBus.bind(this)
     });
   }
 
@@ -513,11 +547,11 @@ export class WorkflowStore {
    */
   acknowledgeServer(state: { revision?: Workflow['revision']; can?: Workflow['can'] }): void {
     if (!this.#workflow) return;
-    this.#workflow = {
+    this.#setWorkflow({
       ...this.#workflow,
       ...(state.revision !== undefined && { revision: state.revision }),
       ...(state.can !== undefined && { can: state.can })
-    };
+    });
   }
 
   /**
@@ -625,6 +659,18 @@ export class WorkflowStore {
   }
 
   /**
+   * The one place a workflow is put into the store, so the drawn buses never
+   * lag behind the nodes and edges. While a config field is being edited they
+   * wait for {@link finalizeNodeConfig}: a port renamed key by key would
+   * otherwise lose its line half-way through.
+   */
+  #setWorkflow(workflow: Workflow): Workflow {
+    const next = this.#configEditKey === null ? reconcileBuses(workflow) : workflow;
+    this.#workflow = next;
+    return next;
+  }
+
+  /**
    * The workflow with Playground replies on nodes it lost since the current one
    * dropped, so every way of removing a node (canvas, console, clear) keeps the
    * replies pointing at live nodes. Cheap when nothing is stored: node moves
@@ -651,8 +697,7 @@ export class WorkflowStore {
   initialize(workflow: Workflow): void {
     this.#loadGeneration++;
     this.#configEditKey = null;
-    workflow = normalizeWorkflowMetadata(workflow);
-    this.#workflow = workflow;
+    workflow = this.#setWorkflow(normalizeWorkflowMetadata(workflow));
     // Reset version counters — workflow is "clean" after initialization
     this.#editVersion = 0;
     this.#savedVersion = 0;
@@ -670,7 +715,7 @@ export class WorkflowStore {
    */
   updateWorkflow(workflow: Workflow): void {
     if (this.#locked) return;
-    this.#workflow = this.#withoutRepliesOnRemovedNodes(workflow);
+    this.#setWorkflow(this.#withoutRepliesOnRemovedNodes(workflow));
     this.#bumpVersion();
     this.#notifyWorkflowChange('metadata');
   }
@@ -686,8 +731,7 @@ export class WorkflowStore {
     // (the history service already closed the transaction).
     this.#configEditKey = null;
     this.#restoringFromHistory = true;
-    workflow = normalizeWorkflowMetadata(workflow);
-    this.#workflow = workflow;
+    workflow = this.#setWorkflow(normalizeWorkflowMetadata(workflow));
     // Decide clean/dirty before bumping, so the host sees one flip at most.
     const wasDirty = this.isDirty;
     const clean = this.#savedContent !== null && this.#contentKey(workflow) === this.#savedContent;
@@ -711,14 +755,16 @@ export class WorkflowStore {
     // Generate unique version identifier
     const versionId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
-    this.#workflow = this.#withoutRepliesOnRemovedNodes({
-      ...this.#workflow,
-      nodes,
-      metadata: buildMetadata(this.#workflow.metadata, {
-        versionId,
-        updateNumber: (this.#workflow.metadata?.updateNumber ?? 0) + 1
+    this.#setWorkflow(
+      this.#withoutRepliesOnRemovedNodes({
+        ...this.#workflow,
+        nodes,
+        metadata: buildMetadata(this.#workflow.metadata, {
+          versionId,
+          updateNumber: (this.#workflow.metadata?.updateNumber ?? 0) + 1
+        })
       })
-    });
+    );
     this.#bumpVersion();
     this.#notifyWorkflowChange('node_move');
   }
@@ -735,14 +781,14 @@ export class WorkflowStore {
     // Generate unique version identifier
     const versionId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
-    this.#workflow = {
+    this.#setWorkflow({
       ...this.#workflow,
       edges,
       metadata: buildMetadata(this.#workflow.metadata, {
         versionId,
         updateNumber: (this.#workflow.metadata?.updateNumber ?? 0) + 1
       })
-    };
+    });
     this.#bumpVersion();
     this.#notifyWorkflowChange('edge_add');
   }
@@ -750,11 +796,11 @@ export class WorkflowStore {
   /** Update workflow name. */
   updateName(name: string): void {
     if (!this.#workflow || this.#locked) return;
-    this.#workflow = {
+    this.#setWorkflow({
       ...this.#workflow,
       name,
       metadata: buildMetadata(this.#workflow.metadata)
-    };
+    });
     this.#bumpVersion();
     this.#notifyWorkflowChange('name');
   }
@@ -762,11 +808,11 @@ export class WorkflowStore {
   /** Add a node. */
   addNode(node: WorkflowNode): void {
     if (!this.#workflow || this.#locked) return;
-    this.#workflow = {
+    this.#setWorkflow({
       ...this.#workflow,
       nodes: [...this.#workflow.nodes, node],
       metadata: buildMetadata(this.#workflow.metadata)
-    };
+    });
     this.#pushToHistory('Add node');
     this.#bumpVersion();
     this.#notifyWorkflowChange('node_add');
@@ -780,14 +826,16 @@ export class WorkflowStore {
    */
   removeNode(nodeId: string): void {
     if (!this.#workflow || this.#locked) return;
-    this.#workflow = this.#withoutRepliesOnRemovedNodes({
-      ...this.#workflow,
-      nodes: this.#workflow.nodes.filter((node) => node.id !== nodeId),
-      edges: this.#workflow.edges.filter(
-        (edge) => edge.source !== nodeId && edge.target !== nodeId
-      ),
-      metadata: buildMetadata(this.#workflow.metadata)
-    });
+    this.#setWorkflow(
+      this.#withoutRepliesOnRemovedNodes({
+        ...this.#workflow,
+        nodes: this.#workflow.nodes.filter((node) => node.id !== nodeId),
+        edges: this.#workflow.edges.filter(
+          (edge) => edge.source !== nodeId && edge.target !== nodeId
+        ),
+        metadata: buildMetadata(this.#workflow.metadata)
+      })
+    );
     this.#pushToHistory('Delete node');
     this.#bumpVersion();
     this.#notifyWorkflowChange('node_remove');
@@ -800,11 +848,11 @@ export class WorkflowStore {
     // and a duplicate throws `each_key_duplicate`, taking down the canvas. Guard
     // before touching history so a no-op stays a no-op.
     if (this.#workflow.edges.some((e) => e.id === edge.id)) return;
-    this.#workflow = {
+    this.#setWorkflow({
       ...this.#workflow,
       edges: [...this.#workflow.edges, edge],
       metadata: buildMetadata(this.#workflow.metadata)
-    };
+    });
     this.#pushToHistory('Add connection');
     this.#bumpVersion();
     this.#notifyWorkflowChange('edge_add');
@@ -813,11 +861,11 @@ export class WorkflowStore {
   /** Remove an edge. */
   removeEdge(edgeId: string): void {
     if (!this.#workflow || this.#locked) return;
-    this.#workflow = {
+    this.#setWorkflow({
       ...this.#workflow,
       edges: this.#workflow.edges.filter((edge) => edge.id !== edgeId),
       metadata: buildMetadata(this.#workflow.metadata)
-    };
+    });
     this.#pushToHistory('Delete connection');
     this.#bumpVersion();
     this.#notifyWorkflowChange('edge_remove');
@@ -830,13 +878,13 @@ export class WorkflowStore {
    */
   updateNode(nodeId: string, updates: Partial<WorkflowNode>): void {
     if (!this.#workflow || this.#locked) return;
-    this.#workflow = {
+    this.#setWorkflow({
       ...this.#workflow,
       nodes: this.#workflow.nodes.map((node) =>
         node.id === nodeId ? { ...node, ...updates } : node
       ),
       metadata: buildMetadata(this.#workflow.metadata)
-    };
+    });
     this.#pushToHistory('Update node config');
     this.#bumpVersion();
     this.#notifyWorkflowChange('node_config');
@@ -884,13 +932,13 @@ export class WorkflowStore {
       this.#configEditKey = sessionKey;
     }
 
-    this.#workflow = {
+    this.#setWorkflow({
       ...this.#workflow,
       nodes: this.#workflow.nodes.map((node) =>
         node.id === nodeId ? { ...node, ...updates } : node
       ),
       metadata: buildMetadata(this.#workflow.metadata)
-    };
+    });
     this.#bumpVersion();
     // Deliberately no #pushToHistory (coalesced into the transaction) and no
     // #notifyWorkflowChange (deferred to finalize) — that is the whole point.
@@ -910,7 +958,11 @@ export class WorkflowStore {
     if (this.#configEditKey === null) return;
     this.#configEditKey = null;
     // A session can only be open when a workflow is loaded, so #workflow is
-    // non-null here; commit its final (post-change) state as one undo step.
+    // non-null here. The buses catch up now that the edit is finished.
+    const edited = this.#workflow;
+    if (edited) this.#setWorkflow(edited);
+    if (this.#workflow !== edited) this.#bumpVersion();
+    // Commit its final (post-change) state as one undo step.
     if (this.#historyEnabled && this.#workflow) {
       this.#history.commitTransaction(this.#workflow);
     }
@@ -935,10 +987,10 @@ export class WorkflowStore {
   /** Update workflow metadata. */
   updateMetadata(metadata: Partial<Workflow['metadata']>): void {
     if (!this.#workflow || this.#locked) return;
-    this.#workflow = {
+    this.#setWorkflow({
       ...this.#workflow,
       metadata: buildMetadata(this.#workflow.metadata, metadata)
-    };
+    });
     this.#bumpVersion();
     this.#notifyWorkflowChange('metadata');
   }
@@ -977,7 +1029,7 @@ export class WorkflowStore {
       ...('playground' in updates && { playground: updates.playground }),
       metadata: buildMetadata(this.#workflow.metadata, updates.metadata ?? undefined)
     };
-    this.#workflow = updates.nodes ? this.#withoutRepliesOnRemovedNodes(next) : next;
+    this.#setWorkflow(updates.nodes ? this.#withoutRepliesOnRemovedNodes(next) : next);
     this.#pushToHistory('Batch update');
     this.#bumpVersion();
     this.#notifyWorkflowChange('metadata');
@@ -1040,7 +1092,7 @@ export class WorkflowStore {
             updates.portMappings ?? []
           )
         : this.#workflow.interface;
-    this.#workflow = {
+    const swapped: Workflow = {
       ...this.#workflow,
       nodes: updates.nodes,
       edges: updates.edges,
@@ -1048,6 +1100,15 @@ export class WorkflowStore {
       ...(playgroundAfterSwap !== undefined && { playground: playgroundAfterSwap }),
       metadata: buildMetadata(this.#workflow.metadata)
     };
+    this.#setWorkflow(
+      updates.oldNodeId && updates.newNodeId
+        ? bus.followBusSwap(swapped, {
+            oldNodeId: updates.oldNodeId,
+            newNodeId: updates.newNodeId,
+            portMappings: updates.portMappings ?? []
+          })
+        : swapped
+    );
     this.#pushToHistory(updates.description ?? 'Swap node');
     this.#bumpVersion();
     this.#notifyWorkflowChange('node_swap');
@@ -1067,5 +1128,77 @@ export class WorkflowStore {
     // A locked store refuses every edit, so there is nothing to undo.
     if (this.#locked) return;
     this.#pushToHistory(description, workflow);
+  }
+
+  // -----------------------------------------------------------------------
+  // Drawn buses: thin over `utils/bus/edits`. Each is one undo step, and
+  // returns false when there was nothing to do (the `check…` functions there
+  // say why) or the editor is locked.
+  // -----------------------------------------------------------------------
+
+  /** Apply one bus edit as one user action. */
+  #editBus<Args>(
+    description: string,
+    changeType: WorkflowChangeType,
+    edit: (workflow: Workflow, args: Args) => Workflow,
+    args: Args
+  ): boolean {
+    if (!this.#workflow || this.#locked) return false;
+    // An open config edit would swallow this action into its own undo step.
+    this.finalizeNodeConfig();
+    const current = this.#workflow;
+    const next = edit(current, args);
+    if (next === current) return false;
+    this.#setWorkflow({ ...next, metadata: buildMetadata(next.metadata) });
+    this.#pushToHistory(description);
+    this.#bumpVersion();
+    this.#notifyWorkflowChange(changeType);
+    return true;
+  }
+
+  /** Draw a bus. Returns its id, or null when it was not added. */
+  addBus(args: NewBus): string | null {
+    if (!this.#workflow) return null;
+    const id = busId(Object.keys(storedBuses(this.#workflow)));
+    return this.#editBus('Add bus', 'metadata', bus.addBus, { ...args, bus: id }) ? id : null;
+  }
+
+  /** Change a bus's path, pins or both. */
+  reshapeBus(args: BusArgs<typeof bus.reshapeBus>): boolean {
+    return this.#editBus('Change bus', 'metadata', bus.reshapeBus, args);
+  }
+
+  renameBus(args: BusArgs<typeof bus.renameBus>): boolean {
+    return this.#editBus('Rename bus', 'metadata', bus.renameBus, args);
+  }
+
+  /** Remove a bus; its edges stay, as plain wires. */
+  removeBus(args: BusArgs<typeof bus.removeBus>): boolean {
+    return this.#editBus('Delete bus', 'metadata', bus.removeBus, args);
+  }
+
+  /** Start a line from an output. */
+  addLine(args: BusArgs<typeof bus.addLine>): boolean {
+    return this.#editBus('Add bus line', 'metadata', bus.addLine, args);
+  }
+
+  /** Take a line into an input. */
+  takeLine(args: BusArgs<typeof bus.takeLine>): boolean {
+    return this.#editBus('Add connection', 'edge_add', bus.takeLine, args);
+  }
+
+  /** Take a line off a bus, along with its wires. */
+  removeLine(args: BusArgs<typeof bus.removeLine>): boolean {
+    return this.#editBus('Delete bus line', 'edge_remove', bus.removeLine, args);
+  }
+
+  /** Plug a bus into a node: the first time, or to add lines later. */
+  plugBus(args: BusArgs<typeof bus.plugBus>): boolean {
+    return this.#editBus('Plug in bus', 'edge_add', bus.plugBus, args);
+  }
+
+  /** Pull lines out of a node's cable. */
+  unplugBus(args: BusArgs<typeof bus.unplugBus>): boolean {
+    return this.#editBus('Unplug bus', 'edge_remove', bus.unplugBus, args);
   }
 }
