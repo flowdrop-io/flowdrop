@@ -19,7 +19,7 @@ import { buildHandleId } from '../handleIds.js';
 import type { PortMapping } from '../nodeSwap.js';
 import { isTriggerEventInput } from '../reservedPorts.js';
 import { closesLoop } from './loop.js';
-import { busPortName } from './names.js';
+import { busInputName, busLineName } from './names.js';
 import { nearestOnPath, tidyPath } from './path.js';
 import {
   busAttachments,
@@ -162,7 +162,7 @@ export function addLine(
   if (!found || checkLine(workflow, args)) return workflow;
   const handle = buildHandleId(args.nodeId, 'output', args.portId);
   if (Object.values(found.bus.lines).includes(handle)) return workflow;
-  const name = busPortName(args.portId, Object.keys(found.bus.lines));
+  const name = busLineName(args.portId, Object.keys(found.bus.lines));
   const lines = { ...found.bus.lines, [name]: handle };
   return putBus(workflow, args.busId, patchBus(found.stored, { lines }));
 }
@@ -312,7 +312,7 @@ export function plugBus(
     const source = outputNode(workflow.nodes, handle);
     const port = outputPort(source, handle);
     if (!source || !port) continue;
-    const name = busPortName(line, taken);
+    const name = busInputName(line, taken);
     const targetHandle = buildHandleId(node.id, 'input', name);
     if (closesLoop(workflow.edges, source.id, node.id, targetHandle)) continue;
     taken.push(name);

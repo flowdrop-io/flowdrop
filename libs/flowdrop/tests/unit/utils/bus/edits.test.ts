@@ -302,3 +302,53 @@ describe('following a node swap', () => {
     expect(followBusSwap(next, { oldNodeId: 'x', newNodeId: 'y', portMappings: [] })).toBe(next);
   });
 });
+
+describe('names that mean something of their own', () => {
+  const from = (port: string) => {
+    let start = addBus(sketch(), {
+      busId: 'bus',
+      label: '',
+      path: [
+        [0, 0],
+        [0, 100]
+      ]
+    });
+    start.nodes[0].data.metadata.outputs.push({
+      ...start.nodes[0].data.metadata.outputs[0],
+      id: port
+    });
+    start = addLine(start, { busId: 'bus', nodeId: 'read.1', portId: port });
+    return plugBus(start, { busId: 'bus', nodeId: 'merge.1' });
+  };
+
+  it.each([
+    'input',
+    'output',
+    'trigger',
+    'tool',
+    'loop_back',
+    'error',
+    'active_branches',
+    'artifacts',
+    'branches',
+    'nodeType',
+    'instanceTitle',
+    'instanceDescription',
+    'maxRetries',
+    'ports',
+    'dynamicInputs',
+    'dynamicOutputs',
+    'event',
+    'engine'
+  ])('keeps "%s" as the line name and never as an input name', (port) => {
+    const next = from(port);
+    expect(Object.keys(bus(next).lines)).toEqual([port]);
+    expect(inputs(next, 'merge.1')).toEqual([
+      { name: `${port}_2`, label: port, dataType: 'string' }
+    ]);
+  });
+
+  it('never starts an input name with two underscores', () => {
+    expect(inputs(from('__meta'), 'merge.1')![0].name).toMatch(/^[A-Za-z]/);
+  });
+});

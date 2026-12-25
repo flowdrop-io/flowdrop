@@ -4,8 +4,32 @@
  * @module utils/bus/names
  */
 
-/** Port names that mean something of their own. */
-const RESERVED_NAMES = ['trigger', 'tool', 'error', 'event', 'loop_back', 'ports'];
+/**
+ * Names a dynamic port may not have (spec DYN-3). The list is what the FlowDrop
+ * Drupal backend refuses (`ReservedName::forbiddenPortNames()`), plus `event`
+ * (the trigger event input, spec SCH-47) and `engine`. Names starting with two
+ * underscores are reserved too; a name made here always starts with a letter.
+ */
+export const RESERVED_PORT_NAMES: readonly string[] = [
+  'input',
+  'output',
+  'trigger',
+  'tool',
+  'loop_back',
+  'error',
+  'active_branches',
+  'artifacts',
+  'branches',
+  'nodeType',
+  'instanceTitle',
+  'instanceDescription',
+  'maxRetries',
+  'ports',
+  'dynamicInputs',
+  'dynamicOutputs',
+  'event',
+  'engine'
+];
 
 function unique(base: string, taken: ReadonlySet<string>): string {
   let name = base;
@@ -14,13 +38,19 @@ function unique(base: string, taken: ReadonlySet<string>): string {
 }
 
 /**
- * A legal dynamic port name (a letter, then letters, digits and underscores)
- * made from `wanted`, not reserved and not one of `taken`.
+ * A line name made from `wanted`: a letter, then letters, digits and
+ * underscores, and not one of `taken`. A line is not a port, so a reserved port
+ * name is fine here.
  */
-export function busPortName(wanted: string, taken: Iterable<string> = []): string {
+export function busLineName(wanted: string, taken: Iterable<string> = []): string {
   const safe = wanted.replace(/[^A-Za-z0-9_]/g, '_');
   const base = /^[A-Za-z]/.test(safe) ? safe : `line_${safe}`.replace(/_+$/, '');
-  return unique(base, new Set([...RESERVED_NAMES, ...taken]));
+  return unique(base, new Set(taken));
+}
+
+/** The name of a dynamic input made for a line: a legal, free and unreserved port name. */
+export function busInputName(line: string, taken: Iterable<string> = []): string {
+  return busLineName(line, [...RESERVED_PORT_NAMES, ...taken]);
 }
 
 /** A free bus id. Ids are config keys, so they never contain a dot. */

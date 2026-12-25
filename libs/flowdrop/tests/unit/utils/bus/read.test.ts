@@ -7,7 +7,7 @@ import {
   readBus,
   readBuses
 } from '$lib/utils/bus/read.js';
-import { busId, busPortName } from '$lib/utils/bus/names.js';
+import { busId, busInputName, busLineName } from '$lib/utils/bus/names.js';
 import { closesLoop } from '$lib/utils/bus/loop.js';
 import { edge, node, workflow } from './fixtures.js';
 
@@ -118,15 +118,16 @@ describe('names', () => {
     ['a-input-b', 'a_input_b'],
     ['1st', 'line_1st'],
     ['', 'line'],
-    ['error', 'error_2'],
-    ['loop_back', 'loop_back_2']
+    ['error', 'error'],
+    ['loop_back', 'loop_back']
   ])('%j becomes %j', (wanted, expected) => {
-    expect(busPortName(wanted)).toBe(expected);
-    expect(busPortName(wanted)).toMatch(/^[A-Za-z][A-Za-z0-9_]*$/);
+    expect(busLineName(wanted)).toBe(expected);
+    expect(busLineName(wanted)).toMatch(/^[A-Za-z][A-Za-z0-9_]*$/);
   });
 
   it('counts up past taken names', () => {
-    expect(busPortName('title', ['title', 'title_2'])).toBe('title_3');
+    expect(busLineName('title', ['title', 'title_2'])).toBe('title_3');
+    expect(busInputName('error', ['error_2'])).toBe('error_3');
     expect(busId(['bus'])).toBe('bus_2');
   });
 });
