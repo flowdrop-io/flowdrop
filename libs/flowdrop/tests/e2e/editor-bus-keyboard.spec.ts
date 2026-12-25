@@ -123,6 +123,8 @@ test.beforeEach(async ({ page }, testInfo) => {
 });
 
 test('the whole sketch by keyboard: the same saved wires as with the pointer', async ({ page }) => {
+  // One long story of about sixty actions: more than 30 s on a busy machine.
+  test.slow();
   await gotoEditor(page, 'bus-start');
   const before = savedDocument(await saveByKey(page));
 

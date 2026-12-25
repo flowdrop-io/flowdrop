@@ -82,6 +82,8 @@ async function drawBus(page: Page): Promise<void> {
 }
 
 test('the whole sketch: from no bus to saved wires, and back and forth', async ({ page }) => {
+  // One long story of about sixty actions: more than 30 s on a busy machine.
+  test.slow();
   await gotoEditor(page, 'bus-start');
   const before = document(await save(page));
 
