@@ -79,6 +79,33 @@ function wires(saved: Saved) {
   return { on, rest };
 }
 
+/** Where the wires that split off the Merge's cable end, on screen. */
+const feedEnds = (page: Page) =>
+  page.getByTestId('bus-feeds').evaluate((path: SVGPathElement) =>
+    path
+      .getAttribute('d')!
+      .split('M')
+      .slice(1)
+      .map((d) => {
+        const [x, y] = d
+          .match(/-?[\d.]+/g)!
+          .slice(-2)
+          .map(Number);
+        const spot = new DOMPoint(x, y).matrixTransform(path.getScreenCTM()!);
+        return [Math.round(spot.x), Math.round(spot.y)];
+      })
+  );
+
+const inputSpots = (page: Page, ...inputs: string[]) =>
+  Promise.all(
+    inputs.map((input) =>
+      page.locator(`[data-handleid="merge.1-input-${input}"]`).evaluate((handle) => {
+        const box = handle.getBoundingClientRect();
+        return [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)];
+      })
+    )
+  );
+
 const START = { [`read.1-title-merge.1-title`]: 'article.title' };
 
 /** Remember whether the last right-click was taken from the browser. */
@@ -176,6 +203,8 @@ test('a wire into the plugged card joins its cable, and comes off with it', asyn
   await item(page, 'Put on bus').click();
   await expect(count(page)).toHaveText('2 lines');
   await expect(tap(page, 'merge.1-input-body')).toHaveCount(0);
+  // The cable splits up in front of the card: the input still shows its wire.
+  await expect.poll(() => feedEnds(page)).toEqual(await inputSpots(page, 'title', 'body'));
   const on = wires(await save(page));
   expect(on.on).toEqual({ ...START, [BODY]: 'article.body' });
   expect(on.rest).toEqual(before.rest);

@@ -30,6 +30,8 @@ export interface BusEnd {
   edges: Array<{ source: string; target: string }>;
   /** Lines in a cable. */
   count: number;
+  /** The inputs a cable feeds, by handle; empty for a single wire. */
+  feeds: string[];
   /** Lines of the bus that a cable does not carry and could take. */
   spare: number;
 }
@@ -85,6 +87,10 @@ export function busScenes(workflow: Workflow): BusScene[] {
         line: end.kind === 'plug' ? '' : end.line,
         edges: carried.map(({ edge }) => pair(edge)),
         count,
+        feeds:
+          end.kind === 'plug'
+            ? [...new Set(carried.flatMap(({ edge }) => edge.targetHandle ?? []))]
+            : [],
         // Only what could still be added: a line that would loop is not on offer.
         spare:
           end.kind === 'plug'
@@ -105,6 +111,17 @@ export interface BusGeometry {
   path: BusPoint[];
   ends: BusEndpoint[];
   obstacles: BusObstacle[];
+  /** Where the inputs of each cable are, by the cable's key. */
+  feeds: Record<string, BusPoint[]>;
+}
+
+/** How far in front of its card a cable splits up. */
+const FEED_GAP = 16;
+
+/** The wires from the end of a cable to the inputs it feeds, down the front of the card. */
+export function feedWires(plug: BusPoint, inputs: readonly BusPoint[]): BusPoint[][] {
+  const x = plug[0] - FEED_GAP;
+  return inputs.map((input) => [[x, plug[1]], [x, input[1]], input]);
 }
 
 /**
@@ -147,6 +164,17 @@ export function busGeometry(
     ];
   });
 
+  const feeds = Object.fromEntries(
+    scene.ends
+      .filter((end) => end.kind === 'plug')
+      .map((end) => [
+        end.key,
+        (live.get(end.nodeId)?.inputs ?? [])
+          .filter((handle) => end.feeds.includes(handle.id))
+          .map((handle) => handle.at)
+      ])
+  );
+
   const obstacles = nodes.flatMap((node): BusObstacle[] => {
     const attached = live.get(node.id);
     const measured = attached ?? size(node.id);
@@ -155,7 +183,7 @@ export function busGeometry(
     return [{ nodeId: node.id, x, y, width: measured.width, height: measured.height }];
   });
 
-  return { path: scene.path, ends, obstacles };
+  return { path: scene.path, ends, obstacles, feeds };
 }
 
 /** Where the name of a bus goes: the middle of its longest piece, a level one preferred. */
