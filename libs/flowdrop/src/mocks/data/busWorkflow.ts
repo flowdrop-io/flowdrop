@@ -25,18 +25,13 @@ function card(
   };
 }
 
-function wire(
-  [source, output]: [string, string],
-  [target, input]: [string, string],
-  data?: WorkflowEdge['data']
-): WorkflowEdge {
+function wire([source, output]: [string, string], [target, input]: [string, string]): WorkflowEdge {
   return {
     id: `${source}-${output}-${target}-${input}`,
     source,
     target,
     sourceHandle: buildHandleId(source, 'output', output),
-    targetHandle: buildHandleId(target, 'input', input),
-    ...(data && { data })
+    targetHandle: buildHandleId(target, 'input', input)
   };
 }
 
@@ -70,9 +65,6 @@ const NOTE = `# Try the bus
 - \`bus put url_fetch.1:response on Order data\`
 - \`bus create "Dates" with date_time.1:datetime\``;
 
-const CUSTOMER = { bus: 'order', line: 'customer' };
-const ORDER = { bus: 'order', line: 'order' };
-
 export const demoBusWorkflow: Workflow = {
   id: 'demo-bus',
   name: 'Demo: Bus',
@@ -104,10 +96,10 @@ export const demoBusWorkflow: Workflow = {
   edges: [
     wire(['if_else.1', 'True'], ['url_fetch.1', 'trigger']),
     wire(['if_else.1', 'True'], ['http_request.1', 'trigger']),
-    wire(['url_fetch.1', 'response'], ['data_mapper.1', 'customer'], { ...CUSTOMER, cable: true }),
-    wire(['http_request.1', 'json'], ['data_mapper.1', 'order'], { ...ORDER, cable: true }),
-    wire(['http_request.1', 'json'], ['email_template_generator.1', 'order_data'], ORDER),
-    // Still plain, to be put on the bus.
+    wire(['url_fetch.1', 'response'], ['data_mapper.1', 'customer']),
+    wire(['http_request.1', 'json'], ['data_mapper.1', 'order']),
+    wire(['http_request.1', 'json'], ['email_template_generator.1', 'order_data']),
+    // Not on the bus yet, to be put on the bus.
     wire(['url_fetch.1', 'response'], ['email_template_generator.1', 'user_data']),
     wire(['data_mapper.1', 'result'], ['save_to_file.2', 'content']),
     wire(['email_template_generator.1', 'email_text'], ['user_notification.1', 'message'])
@@ -124,10 +116,21 @@ export const demoBusWorkflow: Workflow = {
           [460, 1240]
         ],
         lines: {
-          customer: buildHandleId('url_fetch.1', 'output', 'response'),
-          order: buildHandleId('http_request.1', 'output', 'json')
+          customer: { from: buildHandleId('url_fetch.1', 'output', 'response') },
+          order: {
+            from: buildHandleId('http_request.1', 'output', 'json'),
+            to: [buildHandleId('email_template_generator.1', 'input', 'order_data')]
+          }
         },
-        plugs: ['data_mapper.1']
+        plugs: [
+          {
+            node: 'data_mapper.1',
+            inputs: {
+              customer: buildHandleId('data_mapper.1', 'input', 'customer'),
+              order: buildHandleId('data_mapper.1', 'input', 'order')
+            }
+          }
+        ]
       }
     }
   }

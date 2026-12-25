@@ -4,11 +4,10 @@ import type { ApiContext } from '$lib/api/index.js';
 import { WorkflowOperationsHelper } from '$lib/helpers/workflowEditorHelper.js';
 import { plugBus } from '$lib/utils/bus/edits.js';
 import type { Workflow } from '$lib/types/index.js';
-import { withBus } from './fixtures.js';
+import { drawnOn, withBus } from './fixtures.js';
 
 const plugged = () => plugBus(withBus(), { busId: 'bus', nodeId: 'merge.1' });
-const data = (workflow: { edges: Workflow['edges'] }) =>
-  workflow.edges.map((e) => [e.data?.bus, e.data?.line, e.data?.cable]);
+const drawn = (workflow: Workflow) => workflow.edges.map((e) => drawnOn(workflow, e));
 
 describe('buses survive', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -20,7 +19,7 @@ describe('buses survive', () => {
     await WorkflowOperationsHelper.saveWorkflow(api, document);
     const sent = updateWorkflow.mock.calls[0][1];
     expect(sent.metadata.buses).toEqual(document.metadata.buses);
-    expect(data(sent)).toEqual(data(document));
+    expect(drawn(sent)).toEqual(drawn(document));
   });
 
   it('exportWorkflow', async () => {
@@ -34,7 +33,7 @@ describe('buses survive', () => {
     WorkflowOperationsHelper.exportWorkflow(document);
     const written = JSON.parse(await blob!.text()) as Workflow;
     expect(written.metadata.buses).toEqual(document.metadata.buses);
-    expect(data(written)).toEqual(data(document));
+    expect(drawn(written)).toEqual(drawn(document));
   });
 
   it('WorkflowAdapter, there, through JSON and back', () => {
@@ -43,7 +42,7 @@ describe('buses survive', () => {
     const standard = adapter.fromSvelteFlow(document);
     const back = adapter.toSvelteFlow(adapter.importWorkflow(adapter.exportWorkflow(standard)));
     expect(back.metadata.buses).toEqual(document.metadata.buses);
-    expect(data(back)).toEqual(data(document));
+    expect(drawn(back)).toEqual(drawn(document));
   });
 
   it('importWorkflow, with every other metadata member', () => {

@@ -17,7 +17,7 @@ export interface WorkflowComparison {
   edgesOnlyTheirs: number;
   interfaceChanged: boolean;
   chatChanged: boolean;
-  /** The drawn buses, or which wires run through them, differ. */
+  /** The drawn buses, which list the wires that run through them, differ. */
   busesChanged: boolean;
   same: boolean;
 }
@@ -51,14 +51,9 @@ function countOnlyIn(from: WorkflowEdge[], other: WorkflowEdge[]): number {
   return from.filter((e) => !keys.has(edgeKey(e))).length;
 }
 
-/** The drawn buses and the wires on them; a workflow with none gives the same as any other. */
+/** The drawn buses; a workflow with none gives the same as any other. */
 function busDrawing(workflow: Workflow): string {
-  const buses = Object.entries(workflow.metadata?.buses ?? {});
-  const wires = (workflow.edges ?? [])
-    .filter((e) => e.data?.bus !== undefined)
-    .map((e) => stable([edgeKey(e), e.data?.bus, e.data?.line, e.data?.cable]))
-    .sort();
-  return stable([Object.fromEntries(buses), wires]);
+  return stable(Object.fromEntries(Object.entries(workflow.metadata?.buses ?? {})));
 }
 
 export function compareWorkflows(mine: Workflow, theirs: Workflow): WorkflowComparison {

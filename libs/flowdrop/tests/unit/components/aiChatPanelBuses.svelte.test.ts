@@ -53,23 +53,16 @@ const nodes = [
 
 it('says which wires are on a bus and what the bus carries', async () => {
   const state = await stateSent(
-    workflow(
-      nodes,
-      [
-        edge('a.1', 'one', 'b.1', 'in', { bus: 'bus', line: 'one' }),
-        edge('a.1', 'one', 'c.1', 'in')
-      ],
-      {
-        bus: {
-          label: 'Shared',
-          path: [
-            [0, 0],
-            [0, 200]
-          ],
-          lines: { one: 'a.1-output-one' }
-        }
+    workflow(nodes, [edge('a.1', 'one', 'b.1', 'in'), edge('a.1', 'one', 'c.1', 'in')], {
+      bus: {
+        label: 'Shared',
+        path: [
+          [0, 0],
+          [0, 200]
+        ],
+        lines: { one: { from: 'a.1-output-one', to: ['b.1-input-in'] } }
       }
-    )
+    })
   );
   expect(state.buses).toEqual([
     {

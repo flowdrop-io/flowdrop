@@ -268,7 +268,7 @@ describe('mount: drafts and drawn buses', () => {
       [0, 100],
       [400, 100]
     ],
-    lines: { value: 'a.1-output-value' }
+    lines: { value: { from: 'a.1-output-value' } }
   };
   const withBus = (): Workflow => {
     const workflow = makeWorkflow();
@@ -318,7 +318,14 @@ describe('mount: drafts and drawn buses', () => {
 
   it('writes later edits of the bus alone, and of the wires on it', async () => {
     const storage = memoryAdapter();
-    const app = await mounted(storage, 'k-bus-later', withBus());
+    const loaded = withBus();
+    const input = { id: 'in', name: 'In', type: 'input', dataType: 'string' } as const;
+    loaded.nodes[1].data.metadata = { ...textType, inputs: [input] };
+    Object.assign(loaded.edges[0], {
+      sourceHandle: 'a.1-output-value',
+      targetHandle: 'b.1-input-in'
+    });
+    const app = await mounted(storage, 'k-bus-later', loaded);
     const store = app.instance.workflow;
     const stored = () => loadDraft('k-bus-later', storage)?.workflow;
 
@@ -327,10 +334,12 @@ describe('mount: drafts and drawn buses', () => {
     store.renameBus({ busId: 'bus', label: 'Second' });
     await vi.waitFor(() => expect(stored()?.metadata?.buses?.bus.label).toBe('Second'));
 
-    // Only the edge's bus and line differ between these two.
+    // Only which wires the bus lists differs between these two.
     const [wire] = store.current!.edges;
-    store.updateEdges([{ ...wire, data: { bus: 'bus', line: 'value' } }]);
-    await vi.waitFor(() => expect(stored()?.edges[0].data?.bus).toBe('bus'));
+    expect(store.putWiresOnBus({ busId: 'bus', edgeIds: [wire.id] })).toBe(true);
+    await vi.waitFor(() =>
+      expect(stored()?.metadata?.buses?.bus.lines?.value.to).toEqual([wire.targetHandle])
+    );
     app.destroy();
   });
 });

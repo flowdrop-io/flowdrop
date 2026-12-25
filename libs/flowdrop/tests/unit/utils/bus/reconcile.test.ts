@@ -10,7 +10,7 @@ import {
 import { reconcileBuses } from '$lib/utils/bus/reconcile.js';
 import { busAttachments, readBuses } from '$lib/utils/bus/read.js';
 import type { Workflow } from '$lib/types/index.js';
-import { withBus, workflow, port } from './fixtures.js';
+import { drawnOn, withBus, workflow, port } from './fixtures.js';
 
 const bus = (document: Workflow) => readBuses(document).get('bus')!;
 const without = (document: Workflow, id: string): Workflow => ({
@@ -116,6 +116,8 @@ describe('reconcileBuses', () => {
       ...document,
       edges: document.edges.filter((e) => e.target !== 'email.1')
     });
+    expect(bus(next).lines.author.to).toEqual([]);
+    expect(next.metadata.buses!.bus.lines!.author).not.toHaveProperty('to');
     expect(bus(next).pins.map((p) => p.for)).toEqual(['user.1-output-author', 'merge.1']);
   });
 
@@ -174,9 +176,16 @@ describe('reconcileBuses', () => {
           () => ({
             ...document,
             edges: document.edges.map((e) =>
-              random(3) === 0 ? { ...e, data: { bus: 'bus', line: pick(lines) } } : e
+              random(3) === 0 ? { ...e, targetHandle: `${e.target}-input-moved` } : e
             )
-          })
+          }),
+          () => {
+            // Another editor lists wires that may not be there.
+            const next = structuredClone(document);
+            const line = Object.values(next.metadata.buses!.bus.lines ?? {})[0];
+            if (line) line.to = [...(line.to ?? []), 'email.1-input-to', 'nobody-input-x'];
+            return next;
+          }
         ];
         document = pick(edits)();
         const next = reconciled(document);
@@ -185,10 +194,21 @@ describe('reconcileBuses', () => {
 
         const ids = new Set(document.nodes.map((n) => n.id));
         const state = bus(document);
-        for (const handle of Object.values(state.lines)) {
-          expect(ids.has(handle.split('-output-')[0])).toBe(true);
+        for (const { from } of Object.values(state.lines)) {
+          expect(ids.has(from.split('-output-')[0])).toBe(true);
         }
-        for (const id of state.plugs) expect(ids.has(id)).toBe(true);
+        for (const plug of state.plugs) expect(ids.has(plug.node)).toBe(true);
+        // What the bus lists and what is drawn on it are the same wires.
+        const listed = [
+          ...Object.values(state.lines).flatMap((line) => line.to.map((to) => [line.from, to])),
+          ...state.plugs.flatMap((plug) =>
+            Object.entries(plug.inputs).map(([line, to]) => [state.lines[line].from, to])
+          )
+        ].map(String);
+        const shown = document.edges
+          .filter((e) => drawnOn(document, e))
+          .map((e) => String([e.sourceHandle, e.targetHandle]));
+        expect(new Set(shown)).toEqual(new Set(listed));
         const attached = new Set(busAttachments(document, 'bus', state).map((a) => a.for));
         for (const pin of state.pins) expect(attached.has(pin.for)).toBe(true);
       }

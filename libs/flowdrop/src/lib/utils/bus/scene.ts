@@ -65,10 +65,9 @@ export function plugPoint(x: number, y: number, height: number): BusPoint {
 export function busScenes(workflow: Workflow): BusScene[] {
   const buses = readBuses(workflow);
   return [...buses].map(([id, bus]) => {
-    const only = new Map([[id, bus]]);
     const wired = workflow.edges.flatMap((edge) => {
-      const on = edgeBus(edge, only);
-      return on ? [{ edge, line: on.line }] : [];
+      const on = edgeBus(edge, buses);
+      return on?.bus === id ? [{ edge, line: on.line }] : [];
     });
     const pair = ({ source, target }: WorkflowEdge) => ({ source, target });
     const ends = busAttachments(workflow, id, bus).map((end): BusEnd => {

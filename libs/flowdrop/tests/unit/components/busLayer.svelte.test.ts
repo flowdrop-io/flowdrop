@@ -155,7 +155,8 @@ describe('BusLayer', () => {
     const document_ = twoBuses();
     document_.nodes.push(merge);
     const bus = document_.metadata.buses!.one;
-    bus.plugs = ['m', 'm'];
+    const plug = { node: 'm', inputs: { value: 'm-input-value' } };
+    bus.plugs = [plug, structuredClone(plug)];
     unmount(layer!);
     canvas.flow = new Flow(document_.nodes);
     layer = mount(BusLayer, {
@@ -223,14 +224,13 @@ describe('BusLayer', () => {
     const document_ = twoBuses();
     // A second line of bus one, wired into the input that already has one.
     document_.nodes.push(at(node('e', { outputs: ['extra'] }), 0, 200));
-    document_.metadata.buses!.one.lines!.extra = 'e-output-extra';
+    document_.metadata.buses!.one.lines!.extra = { from: 'e-output-extra', to: ['b-input-in'] };
     document_.edges.push({
       id: 'second',
       source: 'e',
       target: 'b',
       sourceHandle: 'e-output-extra',
-      targetHandle: 'b-input-in',
-      data: { bus: 'one', line: 'extra' }
+      targetHandle: 'b-input-in'
     });
     unmount(layer!);
     flow = Object.assign(new Flow(document_.nodes), {

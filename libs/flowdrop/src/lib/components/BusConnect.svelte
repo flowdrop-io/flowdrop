@@ -24,7 +24,7 @@
   import type { BusPoint, Workflow, WorkflowNode } from '../types/index.js';
   import { checkLine, checkPlug, checkTake } from '../utils/bus/edits.js';
   import { busLines, busNear, plugOffers, plugReport } from '../utils/bus/offers.js';
-  import { busPorts, edgeBus, isCableEdge, readBuses } from '../utils/bus/read.js';
+  import { busPorts, edgeBus, isCableEdge, isPlugged, readBuses } from '../utils/bus/read.js';
   import { plugPoint } from '../utils/bus/scene.js';
   import { buildHandleId, extractPortId } from '../utils/handleIds.js';
   import { isTriggerEventInput } from '../utils/reservedPorts.js';
@@ -158,7 +158,7 @@
       readBuses(fd.workflow.current ?? workflow).get(busId)?.lines ?? {}
     );
     const from = buildHandleId(node.id, 'output', portId);
-    const line = lines.find(([, handle]) => handle === from)?.[0];
+    const line = lines.find(([, line]) => line.from === from)?.[0];
     if (!line) return;
     if (added) showSuccess({ title: msg.lineOn({ line }), body: msg.lineOnBody });
     else showInfo(msg.lineAlready({ line }));
@@ -304,7 +304,9 @@
   const pluggable = $derived.by(() => {
     if (!connectable || buses.size === 0) return [];
     const [busId] = buses.keys();
-    const plugged = new Set([...buses.values()].flatMap((bus) => bus.plugs));
+    const plugged = new Set(
+      [...buses.values()].flatMap((bus) => bus.plugs.map((plug) => plug.node))
+    );
     return workflow.nodes
       .filter((node) => !plugged.has(node.id) && !checkPlug(workflow, { busId, nodeId: node.id }))
       .map((node) => ({ node, label: labelOf(node) }));
@@ -341,10 +343,10 @@
     const handle = `${nodeId}-input-${portId}`;
     const entry = ({ line, source, dataType }: ReturnType<typeof busLines>[number]) => {
       const refusal = checkTake(workflow, { busId, line, nodeId, portId });
-      const taken = workflow.edges.some(
-        (edge) =>
-          edge.targetHandle === handle && edge.data?.bus === busId && edge.data?.line === line
-      );
+      const taken = workflow.edges.some((edge) => {
+        const on = edge.targetHandle === handle && edgeBus(edge, buses);
+        return on && on.bus === busId && on.line === line;
+      });
       const from = msg.from({ node: labelOf(source) });
       return {
         fits: fd.portCompatibility.areDataTypesCompatible(dataType, input.dataType),
@@ -494,7 +496,8 @@
     if (menu.kind === 'pick') {
       return { title: msg.whichBus({ node: labelOf(node) }), entries: pickEntries(node.id) };
     }
-    if (!buses.get(menu.busId)?.plugs.includes(node.id)) return null;
+    const plugged = buses.get(menu.busId);
+    if (!plugged || !isPlugged(plugged, node.id)) return null;
     const title = msg.listTitle({ node: labelOf(node) });
     return { title, entries: listEntries(menu.busId, node.id) };
   });

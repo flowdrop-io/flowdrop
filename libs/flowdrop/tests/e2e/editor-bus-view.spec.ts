@@ -58,7 +58,10 @@ test('an edit among plain wires keeps the bus of the others', async ({ page }) =
   const [was, is] = [savedDocument(before), savedDocument(await save(page))];
   expect(is.edges).toEqual(was.edges.filter((wire) => !wire.includes('email.1-input-to')));
   expect(is.edges).toHaveLength(ALL - 1);
-  expect(is.buses).toEqual(was.buses);
+  // The deleted wire is off the bus's list, and nothing else of the bus changed.
+  const { article } = was.buses!;
+  const { to: _to, ...author } = article.lines!.author;
+  expect(is.buses).toEqual({ article: { ...article, lines: { ...article.lines, author } } });
   await expect(bus(page)).toHaveCount(0);
 
   await toBuses(page).click();

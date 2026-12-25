@@ -246,11 +246,16 @@ describe('Workflow JSON Schema', () => {
   describe('the drawn bus', () => {
     const { $defs } = schema;
 
-    it('describes what is saved on an edge and in the metadata', () => {
-      expect($defs.WorkflowEdge.properties.data.properties).toMatchObject({
-        bus: { type: 'string' },
-        line: { type: 'string' }
-      });
+    it('describes what is saved, all of it in the metadata', () => {
+      const edgeData = Object.keys($defs.WorkflowEdge.properties.data.properties);
+      expect(edgeData).not.toEqual(expect.arrayContaining(['bus']));
+      expect(edgeData).not.toEqual(expect.arrayContaining(['line']));
+      expect($defs.WorkflowBus.properties.lines.anyOf[0].additionalProperties.$ref).toBe(
+        '#/$defs/WorkflowBusLine'
+      );
+      expect($defs.WorkflowBusLine.required).toEqual(['from']);
+      expect($defs.WorkflowBus.properties.plugs.items.$ref).toBe('#/$defs/WorkflowBusPlug');
+      expect($defs.WorkflowBusPlug.required).toEqual(['node', 'inputs']);
       // an empty map may come back from PHP as []
       const [map, none] = $defs.WorkflowMetadata.properties.buses.anyOf;
       expect(map.additionalProperties.$ref).toBe('#/$defs/WorkflowBus');

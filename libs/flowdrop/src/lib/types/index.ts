@@ -1534,12 +1534,6 @@ export interface WorkflowEdge extends Edge {
     };
     targetNodeType?: string;
     targetCategory?: string;
-    /** Id of the drawn bus this edge runs through (`metadata.buses`). Drawing only. */
-    bus?: string;
-    /** The line of that bus the edge takes. Drawing only. */
-    line?: string;
-    /** The edge was made by plugging the bus in, and is drawn in the node's cable. Drawing only. */
-    cable?: boolean;
   };
 }
 
@@ -1553,19 +1547,37 @@ export interface WorkflowBusPin {
   at: BusPoint;
 }
 
+/** A line of a bus: the output it comes from and the inputs drawn with their own wire to it. */
+export interface WorkflowBusLine {
+  /** Source handle id. */
+  from: string;
+  /** Target handle ids. */
+  to?: string[];
+}
+
+/** A node drawn with one cable to a bus. */
+export interface WorkflowBusPlug {
+  /** The node's id. */
+  node: string;
+  /** Line name to the target handle id its wire in the cable ends at. */
+  inputs: Record<string, string>;
+}
+
 /**
  * A bus drawn on the canvas: a path that carries many wires. It is a drawing
- * for editors. The workflow holds ordinary port-to-port edges, and an edge
- * says it runs through a bus with `data.bus` and `data.line`.
+ * for editors, and all of it is here: the workflow holds ordinary port-to-port
+ * edges that know nothing of it. The bus names the ones it draws by the ports
+ * they join; a name no edge answers to is not drawn. Removing the bus changes
+ * nothing else.
  */
 export interface WorkflowBus {
   label: string;
   /** At least two points; each piece is horizontal or vertical. */
   path: BusPoint[];
-  /** Line name to source handle id. */
-  lines?: Record<string, string>;
-  /** Ids of the nodes drawn with one cable. */
-  plugs?: string[];
+  /** The lines by name. */
+  lines?: Record<string, WorkflowBusLine>;
+  /** The nodes drawn with one cable. A list: a node id may hold a dot, which a config key may not. */
+  plugs?: WorkflowBusPlug[];
   /** Only the points placed by hand. */
   pins?: WorkflowBusPin[];
 }

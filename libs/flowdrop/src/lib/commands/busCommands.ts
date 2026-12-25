@@ -134,7 +134,8 @@ export function busOfOutput(
   handle: string
 ): { id: string; name: string } | null {
   for (const [id, bus] of readBuses(workflow)) {
-    if (Object.values(bus.lines).includes(handle)) return { id, name: bus.label };
+    if (Object.values(bus.lines).some(({ from }) => from === handle))
+      return { id, name: bus.label };
   }
   return null;
 }
@@ -148,7 +149,9 @@ export function describeBuses(workflow: Workflow): BusDescription[] {
       from: `${toShortId(source.id)}:${port}`,
       to: targets.map((target) => `${toShortId(target.node.id)}:${target.port}`)
     })),
-    plugged: bus.plugs.filter((id) => workflow.nodes.some((node) => node.id === id)).map(toShortId)
+    plugged: bus.plugs
+      .filter((plug) => workflow.nodes.some((node) => node.id === plug.node))
+      .map((plug) => toShortId(plug.node))
   }));
 }
 
@@ -175,7 +178,8 @@ const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
 /**
  * Put the wires on a bus. A wire named on its own must be able to go on; of an
- * output, the wires that cannot stay as they are and are counted in `note`.
+ * output, the wires that cannot stay as they are and are counted in `note`. A
+ * wire on another bus moves, which `note` says too.
  */
 function put(
   workflow: Workflow,
@@ -185,19 +189,22 @@ function put(
   const buses = readBuses(workflow);
   const wanted = new Set<string>();
   const stay = new Map<string, number>();
+  /** The wires that come from each other bus. */
+  const from = new Map<string, Set<string>>();
   let next = workflow;
   for (const { text, node, port, edges, single } of refs) {
     const line = checkLine(workflow, { busId: id, nodeId: node.id, portId: port });
     if (line) return no(fail('INVALID_ARGUMENT', `${text} cannot go on a bus: ${REFUSALS[line]}.`));
     for (const edge of edges) {
-      const on = edgeBus(edge, buses);
-      if (on?.bus === id) continue;
+      const on = edgeBus(edge, buses)?.bus;
+      if (on === id) continue;
       const refusal = checkPutWire(workflow, { busId: id, edgeId: edge.id });
-      const why = on
-        ? `on bus '${buses.get(on.bus)?.label}' already, take off first`
-        : refusal && REFUSALS[refusal];
-      if (!why) wanted.add(edge.id);
-      else if (single) return no(fail('INVALID_ARGUMENT', `${text} cannot go on the bus: ${why}.`));
+      const why = refusal && REFUSALS[refusal];
+      if (!why) {
+        wanted.add(edge.id);
+        if (on) from.set(on, (from.get(on) ?? new Set()).add(edge.id));
+      } else if (single)
+        return no(fail('INVALID_ARGUMENT', `${text} cannot go on the bus: ${why}.`));
       else stay.set(why, (stay.get(why) ?? 0) + 1);
     }
     // An output without a wire that goes on starts a line, for inputs to come.
@@ -206,9 +213,14 @@ function put(
     }
   }
   next = putWiresOnBus(next, { busId: id, edgeIds: [...wanted] });
-  const note = [...stay]
-    .map(([why, n]) => ` ${count(n, 'wire')} left as ${n === 1 ? 'it is' : 'they are'}: ${why}.`)
-    .join('');
+  const note = [
+    ...[...from].map(
+      ([bus, { size }]) => ` ${count(size, 'wire')} came off bus '${buses.get(bus)?.label}'.`
+    ),
+    ...[...stay].map(
+      ([why, n]) => ` ${count(n, 'wire')} left as ${n === 1 ? 'it is' : 'they are'}: ${why}.`
+    )
+  ].join('');
   return { ok: true, value: { next, moved: wanted.size, note } };
 }
 
@@ -234,10 +246,7 @@ export function executeBusCreate(
 
   const labels = [...readBuses(workflow).values()].map(({ label }) => label);
   const label = busLabel(command.name?.trim() || 'Bus', labels);
-  const named = workflow.edges.flatMap((edge) =>
-    typeof edge.data?.bus === 'string' ? [edge.data.bus] : []
-  );
-  const id = busId([...Object.keys(storedBuses(workflow)), ...named]);
+  const id = busId(Object.keys(storedBuses(workflow)));
   // Any path will do: it is drawn around the cards once the wires are on it.
   const path: [number, number][] = [
     [0, 0],
@@ -295,8 +304,8 @@ export function executeBusTakeOff(
   // An output named as a whole leaves the bus, so its line goes too.
   for (const ref of refs.value.filter(({ single }) => !single)) {
     for (const [id, bus] of buses) {
-      for (const [line, handle] of Object.entries(bus.lines)) {
-        if (handle === ref.handle) next = removeBusLine(next, { busId: id, line });
+      for (const [line, { from }] of Object.entries(bus.lines)) {
+        if (from === ref.handle) next = removeBusLine(next, { busId: id, line });
       }
     }
   }
@@ -329,8 +338,9 @@ export function executeBusPlug(
   }
   const next = plugBus(workflow, { busId: id, nodeId: node.id });
   const { plugged, loops, config } = plugReport(workflow, next, id, node.id);
+  const after = readBuses(next);
   const inputs = next.edges
-    .filter((edge) => edge.target === node.id && edge.data?.bus === id)
+    .filter((edge) => edge.target === node.id && edgeBus(edge, after)?.bus === id)
     .map((edge) => extractPortId(edge.targetHandle) ?? '');
   const notes = [
     loops.length ? ` Left out, would loop: ${loops.join(', ')}.` : '',

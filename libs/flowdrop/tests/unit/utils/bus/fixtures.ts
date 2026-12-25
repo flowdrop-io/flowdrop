@@ -1,4 +1,5 @@
 import { addBus, addBusLine } from '$lib/utils/bus/edits.js';
+import { edgeBus, isCableEdge, readBuses } from '$lib/utils/bus/read.js';
 import { buildHandleId } from '$lib/utils/handleIds.js';
 import type {
   NodePort,
@@ -69,6 +70,14 @@ export function edge(
     targetHandle: buildHandleId(target, 'input', input),
     ...(data && { data })
   };
+}
+
+/** The line of a bus an edge is drawn on, `line (cable)` in a cable, or null for a plain wire. */
+export function drawnOn(document: Workflow, wire: WorkflowEdge): string | null {
+  const buses = readBuses(document);
+  const on = edgeBus(wire, buses);
+  if (!on) return null;
+  return isCableEdge(wire, buses.get(on.bus)!, document.nodes) ? `${on.line} (cable)` : on.line;
 }
 
 export function workflow(

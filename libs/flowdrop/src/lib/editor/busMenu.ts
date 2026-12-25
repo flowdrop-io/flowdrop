@@ -9,7 +9,7 @@ import type { CanvasMenuEntry } from '../components/CanvasContextMenu.svelte';
 import { defaultMessages } from '../messages/defaults.js';
 import type { Workflow } from '../types/index.js';
 import { checkLine, checkPlug, checkPutWire, type BusRefusal } from '../utils/bus/edits.js';
-import { readBuses, type ReadBus } from '../utils/bus/read.js';
+import { isPlugged, readBuses, type ReadBus } from '../utils/bus/read.js';
 import { buildHandleId } from '../utils/handleIds.js';
 import { isTriggerEventInput } from '../utils/reservedPorts.js';
 import type { PortTarget } from './interfaceMenu.js';
@@ -65,7 +65,7 @@ export function buildPortBusEntries(
       checkLine(workflow, { busId: id, nodeId: node.id, portId: target.portId }) ===
       'control-output'
         ? messages.dataOnly
-        : Object.values(bus.lines).includes(handle)
+        : Object.values(bus.lines).some(({ from }) => from === handle)
           ? messages.alreadyOn
           : undefined;
     return {
@@ -129,7 +129,7 @@ export function buildNodeBusEntries(
   messages: BusMessages = defaultMessages.bus
 ): CanvasMenuEntry[] {
   const buses = named(readBuses(workflow), messages);
-  const plugged = buses.filter(({ bus }) => bus.plugs.includes(nodeId));
+  const plugged = buses.filter(({ bus }) => isPlugged(bus, nodeId));
   if (plugged.length > 0) {
     return plugged.map(({ id, name }) => ({
       id: `bus-lines-${id}`,

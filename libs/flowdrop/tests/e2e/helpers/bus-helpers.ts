@@ -15,12 +15,32 @@ export const PATH: Point[] = [
 
 export interface Saved {
   nodes: Array<{ id: string; data: { config: Record<string, unknown> } }>;
-  edges: Array<{
-    sourceHandle: string;
-    targetHandle: string;
-    data?: { bus?: string; line?: string };
-  }>;
-  metadata: { buses?: Record<string, unknown> };
+  edges: Array<{ id: string; sourceHandle: string; targetHandle: string; data?: object }>;
+  metadata: { buses?: Record<string, SavedBus> };
+}
+
+export interface SavedBus {
+  label: string;
+  path: Point[];
+  lines?: Record<string, { from: string; to?: string[] }>;
+  plugs?: Array<{ node: string; inputs: Record<string, string> }>;
+  pins?: unknown[];
+}
+
+/** The bus and line of each wire the saved buses list, by `source > target`. */
+export function wiresOnBuses(saved: Saved): Map<string, string> {
+  const on = new Map<string, string>();
+  for (const [id, { lines = {}, plugs = [] }] of Object.entries(saved.metadata.buses ?? {})) {
+    for (const [line, { from, to = [] }] of Object.entries(lines)) {
+      for (const end of to) on.set(`${from} > ${end}`, `${id}.${line}`);
+    }
+    for (const { inputs } of plugs) {
+      for (const [line, end] of Object.entries(inputs)) {
+        on.set(`${lines[line].from} > ${end}`, `${id}.${line}`);
+      }
+    }
+  }
+  return on;
 }
 
 /** Answer every save with what was sent, so a test can read it. */
@@ -53,12 +73,13 @@ export async function save(page: Page, trigger?: () => Promise<void>): Promise<S
 
 /** What matters of a save: the wires, the drawing and the node configs. */
 export function savedDocument(saved: Saved) {
+  const on = wiresOnBuses(saved);
   return {
     edges: saved.edges
-      .map(
-        ({ sourceHandle, targetHandle, data }) =>
-          `${sourceHandle} > ${targetHandle}${data?.line ? ` (${data.bus}.${data.line})` : ''}`
-      )
+      .map(({ sourceHandle, targetHandle }) => {
+        const wire = `${sourceHandle} > ${targetHandle}`;
+        return on.has(wire) ? `${wire} (${on.get(wire)})` : wire;
+      })
       .sort(),
     buses: saved.metadata.buses,
     merge: saved.nodes.find((n) => n.id === 'merge.1')!.data.config
@@ -68,6 +89,10 @@ export function savedDocument(saved: Saved) {
 /** The finished sketch. */
 export function sketch(path: Point[]): ReturnType<typeof savedDocument> {
   const lines = ['title', 'body', 'author', 'tags'];
+  const takers: Record<string, string[]> = {
+    title: ['email.1-input-subject'],
+    author: ['email.1-input-to']
+  };
   const sources = [
     'read.1-output-title',
     'read.1-output-body',
@@ -88,10 +113,20 @@ export function sketch(path: Point[]): ReturnType<typeof savedDocument> {
         label: 'Bus',
         path,
         lines: {
-          ...Object.fromEntries(lines.map((line, i) => [line, sources[i]])),
-          summary: 'sum.1-output-summary'
+          ...Object.fromEntries(
+            lines.map((line, i) => [
+              line,
+              { from: sources[i], ...(takers[line] && { to: takers[line] }) }
+            ])
+          ),
+          summary: { from: 'sum.1-output-summary', to: ['save.1-input-summary'] }
         },
-        plugs: ['merge.1']
+        plugs: [
+          {
+            node: 'merge.1',
+            inputs: Object.fromEntries(lines.map((line) => [line, `merge.1-input-${line}`]))
+          }
+        ]
       }
     },
     merge: {

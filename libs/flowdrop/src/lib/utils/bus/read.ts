@@ -5,7 +5,9 @@
  * turns `{}` into `[]`), so everything here reads defensively and nothing here
  * changes the document.
  *
- * Edges are the truth: an edge is on a bus only when {@link edgeBus} says so.
+ * Edges are the truth: a bus lists the wires it draws, by their two ports, and
+ * a wire it lists that is not there is not drawn. {@link edgeBus} says which
+ * bus an edge is on.
  *
  * @module utils/bus/read
  */
@@ -17,14 +19,18 @@ import type {
   NodePort,
   Workflow,
   WorkflowBus,
+  WorkflowBusLine,
   WorkflowBusPin,
+  WorkflowBusPlug,
   WorkflowEdge,
   WorkflowNode
 } from '../../types/index.js';
 import { buildHandleId } from '../handleIds.js';
 
 /** A readable bus with every member present. */
-export type ReadBus = Required<WorkflowBus>;
+export type ReadBus = Required<Omit<WorkflowBus, 'lines'>> & {
+  lines: Record<string, Required<WorkflowBusLine>>;
+};
 
 /** Something drawn with its own wire to a bus. */
 export type BusAttachment =
@@ -56,19 +62,50 @@ export function isPin(value: unknown): value is WorkflowBusPin {
   return isRecord(value) && typeof value.for === 'string' && isPoint(value.at);
 }
 
+/** One line, or null when it cannot be read (it does not say where it comes from). */
+export function readLine(value: unknown): Required<WorkflowBusLine> | null {
+  if (!isRecord(value) || typeof value.from !== 'string') return null;
+  const to = Array.isArray(value.to) ? value.to : [];
+  return {
+    from: value.from,
+    to: [...new Set(to.filter((handle): handle is string => typeof handle === 'string'))]
+  };
+}
+
+/** One plug, or null when it cannot be read. */
+export function readPlug(value: unknown): WorkflowBusPlug | null {
+  if (!isRecord(value) || typeof value.node !== 'string' || !isRecord(value.inputs)) return null;
+  const inputs = Object.entries(value.inputs).filter(
+    (entry): entry is [string, string] => typeof entry[1] === 'string'
+  );
+  return { node: value.node, inputs: Object.fromEntries(inputs) };
+}
+
+/** The plugs of a list, each node once. */
+function readPlugs(value: unknown): WorkflowBusPlug[] {
+  const plugs = new Map<string, WorkflowBusPlug>();
+  for (const entry of Array.isArray(value) ? value : []) {
+    const plug = readPlug(entry);
+    if (!plug) continue;
+    const inputs = { ...plugs.get(plug.node)?.inputs, ...plug.inputs };
+    plugs.set(plug.node, { node: plug.node, inputs });
+  }
+  return [...plugs.values()];
+}
+
 /** One bus entry, or null when it cannot be read (no usable path). */
 export function readBus(value: unknown): ReadBus | null {
   if (!isRecord(value) || !isBusPath(value.path)) return null;
   const lines = isRecord(value.lines) ? Object.entries(value.lines) : [];
+  const readable = lines.flatMap(([name, entry]) => {
+    const line = readLine(entry);
+    return line ? [[name, line] as const] : [];
+  });
   return {
     label: typeof value.label === 'string' ? value.label : '',
     path: value.path,
-    lines: Object.fromEntries(
-      lines.filter((entry): entry is [string, string] => typeof entry[1] === 'string')
-    ),
-    plugs: Array.isArray(value.plugs)
-      ? [...new Set(value.plugs.filter((id): id is string => typeof id === 'string'))]
-      : [],
+    lines: Object.fromEntries(readable),
+    plugs: readPlugs(value.plugs),
     pins: Array.isArray(value.pins) ? value.pins.filter(isPin) : []
   };
 }
@@ -106,21 +143,60 @@ export function readBuses(workflow: Workflow): Map<string, ReadBus> {
   return result;
 }
 
+/** What a wire is known by to a bus: the two ports it joins. */
+export function wireKey(from: string, to: string): string {
+  return `${from}\u0000${to}`;
+}
+
+/** The key of an edge, or null when it does not join two ports. */
+export function edgeKey(edge: WorkflowEdge): string | null {
+  return edge.sourceHandle && edge.targetHandle
+    ? wireKey(edge.sourceHandle, edge.targetHandle)
+    : null;
+}
+
+type OnBus = { bus: string; line: string };
+const wireMaps = new WeakMap<ReadonlyMap<string, ReadBus>, ReadonlyMap<string, OnBus>>();
+
 /**
- * The bus and line an edge runs through, or null when it is a plain wire: it
- * names a readable bus and one of its lines, starts at that line's source and
- * ends at an input.
+ * Every wire the buses list. A wire is on one bus: when several list it, the
+ * first by id has it, as the order of the map may change with a save.
  */
-export function edgeBus(
-  edge: WorkflowEdge,
-  buses: ReadonlyMap<string, ReadBus>
-): { bus: string; line: string } | null {
-  const id: unknown = edge.data?.bus;
-  const line: unknown = edge.data?.line;
-  if (typeof id !== 'string' || typeof line !== 'string' || !edge.targetHandle) return null;
-  const bus = buses.get(id);
-  if (!bus || !Object.hasOwn(bus.lines, line) || bus.lines[line] !== edge.sourceHandle) return null;
-  return { bus: id, line };
+function wiresOf(buses: ReadonlyMap<string, ReadBus>): ReadonlyMap<string, OnBus> {
+  const known = wireMaps.get(buses);
+  if (known) return known;
+  const wires = new Map<string, OnBus>();
+  const add = (key: string, on: OnBus) => {
+    if (!wires.has(key)) wires.set(key, on);
+  };
+  for (const id of [...buses.keys()].sort()) {
+    const { lines, plugs } = buses.get(id)!;
+    for (const line of Object.keys(lines).sort()) {
+      const { from, to } = lines[line];
+      for (const handle of to) add(wireKey(from, handle), { bus: id, line });
+      for (const { inputs } of plugs) {
+        if (Object.hasOwn(inputs, line)) add(wireKey(from, inputs[line]), { bus: id, line });
+      }
+    }
+  }
+  wireMaps.set(buses, wires);
+  return wires;
+}
+
+/**
+ * The bus and line an edge runs through, or null when it is a plain wire. Pass
+ * every bus of the workflow: another one may have the wire. The map must not be
+ * changed afterwards.
+ */
+export function edgeBus(edge: WorkflowEdge, buses: ReadonlyMap<string, ReadBus>): OnBus | null {
+  const key = edgeKey(edge);
+  const on = key === null ? undefined : wiresOf(buses).get(key);
+  return on ? { ...on } : null;
+}
+
+/** Whether a node is plugged into a bus. */
+export function isPlugged(bus: ReadBus, nodeId: string): boolean {
+  return bus.plugs.some((plug) => plug.node === nodeId);
 }
 
 /** The ports of a node in one direction, dynamic ones and gateway branches included. */
@@ -151,18 +227,24 @@ export function outputNode(
 }
 
 /**
- * Whether an edge of a bus is part of its target's cable: plugging in made it,
- * the target is plugged in and the edge feeds one of its dynamic inputs. A wire
- * that was connected by itself has its own way to the bus.
+ * Whether a bus has an edge in its target's cable: plugging in made it, and it
+ * feeds one of the node's dynamic inputs. A wire that was connected by itself
+ * has its own way to the bus.
  */
 export function isCableEdge(
   edge: WorkflowEdge,
   bus: ReadBus,
   nodes: readonly WorkflowNode[]
 ): boolean {
-  return (
-    edge.data?.cable === true && bus.plugs.includes(edge.target) && feedsDynamicInput(edge, nodes)
+  const plug = bus.plugs.find((candidate) => candidate.node === edge.target);
+  if (!plug) return false;
+  const inCable = Object.entries(plug.inputs).some(
+    ([line, handle]) =>
+      handle === edge.targetHandle &&
+      Object.hasOwn(bus.lines, line) &&
+      bus.lines[line].from === edge.sourceHandle
   );
+  return inCable && feedsDynamicInput(edge, nodes);
 }
 
 /** Whether an edge ends at a dynamic input its target has. */
@@ -177,14 +259,14 @@ export function feedsDynamicInput(edge: WorkflowEdge, nodes: readonly WorkflowNo
 /** Everything that has its own wire to the bus: line sources, taps and cables. */
 export function busAttachments(workflow: Workflow, busId: string, bus: ReadBus): BusAttachment[] {
   const result: BusAttachment[] = [];
-  for (const [line, handle] of Object.entries(bus.lines)) {
-    const node = outputNode(workflow.nodes, handle);
-    if (node) result.push({ kind: 'line', for: handle, nodeId: node.id, line });
+  for (const [line, { from }] of Object.entries(bus.lines)) {
+    const node = outputNode(workflow.nodes, from);
+    if (node) result.push({ kind: 'line', for: from, nodeId: node.id, line });
   }
-  const buses = new Map([[busId, bus]]);
+  const buses = new Map(readBuses(workflow)).set(busId, bus);
   for (const edge of workflow.edges) {
     const on = edgeBus(edge, buses);
-    if (!on || isCableEdge(edge, bus, workflow.nodes)) continue;
+    if (on?.bus !== busId || isCableEdge(edge, bus, workflow.nodes)) continue;
     result.push({
       kind: 'tap',
       // edgeBus only takes an edge that has one.
@@ -194,6 +276,6 @@ export function busAttachments(workflow: Workflow, busId: string, bus: ReadBus):
       edgeId: edge.id
     });
   }
-  for (const nodeId of bus.plugs) result.push({ kind: 'plug', for: nodeId, nodeId });
+  for (const { node } of bus.plugs) result.push({ kind: 'plug', for: node, nodeId: node });
   return result;
 }

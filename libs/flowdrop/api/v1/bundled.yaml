@@ -4503,21 +4503,6 @@ components:
             targetCategory:
               type: string
               description: Target node category
-            bus:
-              type: string
-              description: |
-                Id of the drawn bus the edge runs through, a key of
-                `metadata.buses`. Drawing only: the edge connects its ports as any
-                other edge, and no engine reads this.
-            line:
-              type: string
-              description: Name of the line of that bus the edge takes. Drawing only.
-            cable:
-              type: boolean
-              description: |
-                True when the edge was made by plugging the bus into its target, and is
-                drawn in that node's cable. Without it the edge has its own wire to the
-                bus. Drawing only.
       required:
         - id
         - source
@@ -4568,7 +4553,8 @@ components:
           description: |
             Buses drawn on the canvas, by id, for editors only. A bus carries many
             wires along one path; the workflow itself holds ordinary port-to-port
-            edges, which name their bus in `data.bus` and `data.line`. A server
+            edges, which say nothing of it. The bus lists the ones it draws by the
+            handle ids they join, so removing it changes no connection. A server
             stores this as sent.
 
             An id is a letter, then letters, digits and underscores: never a dot.
@@ -4617,21 +4603,20 @@ components:
           description: Corners of the bus; each piece is horizontal or vertical.
         lines:
           description: |
-            Line name to source handle id. A line name is a letter, then letters,
-            digits and underscores: never a dot. Absent when empty; may come back
-            as `[]`.
+            The lines by name. A line name is a letter, then letters, digits and
+            underscores: never a dot. Absent when empty; may come back as `[]`.
           anyOf:
             - type: object
               additionalProperties:
-                type: string
+                $ref: '#/components/schemas/WorkflowBusLine'
             - type: array
               maxItems: 0
               items: {}
         plugs:
           type: array
           items:
-            type: string
-          description: Ids of the nodes drawn with one cable.
+            $ref: '#/components/schemas/WorkflowBusPlug'
+          description: The nodes drawn with one cable. A list, not a map, since node ids have dots.
         pins:
           type: array
           items:
@@ -4640,6 +4625,26 @@ components:
       required:
         - label
         - path
+      additionalProperties: true
+    WorkflowBusLine:
+      type: object
+      description: |
+        A line of a drawn bus. A wire that no edge of the workflow answers to is not
+        drawn.
+      properties:
+        from:
+          type: string
+          description: The handle id of the output the line comes from.
+          example: read.1-output-title
+        to:
+          type: array
+          items:
+            type: string
+          description: |
+            The handle ids of the inputs drawn with their own wire to the line.
+            Absent when there are none.
+      required:
+        - from
       additionalProperties: true
     WorkflowBusPin:
       type: object
@@ -4654,6 +4659,23 @@ components:
       required:
         - for
         - at
+      additionalProperties: true
+    WorkflowBusPlug:
+      type: object
+      description: A node drawn with one cable to a bus.
+      properties:
+        node:
+          type: string
+          description: The node's id.
+          example: merge.1
+        inputs:
+          type: object
+          additionalProperties:
+            type: string
+          description: Line name to the handle id of the input its wire in the cable ends at.
+      required:
+        - node
+        - inputs
       additionalProperties: true
     WorkflowBusPoint:
       type: array

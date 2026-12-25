@@ -136,13 +136,6 @@ function hasWorkflowDataChanged(
     if (!currentEdge || !newEdge) return true;
     if (currentEdge.id !== newEdge.id) return true;
     if (currentEdge.source !== newEdge.source || currentEdge.target !== newEdge.target) return true;
-    // Which bus and line a wire runs through is saved with it.
-    if (
-      currentEdge.data?.bus !== newEdge.data?.bus ||
-      currentEdge.data?.line !== newEdge.data?.line ||
-      currentEdge.data?.cable !== newEdge.data?.cable
-    )
-      return true;
   }
 
   return false;
@@ -1083,9 +1076,11 @@ export class WorkflowStore {
       ...(playgroundAfterSwap !== undefined && { playground: playgroundAfterSwap }),
       metadata: buildMetadata(this.#workflow.metadata)
     };
+    const edgesBefore = this.#workflow.edges;
     this.#setWorkflow(
       updates.oldNodeId && updates.newNodeId
         ? bus.followBusSwap(swapped, {
+            edgesBefore,
             oldNodeId: updates.oldNodeId,
             newNodeId: updates.newNodeId,
             portMappings: updates.portMappings ?? []
@@ -1135,19 +1130,16 @@ export class WorkflowStore {
     this.#setWorkflow({ ...next, metadata: buildMetadata(next.metadata) });
     this.#pushToHistory(description);
     this.#bumpVersion();
-    // Taking a line nobody takes off the bus removes no edge.
-    const noneRemoved = changeType === 'edge_remove' && next.edges === current.edges;
-    this.#notifyWorkflowChange(noneRemoved ? 'metadata' : changeType);
+    // An edit may touch the drawing alone, as when a wire that is there joins the bus.
+    const drawingOnly = next.edges === current.edges && next.nodes === current.nodes;
+    this.#notifyWorkflowChange(drawingOnly ? 'metadata' : changeType);
     return true;
   }
 
   /** Draw a bus. Returns its id, or null when it was not added. */
   addBus(args: NewBus): string | null {
     if (!this.#workflow) return null;
-    const named = this.#workflow.edges.flatMap((edge) =>
-      typeof edge.data?.bus === 'string' ? [edge.data.bus] : []
-    );
-    const id = busId([...Object.keys(storedBuses(this.#workflow)), ...named]);
+    const id = busId(Object.keys(storedBuses(this.#workflow)));
     return this.#editBus('Add bus', 'metadata', bus.addBus, { ...args, busId: id }) ? id : null;
   }
 

@@ -55,40 +55,100 @@ describe('reading buses', () => {
 });
 
 describe('a list that names a node twice', () => {
-  it('plugs it once', () => {
-    expect(readBus({ path, plugs: ['m.1', 'n', 'm.1'] })!.plugs).toEqual(['m.1', 'n']);
+  it('plugs it once, with the inputs of both', () => {
+    const plugs = [
+      { node: 'm.1', inputs: { a: 'm.1-input-a' } },
+      { node: 'n', inputs: {} },
+      { node: 'm.1', inputs: { b: 'm.1-input-b' } }
+    ];
+    expect(readBus({ path, plugs })!.plugs).toEqual([
+      { node: 'm.1', inputs: { a: 'm.1-input-a', b: 'm.1-input-b' } },
+      { node: 'n', inputs: {} }
+    ]);
+  });
+});
+
+describe('lines and plugs', () => {
+  it('reads what it can and leaves the rest out', () => {
+    const lines = {
+      a: { from: 'x-output-a', to: ['y-input-i', 3, 'y-input-i'] },
+      b: { from: 'x-output-b' },
+      c: 'x-output-c',
+      d: { to: ['y-input-i'] }
+    };
+    const bus = readBus({ path, lines, plugs: ['m.1', { node: 'm.1' }, { inputs: {} }] })!;
+    expect(bus.lines).toEqual({
+      a: { from: 'x-output-a', to: ['y-input-i'] },
+      b: { from: 'x-output-b', to: [] }
+    });
+    expect(bus.plugs).toEqual([]);
   });
 });
 
 describe('which edges are on a bus', () => {
-  const buses = readBuses(
-    workflow([], [], { bus: { label: 'B', path, lines: { title: 'a-output-title' } } })
-  );
+  const line = (...to: string[]) => ({ from: 'a-output-title', to });
+  const buses = (members: Record<string, unknown>) =>
+    readBuses(
+      workflow(
+        [],
+        [],
+        Object.fromEntries(
+          Object.entries(members).map(([id, m]) => [id, { path, ...(m as object) }])
+        )
+      )
+    );
+  const wire = edge('a', 'title', 'b', 'x');
 
-  it('is on the bus when bus, line and source agree', () => {
-    const on = edge('a', 'title', 'b', 'x', { bus: 'bus', line: 'title' });
-    expect(edgeBus(on, buses)).toEqual({ bus: 'bus', line: 'title' });
+  it('is on the bus that lists its two ports, on a line or in a cable', () => {
+    const on = { bus: 'bus', line: 'title' };
+    expect(edgeBus(wire, buses({ bus: { lines: { title: line('b-input-x') } } }))).toEqual(on);
+    const plugs = [{ node: 'b', inputs: { title: 'b-input-x' } }];
+    expect(edgeBus(wire, buses({ bus: { lines: { title: line() }, plugs } }))).toEqual(on);
   });
 
   it.each([
-    undefined,
-    {},
-    { bus: 'other', line: 'title' },
-    { bus: 'bus', line: 'other' },
-    { bus: 'bus', line: 'constructor' },
-    { bus: 'bus' }
-  ])('is a plain wire with data %j', (data) => {
-    expect(edgeBus(edge('a', 'title', 'b', 'x', data), buses)).toBeNull();
+    ['nothing', {}],
+    ['only its source', { lines: { title: line() } }],
+    ['its source with another input', { lines: { title: line('b-input-y') } }],
+    [
+      'its input on another output',
+      { lines: { title: { from: 'a-output-body', to: ['b-input-x'] } } }
+    ],
+    [
+      'its input in a cable, for a line that is not there',
+      {
+        lines: { title: line() },
+        plugs: [{ node: 'b', inputs: { constructor: 'b-input-x' } }]
+      }
+    ]
+  ])('is a plain wire when the bus lists %s', (_name, bus) => {
+    expect(edgeBus(wire, buses({ bus }))).toBeNull();
   });
 
   it('is a plain wire without an input to end at', () => {
-    const open = edge('a', 'title', 'b', 'x', { bus: 'bus', line: 'title' });
+    const open = { ...wire };
     delete open.targetHandle;
-    expect(edgeBus(open, buses)).toBeNull();
+    expect(edgeBus(open, buses({ bus: { lines: { title: line('undefined') } } }))).toBeNull();
   });
 
-  it('is a plain wire when the source is not the line source', () => {
-    expect(edgeBus(edge('a', 'body', 'b', 'x', { bus: 'bus', line: 'title' }), buses)).toBeNull();
+  it('takes no notice of what the edge itself says', () => {
+    const says = { ...wire, data: { bus: 'bus', line: 'title' } } as typeof wire;
+    expect(edgeBus(says, buses({ bus: { lines: { title: line() } } }))).toBeNull();
+  });
+
+  it('is on one bus when two list it, whichever order they are saved in', () => {
+    const both = { lines: { title: line('b-input-x') } };
+    expect(edgeBus(wire, buses({ b1: both, b2: both }))?.bus).toBe('b1');
+    expect(edgeBus(wire, buses({ b2: both, b1: both }))?.bus).toBe('b1');
+    const document = workflow([node('a', { outputs: ['title'] }), node('b')], [wire], {
+      b2: { path, ...both },
+      b1: { path, ...both }
+    });
+    const read = readBuses(document);
+    const taps = (id: string) =>
+      busAttachments(document, id, read.get(id)!).filter((a) => a.kind === 'tap');
+    expect(taps('b1')).toHaveLength(1);
+    expect(taps('b2')).toHaveLength(0);
   });
 });
 
@@ -104,14 +164,23 @@ describe('handles', () => {
     const merge = node('m.1', {
       inputs: ['still'],
       dynamic: true,
-      config: { dynamicInputs: [{ name: 'title', dataType: 'string' }] }
+      config: {
+        dynamicInputs: [
+          { name: 'title', dataType: 'string' },
+          { name: 'own', dataType: 'string' }
+        ]
+      }
     });
-    const data = { bus: 'bus', line: 'title' };
-    const cable = edge('a', 'title', 'm.1', 'title', { ...data, cable: true });
-    const alone = { ...edge('a', 'title', 'm.1', 'title', data), id: 'alone' };
-    const tap = edge('a', 'title', 'm.1', 'still', data);
+    const cable = edge('a', 'title', 'm.1', 'title');
+    const alone = edge('a', 'title', 'm.1', 'own');
+    const tap = edge('a', 'title', 'm.1', 'still');
     const document = workflow([node('a', { outputs: ['title'] }), merge], [cable, alone, tap], {
-      bus: { label: '', path, lines: { title: 'a-output-title' }, plugs: ['m.1'] }
+      bus: {
+        label: '',
+        path,
+        lines: { title: { from: 'a-output-title', to: ['m.1-input-own', 'm.1-input-still'] } },
+        plugs: [{ node: 'm.1', inputs: { title: 'm.1-input-title' } }]
+      }
     });
     const bus = readBuses(document).get('bus')!;
     expect(isCableEdge(cable, bus, document.nodes)).toBe(true);
@@ -119,7 +188,7 @@ describe('handles', () => {
     expect(isCableEdge(tap, bus, document.nodes)).toBe(false);
     expect(busAttachments(document, 'bus', bus).map((a) => [a.kind, a.for])).toEqual([
       ['line', 'a-output-title'],
-      ['tap', 'm.1-input-title'],
+      ['tap', 'm.1-input-own'],
       ['tap', 'm.1-input-still'],
       ['plug', 'm.1']
     ]);

@@ -910,15 +910,16 @@ describe('tidying around a drawn bus', () => {
         id: 'w',
         name: 'w',
         nodes: [node('from', 0, 0, ['a'], ['x']), node('to', 800, 60, ['a'], ['x'])],
-        edges: [
-          {
-            ...edge('from', 'x', 'to', 'a'),
-            ...(onBus && { data: { bus: 'b', line: 'x' } })
-          }
-        ],
+        edges: [edge('from', 'x', 'to', 'a')],
         metadata: {
           buses: {
-            b: { label: 'B', path, lines: onBus ? { x: 'from-output-x' } : {}, plugs: [], pins: [] }
+            b: {
+              label: 'B',
+              path,
+              lines: onBus ? { x: { from: 'from-output-x', to: ['to-input-a'] } } : {},
+              plugs: [],
+              pins: []
+            }
           }
         }
       }) as unknown as Workflow;

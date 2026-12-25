@@ -338,17 +338,7 @@ test.describe('Editing a bus', () => {
       await expect(page.locator('.svelte-flow__node')).toHaveCount(7);
       const after = await save(page);
       expect(after.metadata.buses).toBeUndefined();
-      expect(after.edges).toEqual(
-        (before.edges as Array<{ data?: Record<string, unknown> }>).map((edge) => {
-          const data = { ...edge.data };
-          delete data.bus;
-          delete data.line;
-          delete data.cable;
-          const rest = { ...edge, data };
-          if (Object.keys(data).length === 0) delete (rest as { data?: unknown }).data;
-          return rest;
-        })
-      );
+      expect(after.edges).toEqual(before.edges);
 
       await undo(page);
       await expect(bus(page)).toHaveCount(1);

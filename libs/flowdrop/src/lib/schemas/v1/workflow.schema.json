@@ -1158,12 +1158,12 @@
           "description": "Corners of the bus; each piece is horizontal or vertical."
         },
         "lines": {
-          "description": "Line name to source handle id. A line name is a letter, then letters,\ndigits and underscores: never a dot. Absent when empty; may come back\nas `[]`.\n",
+          "description": "The lines by name. A line name is a letter, then letters, digits and\nunderscores: never a dot. Absent when empty; may come back as `[]`.\n",
           "anyOf": [
             {
               "type": "object",
               "additionalProperties": {
-                "type": "string"
+                "$ref": "#/$defs/WorkflowBusLine"
               }
             },
             {
@@ -1176,9 +1176,9 @@
         "plugs": {
           "type": "array",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/WorkflowBusPlug"
           },
-          "description": "Ids of the nodes drawn with one cable."
+          "description": "The nodes drawn with one cable. A list, not a map, since node ids have dots."
         },
         "pins": {
           "type": "array",
@@ -1191,6 +1191,27 @@
       "required": [
         "label",
         "path"
+      ],
+      "additionalProperties": true
+    },
+    "WorkflowBusLine": {
+      "type": "object",
+      "description": "A line of a drawn bus. A wire that no edge of the workflow answers to is not\ndrawn.\n",
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "The handle id of the output the line comes from."
+        },
+        "to": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The handle ids of the inputs drawn with their own wire to the line.\nAbsent when there are none.\n"
+        }
+      },
+      "required": [
+        "from"
       ],
       "additionalProperties": true
     },
@@ -1209,6 +1230,28 @@
       "required": [
         "for",
         "at"
+      ],
+      "additionalProperties": true
+    },
+    "WorkflowBusPlug": {
+      "type": "object",
+      "description": "A node drawn with one cable to a bus.",
+      "properties": {
+        "node": {
+          "type": "string",
+          "description": "The node's id."
+        },
+        "inputs": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Line name to the handle id of the input its wire in the cable ends at."
+        }
+      },
+      "required": [
+        "node",
+        "inputs"
       ],
       "additionalProperties": true
     },
@@ -1306,18 +1349,6 @@
             "targetCategory": {
               "type": "string",
               "description": "Target node category"
-            },
-            "bus": {
-              "type": "string",
-              "description": "Id of the drawn bus the edge runs through, a key of\n`metadata.buses`. Drawing only: the edge connects its ports as any\nother edge, and no engine reads this.\n"
-            },
-            "line": {
-              "type": "string",
-              "description": "Name of the line of that bus the edge takes. Drawing only."
-            },
-            "cable": {
-              "type": "boolean",
-              "description": "True when the edge was made by plugging the bus into its target, and is\ndrawn in that node's cable. Without it the edge has its own wire to the\nbus. Drawing only.\n"
             }
           }
         }
@@ -1480,7 +1511,7 @@
           "default": "flowdrop"
         },
         "buses": {
-          "description": "Buses drawn on the canvas, by id, for editors only. A bus carries many\nwires along one path; the workflow itself holds ordinary port-to-port\nedges, which name their bus in `data.bus` and `data.line`. A server\nstores this as sent.\n\nAn id is a letter, then letters, digits and underscores: never a dot.\nThe key is absent when there is no bus. A backend that does not tell an\nempty object from an empty list (PHP) may send `[]` for none.\n",
+          "description": "Buses drawn on the canvas, by id, for editors only. A bus carries many\nwires along one path; the workflow itself holds ordinary port-to-port\nedges, which say nothing of it. The bus lists the ones it draws by the\nhandle ids they join, so removing it changes no connection. A server\nstores this as sent.\n\nAn id is a letter, then letters, digits and underscores: never a dot.\nThe key is absent when there is no bus. A backend that does not tell an\nempty object from an empty list (PHP) may send `[]` for none.\n",
           "anyOf": [
             {
               "type": "object",

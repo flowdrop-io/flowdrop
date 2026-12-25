@@ -19,13 +19,15 @@ import {
   executeSwap
 } from '$lib/utils/nodeSwap.js';
 import type { Workflow } from '$lib/types/index.js';
+import { edgeBus, readBuses } from '$lib/utils/bus/read.js';
 import { edge, node, sketch, withBus, workflow } from '../utils/bus/fixtures.js';
 
 /** Edges as `source handle > target handle [bus.line]`, and the stored buses. */
 function drawn(source: Workflow) {
   return {
     edges: source.edges.map((e) => {
-      const on = e.data?.bus ? ` [${String(e.data.bus)}.${String(e.data.line)}]` : '';
+      const found = edgeBus(e, readBuses(source));
+      const on = found ? ` [${found.bus}.${found.line}]` : '';
       return `${e.sourceHandle}>${e.targetHandle}${on}`;
     }),
     buses: JSON.parse(JSON.stringify(source.metadata.buses ?? null))
@@ -40,8 +42,14 @@ const PATH = [
   [290, 450],
   [880, 450]
 ];
-const LINES = { title: TITLE, body: BODY, author: AUTHOR };
+const LINES = { title: { from: TITLE }, body: { from: BODY }, author: { from: AUTHOR } };
 const BUS = { label: 'Article fields', path: PATH, lines: LINES };
+/** The bus with title taken by email. */
+const TAPPED = { ...BUS, lines: { ...LINES, title: { from: TITLE, to: ['email.1-input-to'] } } };
+const merge = (...lines: string[]) => ({
+  node: 'merge.1',
+  inputs: Object.fromEntries(lines.map((line) => [line, `merge.1-input-${line}`]))
+});
 
 /** The sketch with title taken by email and the bus plugged into the merge node. */
 function wired(): Workflow {
@@ -216,20 +224,6 @@ describe('WorkflowStore: drawn buses', () => {
       expect(Object.keys(store().current!.metadata.buses!)).toEqual(['bus', id]);
     });
 
-    it('does not give a new bus an id that edges still name', () => {
-      const orphan = sketch();
-      orphan.edges = [edge('read.1', 'title', 'email.1', 'to', { bus: 'bus', line: 'title' })];
-      load(orphan);
-      const id = store().addBus({
-        label: 'New',
-        path: [
-          [0, 0],
-          [100, 0]
-        ]
-      });
-      expect(id).toBe('bus_2');
-    });
-
     it('closes an open config edit first, as its own step', () => {
       load(withBus());
       store().updateNodeConfig('sum.1', { data: { ...store().nodes[4].data, config: { a: 1 } } });
@@ -245,7 +239,7 @@ describe('WorkflowStore: drawn buses', () => {
     it('starts from what the fixtures expect', () => {
       expect(drawn(wired())).toEqual({
         edges: [TAP, ...CABLE],
-        buses: { bus: { ...BUS, plugs: ['merge.1'] } }
+        buses: { bus: { ...TAPPED, plugs: [merge('title', 'body', 'author')] } }
       });
     });
 
@@ -261,8 +255,8 @@ describe('WorkflowStore: drawn buses', () => {
           bus: {
             label: 'Article fields',
             path: PATH,
-            lines: { author: AUTHOR },
-            plugs: ['merge.1']
+            lines: { author: { from: AUTHOR } },
+            plugs: [merge('author')]
           }
         }
       });
@@ -274,7 +268,7 @@ describe('WorkflowStore: drawn buses', () => {
     it('delete the plugged node: the plug goes', () => {
       load(wired());
       store().removeNode('merge.1');
-      expect(now()).toEqual({ edges: [TAP], buses: { bus: BUS } });
+      expect(now()).toEqual({ edges: [TAP], buses: { bus: TAPPED } });
     });
 
     it('the canvas way (updateWorkflow, then pushHistory of the current) pushes the reconciled document', () => {
@@ -282,7 +276,7 @@ describe('WorkflowStore: drawn buses', () => {
       const current = store().current!;
       store().updateWorkflow({ ...current, edges: current.edges.slice(0, 1) });
       store().pushHistory('Delete connections', store().current!);
-      const after = { edges: [TAP], buses: { bus: BUS } };
+      const after = { edges: [TAP], buses: { bus: TAPPED } };
       expect(now()).toEqual(after);
 
       fd.historyBindings.undo();
@@ -310,7 +304,13 @@ describe('WorkflowStore: drawn buses', () => {
       act(store().current!);
       expect(now()).toEqual({
         edges: [],
-        buses: { bus: { label: 'Article fields', path: PATH, lines: { title: TITLE, body: BODY } } }
+        buses: {
+          bus: {
+            label: 'Article fields',
+            path: PATH,
+            lines: { title: { from: TITLE }, body: { from: BODY } }
+          }
+        }
       });
     });
 
@@ -326,22 +326,27 @@ describe('WorkflowStore: drawn buses', () => {
     ])('%s: the plug goes with its last edge', (_name, act) => {
       load(wired());
       act();
-      expect(now()).toEqual({ edges: [TAP], buses: { bus: BUS } });
+      expect(now()).toEqual({ edges: [TAP], buses: { bus: TAPPED } });
     });
 
-    it('updateEdges keeps a change that is only the bus and line of an edge', () => {
-      load(withBus());
-      store().addEdge(edge('read.1', 'title', 'email.1', 'to'));
-      const plain = `${TITLE}>email.1-input-to`;
-      expect(now().edges).toEqual([plain]);
+    it('a wire disconnected and connected again is a plain one', () => {
+      load(wired());
+      const [tap, ...rest] = store().edges;
+      store().updateEdges(rest);
+      store().updateEdges([...rest, tap]);
+      expect(now().edges.at(-1)).toBe(`${TITLE}>email.1-input-to`);
+      expect(now().buses.bus.lines).toEqual(LINES);
+    });
 
-      store().updateEdges(
-        store().edges.map((e) => ({ ...e, data: { bus: 'bus', line: 'title' } }))
-      );
-      expect(now()).toEqual({ edges: [TAP], buses: { bus: BUS } });
-
-      store().updateEdges(store().edges.map((e) => ({ ...e, data: {} })));
-      expect(now()).toEqual({ edges: [plain], buses: { bus: BUS } });
+    it('a wire that only joins the bus is a change of the drawing', () => {
+      load({ ...withBus(), edges: [edge('read.1', 'title', 'email.1', 'to')] });
+      const { edges } = store().current!;
+      expect(
+        store().takeBusLine({ busId: 'bus', line: 'title', nodeId: 'email.1', portId: 'to' })
+      ).toBe(true);
+      expect(now()).toEqual({ edges: [TAP], buses: { bus: TAPPED } });
+      expect(store().current!.edges).toBe(edges);
+      expect(onChange).toHaveBeenLastCalledWith(expect.anything(), 'metadata');
     });
 
     it('updateMetadata cannot bring in a line without a source', () => {
@@ -354,7 +359,7 @@ describe('WorkflowStore: drawn buses', () => {
               [0, 0],
               [0, 100]
             ],
-            lines: { gone: 'nobody-output-x' }
+            lines: { gone: { from: 'nobody-output-x', to: ['email.1-input-to'] } }
           }
         }
       });
@@ -383,7 +388,10 @@ describe('WorkflowStore: drawn buses', () => {
       expect(now()).toEqual({ edges: [], buses: { bus: BUS } });
 
       store().finalizeNodeConfig();
-      const after = { edges: [], buses: { bus: { ...BUS, lines: { title: TITLE, body: BODY } } } };
+      const after = {
+        edges: [],
+        buses: { bus: { ...BUS, lines: { title: { from: TITLE }, body: { from: BODY } } } }
+      };
       expect(now()).toEqual(after);
       expect(entries()).toBe(2);
       expect(onChange).toHaveBeenCalledTimes(1);
@@ -469,9 +477,9 @@ describe('WorkflowStore: drawn buses', () => {
       });
 
       expect(store().current!.metadata.buses!.bus.lines).toEqual({
-        title: `${preview.newNodeId}-output-title`,
-        body: `${preview.newNodeId}-output-body`,
-        author: AUTHOR
+        title: { from: `${preview.newNodeId}-output-title`, to: ['email.1-input-to'] },
+        body: { from: `${preview.newNodeId}-output-body` },
+        author: { from: AUTHOR }
       });
     });
 
@@ -483,8 +491,8 @@ describe('WorkflowStore: drawn buses', () => {
             [0, 0],
             [0, 100]
           ],
-          lines: { title: TITLE, gone: 'nobody-output-x' },
-          plugs: ['nobody']
+          lines: { title: { from: TITLE }, gone: { from: 'nobody-output-x' } },
+          plugs: [{ node: 'nobody', inputs: { title: 'nobody-input-x' } }]
         }
       });
       const after = {
@@ -496,7 +504,7 @@ describe('WorkflowStore: drawn buses', () => {
               [0, 0],
               [0, 100]
             ],
-            lines: { title: TITLE }
+            lines: { title: { from: TITLE } }
           }
         }
       };
@@ -521,7 +529,7 @@ describe('WorkflowStore: drawn buses', () => {
               [0, 0],
               [0, 100]
             ],
-            lines: { title: TITLE }
+            lines: { title: { from: TITLE } }
           }
         })
       );
@@ -547,7 +555,7 @@ describe('WorkflowStore: drawn buses', () => {
             [0, 0],
             [0, 100]
           ],
-          plugs: ['a']
+          plugs: [{ node: 'a', inputs: { x: 'a-input-x' } }]
         }
       });
       load(source);

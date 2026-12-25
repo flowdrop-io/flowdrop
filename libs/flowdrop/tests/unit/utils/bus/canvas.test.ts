@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { putWiresOnBus } from '$lib/utils/bus/edits.js';
 import { hideBusEdges, unhideBusEdges } from '$lib/utils/bus/canvas.js';
 import { edge, withBus } from './fixtures.js';
 
-const bus = { bus: 'bus', line: 'title' };
-
 describe('edges on a bus, on the canvas', () => {
-  const workflow = withBus();
-  const onBus = edge('read.1', 'title', 'email.1', 'subject', bus);
+  const onBus = edge('read.1', 'title', 'email.1', 'subject', { label: 'mine' });
   const plain = edge('read.1', 'body', 'email.1', 'to');
+  const workflow = putWiresOnBus(
+    { ...withBus(), edges: [onBus, plain] },
+    { busId: 'bus', edgeIds: [onBus.id] }
+  );
 
   it('hides the edges a bus draws and no other', () => {
     const [hidden, shown] = hideBusEdges([onBus, plain], workflow);

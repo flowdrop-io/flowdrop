@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Drawn bus.** A path on the canvas that carries many wires. Drop an output on it to start a line, drop an
   input on it to take a line, plug it into a node with dynamic inputs to give the node one input per line.
   It is a drawing: the workflow holds only ordinary port-to-port edges, so nothing changes for an engine that
-  runs the workflow, and an editor that does not know buses shows plain wires.
+  runs the workflow, and an editor that does not know buses shows plain wires. All of it is saved in the bus,
+  which lists the wires it draws: drawing, changing or deleting a bus changes no edge.
   - Taking a line adds a wire and removes none, as a plain connection does. The wires of an input that takes
     two lines lie on each other: a click or right-click on them lists both.
   - Clicking a port and then the bus connects them too. While the workflow has a bus, a click on the empty
@@ -34,7 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Wires that are there already can go on too: right-click a wire (or press Shift+F10 on it) and choose
     "Put on bus"; with several wires selected, all that can go on do, and the menu says how many stay and why.
     "Take off the bus", on the menu of a wire at the bus or of a cable, makes plain wires of them again. It is
-    the same edge throughout.
+    the same edge throughout. A wire is on one bus at a time: put on another, it leaves the first.
   - The cable of a plugged-in node carries what plugging in gave it. A wire connected or put on the bus one by
     one keeps its own way to the bus, also into a plugged-in node, so unplugging leaves it alone.
   - A button beside the zoom controls switches the canvas between buses and the plain wires they stand for. It
@@ -60,7 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Canvas toolbox** on the left edge of an editable canvas: Move view (the default, a plain drag pans and
   Shift+drag selects, as before), Select area and Bus. The `showToolbox` option of `mountFlowDropApp` and
   `mountWorkflowEditor`, and the prop of the same name on `<App>` (default `true`), hides it.
-- **`Workflow.metadata.buses`** and **`data.bus`** / **`data.line`** on edges, with the types `WorkflowBus`,
+- **`Workflow.metadata.buses`**, with the types `WorkflowBus`, `WorkflowBusLine`, `WorkflowBusPlug`,
   `WorkflowBusPin` and `BusPoint`.
 - **Workflow store methods for buses:** `addBus`, `reshapeBus`, `renameBus`, `removeBus`, `addBusLine`,
   `takeBusLine`, `removeBusLine`, `plugBus`, `unplugBus`, `putWiresOnBus` and `takeWiresOffBus`.
@@ -68,8 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (for example an output mode that keeps the line names).
 
   **Upgrading (hosts):** the toolbox appears by default. A backend that stores only the workflow members it
-  knows must also keep `metadata.buses`, and `data.bus` and `data.line` on edges. Bus and line ids contain no
-  dots, and `pins` is a list, so Drupal configuration storage takes the data as it is.
+  knows must also keep `metadata.buses`. Bus ids and line names contain no dots, and `plugs` and `pins` are
+  lists, so Drupal configuration storage takes the data as it is.
 
 ### Fixed
 
@@ -84,8 +85,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `exportWorkflow` rebuilt `metadata` from the schema version and the two dates, dropping every other member.
   `WorkflowAdapter.importWorkflow` and the in-memory `updateWorkflow` of the storage service did the same
   and now keep every member too. `updateWorkflow` takes a given `metadata` as the whole of it, so a removed
-  member stays removed; `author` and `tags` are kept when left out. `WorkflowAdapter` also keeps the bus
-  members of edges.
+  member stays removed; `author` and `tags` are kept when left out.
 - **A node with wired dynamic inputs or outputs can be swapped from the canvas.** Confirming the swap did
   nothing. The swap panel now lists the connections that cannot be kept, and says why when a swap is refused.
 - **Swapping from the canvas keeps what follows a port without a wire,** such as an interface binding, as

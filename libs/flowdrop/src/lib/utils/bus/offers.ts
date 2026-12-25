@@ -30,12 +30,12 @@ export interface BusLine {
 /** The lines of a bus whose source is there, in the order they were put on. */
 export function busLines(workflow: Workflow, busId: string): BusLine[] {
   const bus = readBuses(workflow).get(busId);
-  return Object.entries(bus?.lines ?? {}).flatMap(([line, handle]) => {
-    const source = outputNode(workflow.nodes, handle);
+  return Object.entries(bus?.lines ?? {}).flatMap(([line, { from }]) => {
+    const source = outputNode(workflow.nodes, from);
     const port =
       source?.data?.metadata &&
       busPorts(source, 'output').find(
-        (candidate) => buildHandleId(source.id, 'output', candidate.id) === handle
+        (candidate) => buildHandleId(source.id, 'output', candidate.id) === from
       );
     return source && port ? [{ line, source, dataType: port.dataType }] : [];
   });
@@ -121,7 +121,7 @@ export function lineWires(workflow: Workflow, busId: string): LineWires[] {
   return busLines(workflow, busId).map(({ line, source }) => ({
     line,
     source,
-    port: extractPortId(buses.get(busId)?.lines[line]) ?? line,
+    port: extractPortId(buses.get(busId)?.lines[line].from) ?? line,
     targets: targets.get(line) ?? []
   }));
 }

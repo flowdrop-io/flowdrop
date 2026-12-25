@@ -9,7 +9,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { gotoEditor } from './helpers/editor-helpers';
-import { echoSaves, save, type Saved } from './helpers/bus-helpers';
+import { echoSaves, save, type Saved, wiresOnBuses } from './helpers/bus-helpers';
 
 const TITLE = 'read.1-title-email.1-subject';
 const AUTHOR = 'user.1-author-email.1-to';
@@ -67,17 +67,15 @@ async function pick(page: Page, ...ids: string[]): Promise<void> {
   await page.keyboard.up(key);
 }
 
-/** The saved edges, and each one's bus and line apart from the rest of it. */
+/** The saved edges, and the bus and line of those the buses list, by edge id. */
 function wires(saved: Saved) {
+  const listed = wiresOnBuses(saved);
   const on: Record<string, string> = {};
-  const rest = (saved.edges as Array<Saved['edges'][number] & { id: string }>).map((entry) => {
-    // Which bus, line and cable an edge is drawn in; the rest is the wire itself.
-    const { bus, line, cable: _cable, ...data } = (entry.data ?? {}) as Record<string, string>;
-    if (bus) on[entry.id] = `${bus}.${line}`;
-    const { data: _data, ...other } = entry;
-    return Object.keys(data).length ? { ...other, data } : other;
-  });
-  return { on, rest };
+  for (const { id, sourceHandle, targetHandle } of saved.edges) {
+    const found = listed.get(`${sourceHandle} > ${targetHandle}`);
+    if (found) on[id] = found;
+  }
+  return { on, rest: saved.edges };
 }
 
 const START = { [`read.1-title-merge.1-title`]: 'article.title' };

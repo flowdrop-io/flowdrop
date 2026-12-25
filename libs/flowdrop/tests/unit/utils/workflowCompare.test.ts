@@ -69,7 +69,7 @@ describe('compareWorkflows', () => {
     expect(r.edgesOnlyTheirs).toBe(0);
   });
 
-  it('flags a change of the drawn buses, or of which wires run through them', () => {
+  it('flags a change of the drawn buses, and of which wires run through them', () => {
     const buses = {
       bus: {
         label: 'B',
@@ -84,9 +84,9 @@ describe('compareWorkflows', () => {
     expect(compareWorkflows(drawn, wf())).toMatchObject({ busesChanged: true, same: false });
     expect(compareWorkflows(drawn, structuredClone(drawn)).same).toBe(true);
 
-    const onBus = wf();
-    onBus.edges[0].data = { bus: 'bus', line: 'o' };
-    expect(compareWorkflows(wf(), onBus)).toMatchObject({ busesChanged: true, same: false });
+    const onBus = structuredClone(drawn);
+    onBus.metadata.buses!.bus.lines = { o: { from: 'a-output-o', to: ['b-input-i'] } };
+    expect(compareWorkflows(drawn, onBus)).toMatchObject({ busesChanged: true, same: false });
 
     // A PHP backend writes an empty map as a list.
     const empty = wf();

@@ -110,8 +110,8 @@ FlowDrop ships with 8 beautifully designed node types:
 
 A bus is a path drawn on the canvas that carries many wires, to keep a busy workflow readable. Pick **Bus**
 in the toolbox on the left edge, draw it, then drop ports on it or plug it into a node with dynamic inputs.
-The workflow still holds ordinary port-to-port edges; the drawing is saved in `metadata.buses`, and an edge
-on a bus says so with `data.bus` and `data.line`. A backend must keep these members.
+The workflow still holds ordinary port-to-port edges. The whole drawing, with the list of wires a bus draws, is
+saved in `metadata.buses`, which a backend must keep. Without it the same workflow shows plain wires.
 
 | Where                                       | What                                                            |
 | ------------------------------------------- | --------------------------------------------------------------- |

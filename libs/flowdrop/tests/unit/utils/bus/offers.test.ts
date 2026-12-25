@@ -31,10 +31,10 @@ const start = () =>
         [0, 100]
       ],
       lines: {
-        title: 'read-output-title',
-        tags: 'read-output-tags',
-        summary: 'sum-output-summary',
-        gone: 'nobody-output-x'
+        title: { from: 'read-output-title' },
+        tags: { from: 'read-output-tags' },
+        summary: { from: 'sum-output-summary' },
+        gone: { from: 'nobody-output-x' }
       }
     }
   });
@@ -121,10 +121,12 @@ describe('busNear', () => {
 describe('lineWires', () => {
   it('looks through the cards a few times, however many wires the bus has', () => {
     const takers = Array.from({ length: 100 }, (_, i) => node(`m${i}`, { inputs: ['in'] }));
+    const buses = start().metadata.buses!;
+    buses.bus.lines!.title.to = takers.map((taker) => `${taker.id}-input-in`);
     const document = workflow(
       [...nodes(), ...takers],
-      takers.map((taker) => edge('read', 'title', taker.id, 'in', { bus: 'bus', line: 'title' })),
-      start().metadata!.buses
+      takers.map((taker) => edge('read', 'title', taker.id, 'in')),
+      buses
     );
     let reads = 0;
     const cards = new Proxy(document.nodes, {

@@ -121,14 +121,14 @@ describe('bus create', () => {
     expect(fd.history.canUndo()).toBe(false);
   });
 
-  it('refuses wires that are all on another bus', () => {
+  it('takes wires over from another bus', () => {
     open();
     run('bus create with b.1:two');
     expect(run('bus create with b.1:two')).toMatchObject({
-      ok: false,
-      error: expect.stringMatching(/Nothing to put on a new bus.*on bus 'Bus' already/)
+      ok: true,
+      message: expect.stringMatching(/with 1 output and 1 wire\. 1 wire came off bus 'Bus'\./)
     });
-    expect(buses()).toHaveLength(1);
+    expect(buses().map(({ lines }) => lines[0].to)).toEqual([[], ['d.1:more']]);
   });
 });
 
@@ -159,18 +159,21 @@ describe('bus put and take', () => {
     expect(buses()[0].lines).toContainEqual({ line: 'spare', from: 'a.1:spare', to: [] });
   });
 
-  it('does not move a wire from one bus to another', () => {
+  it('moves a wire from one bus to another, in one undo step', () => {
     open();
     run('bus create with b.1:two');
     run('bus create with a.1:one>c.1:in');
+    const before = now();
     expect(run('bus put a.1:one>c.1:in on bus')).toMatchObject({
-      ok: false,
-      error: expect.stringMatching(/on bus 'Bus 2' already/)
+      message: "Put 1 wire on bus 'Bus'. 1 wire came off bus 'Bus 2'."
     });
-    expect(run('bus put a.1:one on bus')).toMatchObject({
-      ok: true,
-      message: expect.stringMatching(/Put 1 wire on bus 'Bus'\. 1 wire left as it is/)
-    });
+    expect(now().edges).toEqual(before.edges);
+    expect(buses().map(({ lines }) => lines.find(({ line }) => line === 'one')?.to)).toEqual([
+      ['c.1:in'],
+      []
+    ]);
+    fd.historyBindings.undo();
+    expect(now().metadata.buses).toEqual(before.metadata.buses);
   });
 
   it('takes one wire off, or an output with its line', () => {
@@ -214,7 +217,7 @@ describe('bus plug, rename, delete and list', () => {
     run('bus delete Shared data');
     expect(run('bus')).toMatchObject({ message: 'No buses', data: { buses: [] } });
     expect(wires()).toEqual(connections);
-    expect(now().edges.some((e) => e.data?.bus)).toBe(false);
+    expect(now().metadata).not.toHaveProperty('buses');
   });
 
   it('changes nothing on a locked workflow', () => {

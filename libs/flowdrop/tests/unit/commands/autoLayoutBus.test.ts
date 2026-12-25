@@ -145,7 +145,7 @@ describe('layout auto with a bus', () => {
           const busId = `b${int(buses)}`;
           const wired = addBusLine(w, { busId, nodeId: from, portId: out });
           const line = Object.entries(readBuses(wired).get(busId)!.lines).find(
-            ([, handle]) => handle === `${from}-output-${out}`
+            ([, { from: handle }]) => handle === `${from}-output-${out}`
           )?.[0];
           w =
             line && next() < 0.7

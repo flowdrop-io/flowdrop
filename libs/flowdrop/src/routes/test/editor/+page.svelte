@@ -1628,20 +1628,12 @@
     position: { x: position[0], y: position[1] },
     data: { label: metadata.name, config, metadata }
   });
-  const busEdge = (
-    source: string,
-    output: string,
-    target: string,
-    input: string,
-    line?: string
-  ) => ({
+  const busEdge = (source: string, output: string, target: string, input: string) => ({
     id: `${source}-${output}-${target}-${input}`,
     source,
     target,
     sourceHandle: `${source}-output-${output}`,
-    targetHandle: `${target}-input-${input}`,
-    // The merge node is plugged in: its wires are in its cable.
-    ...(line && { data: { bus: 'article', line, ...(target === 'merge.1' && { cable: true }) } })
+    targetHandle: `${target}-input-${input}`
   });
   const busWorkflow: Workflow = {
     id: 'test-workflow-bus',
@@ -1725,13 +1717,13 @@
       )
     ],
     edges: [
-      busEdge('user.1', 'author', 'email.1', 'to', 'author'),
-      busEdge('read.1', 'title', 'email.1', 'subject', 'title'),
-      busEdge('read.1', 'title', 'merge.1', 'title', 'title'),
-      busEdge('read.1', 'body', 'merge.1', 'body', 'body'),
-      busEdge('user.1', 'author', 'merge.1', 'author', 'author'),
-      busEdge('tags.1', 'tags', 'merge.1', 'tags', 'tags'),
-      busEdge('sum.1', 'summary', 'save.1', 'summary', 'summary'),
+      busEdge('user.1', 'author', 'email.1', 'to'),
+      busEdge('read.1', 'title', 'email.1', 'subject'),
+      busEdge('read.1', 'title', 'merge.1', 'title'),
+      busEdge('read.1', 'body', 'merge.1', 'body'),
+      busEdge('user.1', 'author', 'merge.1', 'author'),
+      busEdge('tags.1', 'tags', 'merge.1', 'tags'),
+      busEdge('sum.1', 'summary', 'save.1', 'summary'),
       busEdge('merge.1', 'merged', 'sum.1', 'content'),
       busEdge('merge.1', 'merged', 'save.1', 'article')
     ],
@@ -1749,13 +1741,23 @@
             [960, 40]
           ],
           lines: {
-            title: 'read.1-output-title',
-            body: 'read.1-output-body',
-            author: 'user.1-output-author',
-            tags: 'tags.1-output-tags',
-            summary: 'sum.1-output-summary'
+            title: { from: 'read.1-output-title', to: ['email.1-input-subject'] },
+            body: { from: 'read.1-output-body' },
+            author: { from: 'user.1-output-author', to: ['email.1-input-to'] },
+            tags: { from: 'tags.1-output-tags' },
+            summary: { from: 'sum.1-output-summary', to: ['save.1-input-summary'] }
           },
-          plugs: ['merge.1']
+          plugs: [
+            {
+              node: 'merge.1',
+              inputs: {
+                title: 'merge.1-input-title',
+                body: 'merge.1-input-body',
+                author: 'merge.1-input-author',
+                tags: 'merge.1-input-tags'
+              }
+            }
+          ]
         }
       }
     }
@@ -1835,20 +1837,14 @@
       if (node.id === 'sum.1') return withPort(node, 'outputs', 'done');
       return node.id === 'save.1' ? withPort(node, 'inputs', 'go') : node;
     }),
-    edges: [
-      ...busWorkflow.edges.map((edge) => {
-        if (edge.id === 'read.1-title-merge.1-title') return edge;
-        const { data: _data, ...plain } = edge;
-        return plain;
-      }),
-      busEdge('sum.1', 'done', 'save.1', 'go')
-    ],
+    edges: [...busWorkflow.edges, busEdge('sum.1', 'done', 'save.1', 'go')],
     metadata: {
       ...busWorkflow.metadata,
       buses: {
         article: {
           ...busWorkflow.metadata.buses!.article,
-          lines: { title: 'read.1-output-title' }
+          lines: { title: { from: 'read.1-output-title' } },
+          plugs: [{ node: 'merge.1', inputs: { title: 'merge.1-input-title' } }]
         }
       }
     }
@@ -1925,7 +1921,7 @@
           }
         };
       }),
-      edges: [...workflow.edges, busEdge('step-248', 'value', 'step-250', 'value', 'first')],
+      edges: [...workflow.edges, busEdge('step-248', 'value', 'step-250', 'value')],
       metadata: {
         ...workflow.metadata!,
         buses: {
@@ -1935,7 +1931,10 @@
               [x, y + 220],
               [x + 1300, y + 220]
             ],
-            lines: { first: 'step-248-output-value', second: 'step-249-output-value' }
+            lines: {
+              first: { from: 'step-248-output-value', to: ['step-250-input-value'] },
+              second: { from: 'step-249-output-value' }
+            }
           }
         }
       }
@@ -1972,10 +1971,7 @@
       }),
       edges: [
         ...workflow.edges,
-        ...buses.map((bus) => ({
-          ...busEdge(bus.sources[0], 'value', bus.taker, 'value'),
-          data: { bus: bus.id, line: 'l0' }
-        }))
+        ...buses.map((bus) => busEdge(bus.sources[0], 'value', bus.taker, 'value'))
       ],
       metadata: {
         ...workflow.metadata!,
@@ -1989,7 +1985,13 @@
                 [x + 1300, y + 220 + i * 60]
               ] as Array<[number, number]>,
               lines: Object.fromEntries(
-                bus.sources.map((source, line) => [`l${line}`, `${source}-output-value`])
+                bus.sources.map((source, line) => [
+                  `l${line}`,
+                  {
+                    from: `${source}-output-value`,
+                    ...(line === 0 && { to: [`${bus.taker}-input-value`] })
+                  }
+                ])
               )
             }
           ])
