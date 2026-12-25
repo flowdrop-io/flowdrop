@@ -129,4 +129,20 @@ describe('bus entries of a wire', () => {
     const [both] = buildWireBusEntries(start(), [data.id, trigger.id], vi.fn());
     expect(both).toMatchObject({ disabled: false, hint: '1 stays: only data can go on a bus' });
   });
+
+  it('one wire with an unknown port stays, and does not take the menu away', () => {
+    const lost = edge('a', 'gone', 'b', 'in');
+    const doc = { ...start(), edges: [data, trigger, lost] };
+    const [mixed] = buildWireBusEntries(doc, [data.id, lost.id], vi.fn());
+    expect(mixed).toMatchObject({ disabled: false, hint: '1 stays: its port is not known' });
+    const [three] = buildWireBusEntries(doc, [data.id, trigger.id, lost.id], vi.fn());
+    expect(three).toMatchObject({
+      hint: '1 stays: only data can go on a bus · 1 stays: its port is not known'
+    });
+    const [none] = buildWireBusEntries(doc, [trigger.id, lost.id], vi.fn());
+    expect(none).toMatchObject({
+      disabled: true,
+      hint: 'Only data can go on a bus · Its port is not known'
+    });
+  });
 });

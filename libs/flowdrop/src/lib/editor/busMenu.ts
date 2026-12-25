@@ -8,7 +8,7 @@
 import type { CanvasMenuEntry } from '../components/CanvasContextMenu.svelte';
 import { defaultMessages } from '../messages/defaults.js';
 import type { Workflow } from '../types/index.js';
-import { checkLine, checkPlug, checkPutWire } from '../utils/bus/edits.js';
+import { checkLine, checkPlug, checkPutWire, type BusRefusal } from '../utils/bus/edits.js';
 import { readBuses, type ReadBus } from '../utils/bus/read.js';
 import { buildHandleId } from '../utils/handleIds.js';
 import { isTriggerEventInput } from '../utils/reservedPorts.js';
@@ -89,24 +89,31 @@ export function buildWireBusEntries(
   put: (busId: string, edgeIds: string[]) => void,
   messages: BusMessages = defaultMessages.bus
 ): CanvasMenuEntry[] {
+  const reason = (refusal: BusRefusal) =>
+    refusal === 'event-input'
+      ? messages.eventInput
+      : refusal === 'unknown-port'
+        ? messages.portUnknown
+        : messages.dataOnly;
   return named(readBuses(workflow), messages).flatMap(({ id, name }): CanvasMenuEntry[] => {
-    const refusals = edgeIds.map((edgeId) => checkPutWire(workflow, { busId: id, edgeId }));
-    const refused = refusals.filter((refusal) => refusal !== null);
-    // A wire of a node whose type is not known: there is nothing to say about it.
-    if (refused.includes('unknown-port')) return [];
+    const refused = edgeIds.flatMap(
+      (edgeId) => checkPutWire(workflow, { busId: id, edgeId }) ?? []
+    );
     const none = refused.length === edgeIds.length;
-    const why =
-      refused[0] === 'event-input'
-        ? messages.eventInput
-        : refused.length
-          ? messages.dataOnly
-          : undefined;
+    // Only wires of nodes whose type is not known: there is nothing to say about them.
+    if (none && refused.every((refusal) => refusal === 'unknown-port')) return [];
+    // How many wires stay, for each reason.
+    const stay = new Map<string, number>();
+    for (const why of refused.map(reason)) stay.set(why, (stay.get(why) ?? 0) + 1);
+    const hint = [...stay]
+      .map(([why, count]) => (none ? why : messages.wiresStay({ count, why })))
+      .join(' · ');
     return [
       {
         id: `bus-put-${id}`,
         icon: 'mdi:call-merge',
         label: messages.putOnBus({ name }),
-        hint: why && !none ? messages.wiresStay({ count: refused.length, why }) : why,
+        hint: hint || undefined,
         disabled: none,
         run: () => put(id, edgeIds)
       }

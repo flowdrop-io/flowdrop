@@ -368,6 +368,7 @@ export const defaultMessages = {
     dataOnly: 'Only data can go on a bus',
     dataOnlyBody: 'Wire trigger and tool outputs from port to port.',
     eventInput: 'This input only takes a trigger',
+    portUnknown: 'Its port is not known',
     // The list an input dropped on a bus opens.
     takeTitle: (p: { port: string }) => `Take which line for ${p.port}?`,
     noLines: 'No lines yet.',
