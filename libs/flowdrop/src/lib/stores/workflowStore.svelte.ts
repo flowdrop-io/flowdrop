@@ -139,7 +139,8 @@ function hasWorkflowDataChanged(
     // Which bus and line a wire runs through is saved with it.
     if (
       currentEdge.data?.bus !== newEdge.data?.bus ||
-      currentEdge.data?.line !== newEdge.data?.line
+      currentEdge.data?.line !== newEdge.data?.line ||
+      currentEdge.data?.cable !== newEdge.data?.cable
     )
       return true;
   }

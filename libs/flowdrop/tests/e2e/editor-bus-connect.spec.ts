@@ -280,6 +280,23 @@ test('a click on a wire or its point removes that wire', async ({ page }) => {
   await expect(page.getByTestId('bus-count')).toHaveText('3 lines');
 });
 
+test('an input of a plugged card put on the bus gets its own wire', async ({ page }) => {
+  await gotoEditor(page, 'bus');
+  await page.getByRole('button', { name: /^Merge takes/ }).click();
+  await item(page, 'Take off the bus').click();
+  await expect(page.getByTestId('bus-cable')).toHaveCount(0);
+  await dropPort(page, 'merge.1-input-body', [420, 340]);
+  await item(page, /^body /).click();
+  await expect(wire(page, 'merge.1-input-body')).toHaveCount(1);
+  await expect(page.getByTestId('bus-cable')).toHaveCount(0);
+
+  // Plugging in adds the lines that are left, and leaves that wire alone.
+  await grip(page, 'merge.1').click();
+  await clickAt(page, [420, 340]);
+  await expect(page.getByTestId('bus-count')).toHaveText('3 lines');
+  await expect(wire(page, 'merge.1-input-body')).toHaveCount(1);
+});
+
 test('a plugged card, deleted, takes its cable with it', async ({ page }) => {
   await gotoEditor(page, 'bus');
   await node(page, 'merge.1').click({ position: { x: 100, y: 20 } });

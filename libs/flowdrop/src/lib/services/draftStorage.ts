@@ -424,7 +424,8 @@ export function draftFingerprint(workflow: Workflow): string {
       sourceHandle: e.sourceHandle,
       targetHandle: e.targetHandle,
       bus: e.data?.bus,
-      line: e.data?.line
+      line: e.data?.line,
+      cable: e.data?.cable
     })),
     buses: workflow.metadata?.buses,
     interface: workflow.interface,

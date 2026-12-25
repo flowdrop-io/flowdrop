@@ -11,7 +11,14 @@ import { buildHandleId, extractPortId } from '../handleIds.js';
 import { closesLoop } from './loop.js';
 import { busInputName } from './names.js';
 import { nearestOnPath } from './path.js';
-import { busPorts, edgeBus, isCableEdge, outputNode, readBuses } from './read.js';
+import {
+  busPorts,
+  edgeBus,
+  feedsDynamicInput,
+  isCableEdge,
+  outputNode,
+  readBuses
+} from './read.js';
 
 /** A line of a bus and where it comes from. */
 export interface BusLine {
@@ -44,33 +51,28 @@ export function lineLoops(workflow: Workflow, item: BusLine, nodeId: string): bo
   );
 }
 
-/** The lines the node gets through its cable from this bus. */
-function cableLines(workflow: Workflow, busId: string, nodeId: string): Set<string> {
-  const buses = readBuses(workflow);
-  const bus = buses.get(busId);
-  return new Set(
-    workflow.edges.flatMap((edge) => {
-      const on = edgeBus(edge, buses);
-      return bus &&
-        on?.bus === busId &&
-        edge.target === nodeId &&
-        isCableEdge(edge, bus, workflow.nodes)
-        ? [on.line]
-        : [];
-    })
-  );
-}
-
-/** A plugged node's view of its bus: the lines in its cable, and the others. */
+/**
+ * A plugged node's view of its bus: the lines in its cable, and the ones it could
+ * still take. A line that a dynamic input takes by its own wire is in neither.
+ */
 export function plugOffers(
   workflow: Workflow,
   busId: string,
   nodeId: string
 ): { taken: BusLine[]; others: Array<BusLine & { loops: boolean }> } {
-  const fed = cableLines(workflow, busId, nodeId);
+  const buses = readBuses(workflow);
+  const bus = buses.get(busId);
+  const cable = new Set<string>();
+  const fed = new Set<string>();
+  for (const edge of workflow.edges) {
+    const on = edge.target === nodeId && edgeBus(edge, buses);
+    if (!bus || !on || on.bus !== busId) continue;
+    if (isCableEdge(edge, bus, workflow.nodes)) cable.add(on.line);
+    if (feedsDynamicInput(edge, workflow.nodes)) fed.add(on.line);
+  }
   const lines = busLines(workflow, busId);
   return {
-    taken: lines.filter((item) => fed.has(item.line)),
+    taken: lines.filter((item) => cable.has(item.line)),
     others: lines
       .filter((item) => !fed.has(item.line))
       .map((item) => ({ ...item, loops: lineLoops(workflow, item, nodeId) }))

@@ -56,7 +56,7 @@ function busDrawing(workflow: Workflow): string {
   const buses = Object.entries(workflow.metadata?.buses ?? {});
   const wires = (workflow.edges ?? [])
     .filter((e) => e.data?.bus !== undefined)
-    .map((e) => stable([edgeKey(e), e.data?.bus, e.data?.line]))
+    .map((e) => stable([edgeKey(e), e.data?.bus, e.data?.line, e.data?.cable]))
     .sort();
   return stable([Object.fromEntries(buses), wires]);
 }

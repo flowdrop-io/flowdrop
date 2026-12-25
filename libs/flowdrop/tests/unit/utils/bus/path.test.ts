@@ -193,6 +193,29 @@ describe('routing', () => {
     expect(route.points[0]).toEqual([100, 50]);
   });
 
+  it('keeps the wires of a card off its cable', () => {
+    // A level bus below the card: the cable and the wires all go left and down.
+    const level: BusPoint[] = [
+      [0, 400],
+      [600, 400]
+    ];
+    const at = (key: string, y: number, cable?: true): BusEndpoint => ({
+      key,
+      nodeId: 'm',
+      port: [300, y],
+      direction: 'input',
+      ...(cable && { cable })
+    });
+    const ends = [at('a', 60), at('b', 100), at('c', 140), at('plug', 20, true)];
+    const card = { nodeId: 'm', x: 300, y: 0, width: 200, height: 180 };
+    const routes = routeBus(level, ends, [card]);
+    const down = routes.get('plug')!.at[0];
+    for (const key of ['a', 'b', 'c']) {
+      const xs = routes.get(key)!.points.map(([x]) => x);
+      expect(Math.min(...xs)).toBeGreaterThan(down + 9);
+    }
+  });
+
   it('gives every endpoint a route', () => {
     const ends: BusEndpoint[] = [
       source,

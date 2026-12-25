@@ -176,9 +176,10 @@
     const after = fd.workflow.current ?? before;
     if (!changed) {
       const empty = busLines(after, busId).length === 0;
+      const left = plugOffers(after, busId, nodeId).others.length;
       return void showInfo({
         title: msg.nothingToPlug,
-        body: empty ? `${msg.noLines} ${msg.noLinesHint}` : msg.allLoop
+        body: empty ? `${msg.noLines} ${msg.noLinesHint}` : left ? msg.allLoop : msg.allTaken
       });
     }
     const { plugged, loops, config } = plugReport(before, after, busId, nodeId);

@@ -17,7 +17,8 @@ import {
   takeWiresOffBus,
   unplugBus
 } from '$lib/utils/bus/edits.js';
-import { readBuses } from '$lib/utils/bus/read.js';
+import { plugOffers } from '$lib/utils/bus/offers.js';
+import { busAttachments, readBuses } from '$lib/utils/bus/read.js';
 import { reconcileBuses } from '$lib/utils/bus/reconcile.js';
 import type { Workflow } from '$lib/types/index.js';
 import { edge, sketch, withBus } from './fixtures.js';
@@ -699,12 +700,56 @@ describe('wires that are there already', () => {
     expect(put(two, [title.id], 'b2')).toBe(two);
   });
 
-  it('a wire into a dynamic input of a plugged card joins the cable', () => {
-    const plugged = plugBus(withBus(), { busId: 'bus', nodeId: 'merge.1', lines: ['body'] });
-    const wire = edge('read.1', 'title', 'merge.1', 'body');
-    const next = put({ ...plugged, edges: [...plugged.edges, wire] }, [wire.id]);
-    expect(next.nodes).toBe(plugged.nodes);
-    expect(bus(next).plugs).toEqual(['merge.1']);
+  describe('a wire into a dynamic input of a plugged card', () => {
+    const args = { busId: 'bus', nodeId: 'merge.1' };
+    const wire = edge('read.1', 'title', 'merge.1', 'mine');
+    const mine = { name: 'mine', dataType: 'string' };
+    /** The merge node takes body through its cable, and title by a wire of its own. */
+    const both = () => {
+      const document = withBus();
+      document.nodes[2].data.config.dynamicInputs = [mine];
+      const plugged = plugBus(document, { ...args, lines: ['body'] });
+      return put({ ...plugged, edges: [...plugged.edges, wire] }, [wire.id]);
+    };
+    const kinds = (w: Workflow) =>
+      busAttachments(w, 'bus', bus(w)).flatMap((a) => (a.kind === 'line' ? [] : [a.for]));
+
+    it('gets its own way to the bus, not the cable', () => {
+      expect(both().edges.at(-1)!.data).toEqual({ bus: 'bus', line: 'title' });
+      expect(kinds(both())).toEqual(['merge.1-input-mine', 'merge.1']);
+      const { taken, others } = plugOffers(both(), 'bus', 'merge.1');
+      expect(taken.map((item) => item.line)).toEqual(['body']);
+      expect(others.map((item) => item.line)).toEqual(['author']);
+    });
+
+    it('stays when the cable is unplugged', () => {
+      const out = unplugBus(both(), args);
+      expect(out.edges.map((e) => [e.id, e.data])).toEqual([
+        [wire.id, { bus: 'bus', line: 'title' }]
+      ]);
+      expect(inputs(out, 'merge.1')).toEqual([mine]);
+      expect(kinds(out)).toEqual(['merge.1-input-mine']);
+    });
+
+    it('is not doubled or taken over by plugging in later', () => {
+      const all = plugBus(unplugBus(both(), args), args);
+      expect(all.edges.map((e) => [e.data?.line, e.data?.cable])).toEqual([
+        ['title', undefined],
+        ['body', true],
+        ['author', true]
+      ]);
+      const alone = { ...unplugBus(both(), args) };
+      expect(plugBus(alone, { ...args, lines: ['title'] })).toBe(alone);
+    });
+
+    it('is its own again after coming off a cable and going back on', () => {
+      const document = both();
+      const [first] = document.edges;
+      expect(first.data).toMatchObject({ line: 'body', cable: true });
+      const off = takeWiresOffBus(document, { edgeIds: [first.id] });
+      expect(off.edges[0].data).not.toHaveProperty('cable');
+      expect(put(off, [first.id]).edges[0].data).not.toHaveProperty('cable');
+    });
   });
 
   it('takes them off: the edges are as before, the lines stay', () => {

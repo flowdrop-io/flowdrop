@@ -43,7 +43,7 @@ export interface StandardEdge {
   sourceHandle?: string;
   targetHandle?: string;
   /** The drawn bus and line the edge runs through, if any. */
-  data?: { bus?: string; line?: string };
+  data?: { bus?: string; line?: string; cable?: boolean };
 }
 
 /**
@@ -68,7 +68,15 @@ export interface StandardWorkflow {
 
 /** The members of an edge's data that the drawn bus needs, as a spreadable patch. */
 function busData(data: StandardEdge['data']): Pick<StandardEdge, 'data'> {
-  return data?.bus === undefined ? {} : { data: { bus: data.bus, line: data.line } };
+  return data?.bus === undefined
+    ? {}
+    : {
+        data: {
+          bus: data.bus,
+          line: data.line,
+          ...(data.cable !== undefined && { cable: data.cable })
+        }
+      };
 }
 
 /**

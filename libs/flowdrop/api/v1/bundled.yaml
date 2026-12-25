@@ -4512,6 +4512,12 @@ components:
             line:
               type: string
               description: Name of the line of that bus the edge takes. Drawing only.
+            cable:
+              type: boolean
+              description: |
+                True when the edge was made by plugging the bus into its target, and is
+                drawn in that node's cable. Without it the edge has its own wire to the
+                bus. Drawing only.
       required:
         - id
         - source

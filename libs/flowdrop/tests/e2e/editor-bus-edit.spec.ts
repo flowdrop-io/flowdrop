@@ -343,6 +343,7 @@ test.describe('Editing a bus', () => {
           const data = { ...edge.data };
           delete data.bus;
           delete data.line;
+          delete data.cable;
           const rest = { ...edge, data };
           if (Object.keys(data).length === 0) delete (rest as { data?: unknown }).data;
           return rest;

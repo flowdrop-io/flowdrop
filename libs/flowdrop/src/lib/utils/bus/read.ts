@@ -151,15 +151,22 @@ export function outputNode(
 }
 
 /**
- * Whether an edge of a bus is part of its target's cable: the target is plugged
- * in and the edge feeds one of its dynamic inputs.
+ * Whether an edge of a bus is part of its target's cable: plugging in made it,
+ * the target is plugged in and the edge feeds one of its dynamic inputs. A wire
+ * that was connected by itself has its own way to the bus.
  */
 export function isCableEdge(
   edge: WorkflowEdge,
   bus: ReadBus,
   nodes: readonly WorkflowNode[]
 ): boolean {
-  if (!bus.plugs.includes(edge.target)) return false;
+  return (
+    edge.data?.cable === true && bus.plugs.includes(edge.target) && feedsDynamicInput(edge, nodes)
+  );
+}
+
+/** Whether an edge ends at a dynamic input its target has. */
+export function feedsDynamicInput(edge: WorkflowEdge, nodes: readonly WorkflowNode[]): boolean {
   const node = nodes.find((candidate) => candidate.id === edge.target);
   if (!node) return false;
   return dynamicInputs(node).some(

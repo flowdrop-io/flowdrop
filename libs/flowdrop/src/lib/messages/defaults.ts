@@ -401,6 +401,7 @@ export const defaultMessages = {
       p.count === 1 ? 'Plugged in 1 line' : `Plugged in ${p.count} lines`,
     nothingToPlug: 'Nothing to plug in',
     allLoop: 'Every line on the bus would loop.',
+    allTaken: 'Every line has its own wire to this node already.',
     leftOut: (p: { lines: string }) => `Left out, would loop: ${p.lines}.`,
     configSet: (p: { label: string; value: string }) => `${p.label} set to ${p.value}.`,
     listTitle: (p: { node: string }) => `Lines for ${p.node}`,

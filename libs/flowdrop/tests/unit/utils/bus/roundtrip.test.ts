@@ -8,7 +8,7 @@ import { withBus } from './fixtures.js';
 
 const plugged = () => plugBus(withBus(), { busId: 'bus', nodeId: 'merge.1' });
 const data = (workflow: { edges: Workflow['edges'] }) =>
-  workflow.edges.map((e) => [e.data?.bus, e.data?.line]);
+  workflow.edges.map((e) => [e.data?.bus, e.data?.line, e.data?.cable]);
 
 describe('buses survive', () => {
   afterEach(() => vi.restoreAllMocks());

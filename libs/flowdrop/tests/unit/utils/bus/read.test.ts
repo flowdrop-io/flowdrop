@@ -107,16 +107,19 @@ describe('handles', () => {
       config: { dynamicInputs: [{ name: 'title', dataType: 'string' }] }
     });
     const data = { bus: 'bus', line: 'title' };
-    const cable = edge('a', 'title', 'm.1', 'title', data);
+    const cable = edge('a', 'title', 'm.1', 'title', { ...data, cable: true });
+    const alone = { ...edge('a', 'title', 'm.1', 'title', data), id: 'alone' };
     const tap = edge('a', 'title', 'm.1', 'still', data);
-    const document = workflow([node('a', { outputs: ['title'] }), merge], [cable, tap], {
+    const document = workflow([node('a', { outputs: ['title'] }), merge], [cable, alone, tap], {
       bus: { label: '', path, lines: { title: 'a-output-title' }, plugs: ['m.1'] }
     });
     const bus = readBuses(document).get('bus')!;
     expect(isCableEdge(cable, bus, document.nodes)).toBe(true);
+    expect(isCableEdge(alone, bus, document.nodes)).toBe(false);
     expect(isCableEdge(tap, bus, document.nodes)).toBe(false);
     expect(busAttachments(document, 'bus', bus).map((a) => [a.kind, a.for])).toEqual([
       ['line', 'a-output-title'],
+      ['tap', 'm.1-input-title'],
       ['tap', 'm.1-input-still'],
       ['plug', 'm.1']
     ]);

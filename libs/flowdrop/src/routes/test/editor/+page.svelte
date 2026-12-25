@@ -1640,7 +1640,8 @@
     target,
     sourceHandle: `${source}-output-${output}`,
     targetHandle: `${target}-input-${input}`,
-    ...(line && { data: { bus: 'article', line } })
+    // The merge node is plugged in: its wires are in its cable.
+    ...(line && { data: { bus: 'article', line, ...(target === 'merge.1' && { cable: true }) } })
   });
   const busWorkflow: Workflow = {
     id: 'test-workflow-bus',

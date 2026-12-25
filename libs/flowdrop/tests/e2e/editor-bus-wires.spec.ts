@@ -71,7 +71,8 @@ async function pick(page: Page, ...ids: string[]): Promise<void> {
 function wires(saved: Saved) {
   const on: Record<string, string> = {};
   const rest = (saved.edges as Array<Saved['edges'][number] & { id: string }>).map((entry) => {
-    const { bus, line, ...data } = (entry.data ?? {}) as Record<string, string>;
+    // Which bus, line and cable an edge is drawn in; the rest is the wire itself.
+    const { bus, line, cable: _cable, ...data } = (entry.data ?? {}) as Record<string, string>;
     if (bus) on[entry.id] = `${bus}.${line}`;
     const { data: _data, ...other } = entry;
     return Object.keys(data).length ? { ...other, data } : other;
@@ -167,26 +168,36 @@ test('a selected wire that went on the bus is not deleted by Backspace', async (
   expect(Object.keys(wires(await save(page)).on)).toHaveLength(3);
 });
 
-test('a wire into the plugged card joins its cable, and comes off with it', async ({ page }) => {
+test('a wire into the plugged card goes to the bus, not to its cable', async ({ page }) => {
   await gotoEditor(page, 'bus-wires');
   const before = wires(await save(page));
-  await expect(count(page)).toHaveText('1 line');
+  await expect(count(page)).toHaveText(/^1 line/);
 
   await rightClick(page, BODY);
   await item(page, 'Put on bus').click();
-  await expect(count(page)).toHaveText('2 lines');
-  await expect(tap(page, 'merge.1-input-body')).toHaveCount(0);
+  await expect(edge(page, BODY)).toHaveCount(0);
+  await expect(tap(page, 'merge.1-input-body')).toHaveCount(1);
+  await expect(count(page)).toHaveText(/^1 line/);
   const on = wires(await save(page));
   expect(on.on).toEqual({ ...START, [BODY]: 'article.body' });
   expect(on.rest).toEqual(before.rest);
 
+  // Unplugging takes the cable's own wire and leaves this one on the bus.
+  page.on('dialog', (dialog) => void dialog.accept());
+  await count(page).click();
+  await item(page, 'Unplug').click();
+  await expect(page.getByTestId('bus-cable')).toHaveCount(0);
+  await expect(tap(page, 'merge.1-input-body')).toHaveCount(1);
+  expect(wires(await save(page)).on).toEqual({ [BODY]: 'article.body' });
+  await undo(page);
+  await expect(page.getByTestId('bus-cable')).toHaveCount(1);
+
+  // The cable's wires can still come off as plain ones.
   await count(page).click();
   await item(page, 'Take off the bus').click();
-  await expect(edge(page, BODY)).toHaveCount(1);
+  await expect(edge(page, 'read.1-title-merge.1-title')).toHaveCount(1);
+  await expect(tap(page, 'merge.1-input-body')).toHaveCount(1);
   await expect(count(page)).toHaveCount(0);
-  const off = wires(await save(page));
-  expect(off.on).toEqual({});
-  expect(off.rest).toEqual(before.rest);
 });
 
 test('asks which bus when there are two', async ({ page }) => {

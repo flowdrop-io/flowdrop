@@ -1538,6 +1538,8 @@ export interface WorkflowEdge extends Edge {
     bus?: string;
     /** The line of that bus the edge takes. Drawing only. */
     line?: string;
+    /** The edge was made by plugging the bus in, and is drawn in the node's cable. Drawing only. */
+    cable?: boolean;
   };
 }
 
