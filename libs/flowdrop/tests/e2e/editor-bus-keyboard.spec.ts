@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { gotoEditor } from './helpers/editor-helpers';
-import { echoSaves, PATH, save, savedDocument, sketch } from './helpers/bus-helpers';
+import { echoSaves, mergeWires, PATH, save, savedDocument, sketch } from './helpers/bus-helpers';
 import type { Point } from './helpers/bus-helpers';
 
 const bus = (page: Page) => page.getByTestId('bus');
@@ -155,7 +155,7 @@ test('the whole sketch by keyboard: the same saved wires as with the pointer', a
 
   await nodeMenu(page, 'merge.1');
   await choose(page, 'Plug into bus');
-  await expect(page.getByTestId('bus-count')).toHaveText('4 lines');
+  await expect(mergeWires(page)).toHaveCount(4);
 
   await portMenu(page, 'sum.1-output-summary');
   await choose(page, 'Put on bus');
@@ -171,7 +171,7 @@ test('the whole sketch by keyboard: the same saved wires as with the pointer', a
   await expect(bus(page)).toHaveCount(0);
   expect(savedDocument(await saveByKey(page))).toEqual(before);
   for (let i = 0; i < 10; i++) await redo(page);
-  await expect(page.getByTestId('bus-count')).toHaveText('4 lines');
+  await expect(mergeWires(page)).toHaveCount(4);
   expect(savedDocument(await saveByKey(page))).toEqual(expected);
 });
 
@@ -369,7 +369,7 @@ test('More closes the list it opened', async ({ page }) => {
 
 test('a read-only bus is still read out', async ({ page }) => {
   await page.goto('/test/editor?workflow=bus&mode=readonly');
-  await expect(wires(page)).toHaveCount(8);
+  await expect(wires(page)).toHaveCount(12);
   await expect(busName(page)).toHaveRole('group');
   await expect(busName(page)).toHaveAccessibleDescription(/^Lines: title: from Read article/);
   await busName(page).focus();

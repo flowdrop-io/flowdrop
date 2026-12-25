@@ -87,11 +87,11 @@ describe('what a bus connects', () => {
     expect(line.targets.map((target) => `${target.node.id}.${target.port}`)).toEqual(['m.value']);
   });
 
-  it('counts beside a cable only the lines it could still take', () => {
+  it('counts only the lines a plugged node could still take', () => {
     let doc = addBus(base(), { busId: 'x', label: 'One', path });
     doc = addBusLine(doc, { busId: 'x', nodeId: 'a', portId: 'value' });
     doc = plugBus(doc, { busId: 'x', nodeId: 'm' });
-    const spare = () => busScenes(doc)[0].ends.find((end) => end.kind === 'plug')?.spare;
+    const spare = () => busScenes(doc)[0].plugs[0].spare;
     // The merge node's own output would loop: listed, not counted.
     doc = addBusLine(doc, { busId: 'x', nodeId: 'm', portId: 'merged' });
     expect(spare()).toBe(0);

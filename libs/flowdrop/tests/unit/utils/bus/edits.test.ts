@@ -441,25 +441,36 @@ describe('following a node swap', () => {
       busId: 'bus',
       pins: [
         { for: 'read.1-output-title', at: [290, 100] },
-        { for: 'merge.1', at: [290, 200] }
+        { for: 'merge.1-input-title', at: [290, 200] }
       ]
     });
-    const mapping = (oldPortId: string, newPortId: string) => ({
+    const mapping = (
+      oldPortId: string,
+      newPortId: string,
+      direction: 'input' | 'output' = 'output'
+    ) => ({
       oldHandleId: '',
       newHandleId: '',
       oldPortId,
       newPortId,
-      direction: 'output' as const
+      direction
     });
     let next = followBusSwap(start, {
       oldNodeId: 'read.1',
       newNodeId: 'fetch.1',
       portMappings: [mapping('title', 'heading')]
     });
-    next = followBusSwap(next, { oldNodeId: 'merge.1', newNodeId: 'join.1', portMappings: [] });
+    next = followBusSwap(next, {
+      oldNodeId: 'merge.1',
+      newNodeId: 'join.1',
+      portMappings: [mapping('title', 'name', 'input')]
+    });
     expect(bus(next).lines.title).toBe('fetch.1-output-heading');
     expect(bus(next).plugs).toEqual(['join.1']);
-    expect(bus(next).pins.map((p) => p.for)).toEqual(['fetch.1-output-heading', 'join.1']);
+    expect(bus(next).pins.map((p) => p.for)).toEqual([
+      'fetch.1-output-heading',
+      'join.1-input-name'
+    ]);
     expect(next.edges).toBe(start.edges);
     expect(followBusSwap(next, { oldNodeId: 'x', newNodeId: 'y', portMappings: [] })).toBe(next);
   });
@@ -699,7 +710,7 @@ describe('wires that are there already', () => {
     expect(put(two, [title.id], 'b2')).toBe(two);
   });
 
-  it('a wire into a dynamic input of a plugged card joins the cable', () => {
+  it('a wire into a dynamic input of a plugged card joins the plug', () => {
     const plugged = plugBus(withBus(), { busId: 'bus', nodeId: 'merge.1', lines: ['body'] });
     const wire = edge('read.1', 'title', 'merge.1', 'body');
     const next = put({ ...plugged, edges: [...plugged.edges, wire] }, [wire.id]);

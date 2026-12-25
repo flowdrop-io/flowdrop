@@ -25,9 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     card off the bus too.
   - Wires that are there already can go on too: right-click a wire (or press Shift+F10 on it) and choose
     "Put on bus"; with several wires selected, all that can go on do, and the menu says how many stay and why.
-    "Take off the bus", on the menu of a wire at the bus or of a cable, makes plain wires of them again. It is
+    "Take off the bus", on the menu of a wire at the bus, makes a plain wire of it again. It is
     the same edge throughout.
-  - A cable splits up in front of its card, so every input it feeds shows its wire.
+  - Every input that takes a line has its own wire to the bus, so removing one leaves the others. A plugged-in
+    card shows a button when the bus has a line it does not take yet.
   - A button beside the zoom controls switches the canvas between buses and the plain wires they stand for. It
     changes the view only, also on a read-only canvas and in Test mode, and shows while the workflow has a bus.
   - Ends and straight pieces can be moved, wire points pinned, the bus renamed or deleted (its wires stay).

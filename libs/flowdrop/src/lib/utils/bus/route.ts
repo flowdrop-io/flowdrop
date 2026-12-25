@@ -27,8 +27,6 @@ export interface BusEndpoint {
   port: BusPoint;
   /** An output leaves its card to the right, anything else to the left. */
   direction: 'input' | 'output';
-  /** A cable is routed before the single wires. */
-  cable?: boolean;
   pin?: BusPoint;
 }
 
@@ -95,7 +93,7 @@ export function routeBus(
   const used = new Set<string>();
   let bent = 0;
 
-  for (const end of [...endpoints].sort((a, b) => Number(!!b.cable) - Number(!!a.cable))) {
+  for (const end of endpoints) {
     const out = end.direction === 'output';
     const lead = LEAD + (bent % STAGGER_STEPS) * STAGGER;
     let route: BusRoute | undefined;

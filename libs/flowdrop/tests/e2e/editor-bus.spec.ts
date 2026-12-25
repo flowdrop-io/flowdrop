@@ -2,12 +2,13 @@
  * E2E Test: the drawn bus on the canvas.
  *
  * `?workflow=bus` has a bus with four line sources on three cards and one on
- * the Summarise node, a merge node plugged in by one cable, two taps into Send
+ * the Summarise node, a plugged-in merge node, two taps into Send
  * email, a result taken off again by Save article, and two plain wires.
  */
 
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { mergeWires } from './helpers/bus-helpers';
 import { gotoEditor } from './helpers/editor-helpers';
 import { stubRuns } from './helpers/runs-stub';
 
@@ -52,17 +53,16 @@ test.describe('Drawn bus', () => {
     });
   });
 
-  test('draws the path, its name, a wire for every source and tap, and one cable', async ({
+  test('draws the path, its name, and a wire for every source and every input', async ({
     page
   }) => {
     await gotoEditor(page, 'bus');
 
     await expect(page.getByTestId('bus-path')).toHaveCount(1);
     await expect(page.getByTestId('bus-name')).toHaveText('Article fields');
-    // Five line sources and three taps (email twice, save once).
-    await expect(page.getByTestId('bus-wire')).toHaveCount(8);
-    await expect(page.getByTestId('bus-cable')).toHaveCount(1);
-    await expect(page.getByTestId('bus-count')).toHaveText('4 lines');
+    // Five line sources and seven inputs (merge four, email twice, save once).
+    await expect(page.getByTestId('bus-wire')).toHaveCount(12);
+    await expect(mergeWires(page)).toHaveCount(4);
     // Named only where the port is called something else.
     await expect(page.getByTestId('bus-line-name')).toHaveText(['author', 'title']);
   });
@@ -147,11 +147,11 @@ test.describe('Drawn bus', () => {
 
     await expect(node(page, 'read.1')).toHaveCount(0);
     await expect(wire(page, 'read.1-output-title')).toHaveCount(0);
-    await expect(page.getByTestId('bus-count')).toHaveText('2 lines');
+    await expect(mergeWires(page)).toHaveCount(2);
 
     await page.keyboard.press('ControlOrMeta+z');
     await expect(wire(page, 'read.1-output-title')).toHaveCount(1);
-    await expect(page.getByTestId('bus-count')).toHaveText('4 lines');
+    await expect(mergeWires(page)).toHaveCount(4);
     await expect(edges(page)).toHaveCount(PLAIN);
     const saved = await savedEdges(page);
     expect(saved).toHaveLength(EDGES);
@@ -165,8 +165,7 @@ test.describe('Drawn bus', () => {
   ]) {
     test(`is drawn in ${name}`, async ({ page }) => {
       await page.goto(`/test/editor?workflow=bus&${query}`);
-      await expect(page.getByTestId('bus-wire')).toHaveCount(8);
-      await expect(page.getByTestId('bus-cable')).toHaveCount(1);
+      await expect(page.getByTestId('bus-wire')).toHaveCount(12);
       await expect(edges(page)).toHaveCount(PLAIN);
     });
   }
@@ -193,6 +192,6 @@ test.describe('Drawn bus', () => {
     await expect(wire(page, 'read.1-output-title')).toHaveAttribute('data-hot', 'true');
     await expect(wire(page, 'email.1-input-subject')).toHaveAttribute('data-hot', 'true');
     await expect(wire(page, 'read.1-output-body')).not.toHaveAttribute('data-hot');
-    await expect(page.getByTestId('bus-cable')).not.toHaveAttribute('data-hot');
+    await expect(wire(page, 'merge.1-input-title')).not.toHaveAttribute('data-hot');
   });
 });

@@ -14,7 +14,7 @@ export type BusGrab =
   | { kind: 'end'; end: 0 | 1 }
   /** The straight piece from point `index` to the next. */
   | { kind: 'piece'; index: number }
-  /** Where the wire of a port (or a node's cable) meets the bus. */
+  /** Where the wire of a port meets the bus. */
   | { kind: 'pin'; for: string };
 
 export interface BusShape {

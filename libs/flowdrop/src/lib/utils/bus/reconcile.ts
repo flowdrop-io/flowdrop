@@ -10,7 +10,7 @@ import {
   busAttachments,
   busPorts,
   edgeBus,
-  isCableEdge,
+  isPlugEdge,
   isPin,
   outputNode,
   readBus,
@@ -59,10 +59,10 @@ function reconcileBus(
   }
 
   const buses = new Map([[id, next]]);
-  // The nodes that take the bus through their cable; a separate wire does not count.
+  // The nodes that take the bus through a dynamic input; any other wire does not count.
   const fed = new Set(
     workflow.edges
-      .filter((edge) => edgeBus(edge, buses) && isCableEdge(edge, next, workflow.nodes))
+      .filter((edge) => edgeBus(edge, buses) && isPlugEdge(edge, next, workflow.nodes))
       .map((edge) => edge.target)
   );
   const nodeIds = new Set(workflow.nodes.map((node) => node.id));

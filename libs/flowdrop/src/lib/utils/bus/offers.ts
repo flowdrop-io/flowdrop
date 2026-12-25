@@ -11,7 +11,7 @@ import { buildHandleId, extractPortId } from '../handleIds.js';
 import { closesLoop } from './loop.js';
 import { busInputName } from './names.js';
 import { nearestOnPath } from './path.js';
-import { busPorts, edgeBus, isCableEdge, outputNode, readBuses } from './read.js';
+import { busPorts, edgeBus, isPlugEdge, outputNode, readBuses } from './read.js';
 
 /** A line of a bus and where it comes from. */
 export interface BusLine {
@@ -44,8 +44,8 @@ export function lineLoops(workflow: Workflow, item: BusLine, nodeId: string): bo
   );
 }
 
-/** The lines the node gets through its cable from this bus. */
-function cableLines(workflow: Workflow, busId: string, nodeId: string): Set<string> {
+/** The lines the node gets from this bus through its dynamic inputs. */
+function plugLines(workflow: Workflow, busId: string, nodeId: string): Set<string> {
   const buses = readBuses(workflow);
   const bus = buses.get(busId);
   return new Set(
@@ -54,20 +54,20 @@ function cableLines(workflow: Workflow, busId: string, nodeId: string): Set<stri
       return bus &&
         on?.bus === busId &&
         edge.target === nodeId &&
-        isCableEdge(edge, bus, workflow.nodes)
+        isPlugEdge(edge, bus, workflow.nodes)
         ? [on.line]
         : [];
     })
   );
 }
 
-/** A plugged node's view of its bus: the lines in its cable, and the others. */
+/** A plugged node's view of its bus: the lines it takes, and the others. */
 export function plugOffers(
   workflow: Workflow,
   busId: string,
   nodeId: string
 ): { taken: BusLine[]; others: Array<BusLine & { loops: boolean }> } {
-  const fed = cableLines(workflow, busId, nodeId);
+  const fed = plugLines(workflow, busId, nodeId);
   const lines = busLines(workflow, busId);
   return {
     taken: lines.filter((item) => fed.has(item.line)),
@@ -131,7 +131,7 @@ export function plugReport(
   busId: string,
   nodeId: string
 ): {
-  /** Lines the cable carries now. */
+  /** Lines the node takes now. */
   plugged: number;
   /** Lines not plugged in because they would loop. */
   loops: string[];

@@ -23,6 +23,10 @@ export interface Saved {
   metadata: { buses?: Record<string, unknown> };
 }
 
+/** The wires from the bus into the inputs of the Merge. */
+export const mergeWires = (page: Page) =>
+  page.locator('[data-testid="bus-wire"][data-for^="merge.1-input-"]');
+
 /** Answer every save with what was sent, so a test can read it. */
 export async function echoSaves(page: Page): Promise<void> {
   await page.route('**/api/flowdrop/workflows**', async (route) => {

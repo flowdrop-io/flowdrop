@@ -9,7 +9,14 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { gotoEditor } from './helpers/editor-helpers';
-import { echoSaves, PATH, save, savedDocument as document, sketch } from './helpers/bus-helpers';
+import {
+  echoSaves,
+  mergeWires,
+  PATH,
+  save,
+  savedDocument as document,
+  sketch
+} from './helpers/bus-helpers';
 import type { Point } from './helpers/bus-helpers';
 
 type Spot = { x: number; y: number };
@@ -74,6 +81,12 @@ test.beforeEach(async ({ page }, testInfo) => {
   await echoSaves(page);
 });
 
+/** The lines of the plugged Merge, from its menu. */
+async function nodeMenuLines(page: Page): Promise<void> {
+  await node(page, 'merge.1').click({ button: 'right', position: { x: 120, y: 20 } });
+  await item(page, 'Lines from bus').click();
+}
+
 async function drawBus(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Bus', exact: true }).click();
   const [first, ...rest] = await Promise.all(PATH.map((at) => onScreen(page, at)));
@@ -110,7 +123,7 @@ test('the whole sketch: from no bus to saved wires, and back and forth', async (
   }
 
   await drag(page, await centre(page, '[data-node="merge.1"]'), await onScreen(page, [420, 40]));
-  await expect(page.getByTestId('bus-count')).toHaveText('4 lines');
+  await expect(mergeWires(page)).toHaveCount(4);
   await expect(toast(page, 'Plugged in 4 lines')).toBeVisible();
   await expect(toast(page, 'Output mode set to object.')).toBeVisible();
   await expect(grip(page, 'merge.1')).toHaveCount(0);
@@ -119,9 +132,9 @@ test('the whole sketch: from no bus to saved wires, and back and forth', async (
   await dropPort(page, 'save.1-input-summary', [960, 300]);
   await item(page, /^summary /).click();
 
-  // summary comes after the merge node: listed with the reason, but not counted.
+  // summary comes after the merge node: listed with the reason, but not offered on the card.
   await expect(page.getByTestId('bus-spare')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Merge takes 4 lines', exact: true }).click();
+  await nodeMenuLines(page);
   await expect(
     item(page, /^summary Would loop: Summarise depends on this node Add$/)
   ).toBeDisabled();
@@ -137,7 +150,7 @@ test('the whole sketch: from no bus to saved wires, and back and forth', async (
   await expect(bus(page)).toHaveCount(0);
   expect(document(await save(page))).toEqual(before);
   for (let i = 0; i < steps; i++) await redo(page);
-  await expect(page.getByTestId('bus-count')).toHaveText('4 lines');
+  await expect(mergeWires(page)).toHaveCount(4);
   expect(document(await save(page))).toEqual(expected);
 });
 
@@ -172,7 +185,7 @@ test('click a port or a plug, then the bus', async ({ page }) => {
   await grip(page, 'merge.1').click();
   await expect(page.getByTestId('bus-offer')).toBeAttached();
   await clickAt(page, [420, 300]);
-  await expect(page.getByTestId('bus-count')).toHaveText('1 line');
+  await expect(mergeWires(page)).toHaveCount(1);
 });
 
 test('the menu says when there is no line, and Escape closes it', async ({ page }) => {
@@ -201,28 +214,56 @@ test('a trigger output and an output already on the bus are refused aloud', asyn
   await expect(wires(page)).toHaveCount(1);
 });
 
-test('lines a plugged node takes are added, left out and unplugged in its list', async ({
-  page
-}) => {
+test('lines a plugged node takes are left out and added in its list', async ({ page }) => {
   await gotoEditor(page, 'bus');
-  const open = () => page.getByRole('button', { name: /^Merge takes/ }).click();
 
-  await open();
+  await nodeMenuLines(page);
   await item(page, 'body from Read article Leave out').click();
-  await expect(page.getByTestId('bus-count')).toHaveText('3 lines');
+  await expect(mergeWires(page)).toHaveCount(3);
   // body is back on offer; summary comes after the merge node, so it is not counted.
-  await expect(page.getByTestId('bus-spare')).toHaveText('+1');
-  await open();
+  await expect(page.getByTestId('bus-spare')).toHaveText('+1 line');
+  await page.getByRole('button', { name: 'Merge takes 3 lines, 1 more on the bus' }).click();
   await item(page, 'body from Read article Add').click();
-  await expect(page.getByTestId('bus-count')).toHaveText('4 lines');
+  await expect(mergeWires(page)).toHaveCount(4);
+
+  await expect(page.getByTestId('bus-spare')).toHaveCount(0);
+});
+
+test('removing one wire of a plugged card leaves the others on the bus', async ({ page }) => {
+  await gotoEditor(page, 'bus');
+  const before = await save(page);
+  const at = await centre(page, '[data-testid="bus-point-area"][data-for="merge.1-input-body"]');
+  const open = async () => {
+    await page.getByTestId('bus-name').click();
+    await item(page, 'Wires').click();
+    await item(page, 'body → Merge.body').click();
+  };
+
+  await page.mouse.click(at.x, at.y);
+  await expect(menu(page)).toBeVisible();
+  await page.keyboard.press('Escape');
 
   await open();
-  await item(page, 'Unplug').click();
-  await expect(page.getByTestId('bus-cable')).toHaveCount(0);
-  await expect(grip(page, 'merge.1')).toBeVisible();
-  expect((await save(page)).edges).toHaveLength(5);
+  await item(page, 'Remove wire').click();
+  await expect(wire(page, 'merge.1-input-body')).toHaveCount(0);
+  await expect(mergeWires(page)).toHaveCount(3);
+  const removed = await save(page);
+  expect(removed.edges).toEqual(
+    before.edges.filter((edge) => edge.targetHandle !== 'merge.1-input-body')
+  );
   await undo(page);
-  await expect(page.getByTestId('bus-count')).toHaveText('4 lines');
+  await expect(mergeWires(page)).toHaveCount(4);
+
+  await open();
+  await item(page, 'Take off the bus').click();
+  await expect(mergeWires(page)).toHaveCount(3);
+  const off = await save(page);
+  expect(off.edges).toHaveLength(before.edges.length);
+  expect(off.edges.filter((edge) => edge.data?.bus)).toHaveLength(6);
+
+  // Nothing takes all of them at once.
+  await nodeMenuLines(page);
+  await expect(item(page, /unplug|take off/i)).toHaveCount(0);
 });
 
 test('the bus menu lists its lines with who takes each, and removes one', async ({ page }) => {
@@ -233,9 +274,9 @@ test('the bus menu lists its lines with who takes each, and removes one', async 
   await item(page, 'title to Send email, Merge Remove').click();
   await expect(wire(page, 'read.1-output-title')).toHaveCount(0);
   await expect(wire(page, 'email.1-input-subject')).toHaveCount(0);
-  await expect(page.getByTestId('bus-count')).toHaveText('3 lines');
+  await expect(mergeWires(page)).toHaveCount(3);
   await undo(page);
-  await expect(page.getByTestId('bus-count')).toHaveText('4 lines');
+  await expect(mergeWires(page)).toHaveCount(4);
 });
 
 test('a click on a wire or its point removes that wire', async ({ page }) => {
@@ -277,19 +318,19 @@ test('a click on a wire or its point removes that wire', async ({ page }) => {
   await page.mouse.click(source.x, source.y);
   await item(page, 'Remove from bus').click();
   await expect(wire(page, 'read.1-output-body')).toHaveCount(0);
-  await expect(page.getByTestId('bus-count')).toHaveText('3 lines');
+  await expect(mergeWires(page)).toHaveCount(3);
 });
 
-test('a plugged card, deleted, takes its cable with it', async ({ page }) => {
+test('a plugged card, deleted, takes its wires with it', async ({ page }) => {
   await gotoEditor(page, 'bus');
   await node(page, 'merge.1').click({ position: { x: 100, y: 20 } });
   await page.keyboard.press('Backspace');
-  await expect(page.getByTestId('bus-cable')).toHaveCount(0);
+  await expect(mergeWires(page)).toHaveCount(0);
   const saved = await save(page);
   expect(saved.edges).toHaveLength(3);
   expect(saved.metadata.buses!.article).not.toHaveProperty('plugs');
   await undo(page);
-  await expect(page.getByTestId('bus-count')).toHaveText('4 lines');
+  await expect(mergeWires(page)).toHaveCount(4);
 });
 
 for (const proximity of [false, true]) {
@@ -334,7 +375,7 @@ test('a port near the bus wins over it', async ({ page }) => {
   const tags = await handle(page, 'tags.1-output-tags');
   await drag(page, tags, { x: port.x - 6, y: port.y });
   await expect(edges(page)).toHaveCount(3);
-  await expect(wires(page)).toHaveCount(8);
+  await expect(wires(page)).toHaveCount(12);
 });
 
 for (const [name, button, presses] of [
@@ -362,7 +403,7 @@ for (const [name, query] of [
 ]) {
   test(`${name} takes nothing`, async ({ page }) => {
     await page.goto(`/test/editor?workflow=bus&${query}`);
-    await expect(wires(page)).toHaveCount(8);
+    await expect(wires(page)).toHaveCount(12);
     await expect(page.getByTestId('bus-plug-grip')).toHaveCount(0);
     await expect(page.getByTestId('bus-wire-hit')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Merge takes/ })).toHaveCount(0);

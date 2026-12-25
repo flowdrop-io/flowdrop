@@ -9,7 +9,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { gotoEditor } from './helpers/editor-helpers';
-import { echoSaves, save, type Saved } from './helpers/bus-helpers';
+import { echoSaves, mergeWires, save, type Saved } from './helpers/bus-helpers';
 
 const TITLE = 'read.1-title-email.1-subject';
 const AUTHOR = 'user.1-author-email.1-to';
@@ -21,7 +21,6 @@ const menu = (page: Page) => page.getByRole('menu');
 const item = (page: Page, name: string | RegExp) => page.getByRole('menuitem', { name });
 const tap = (page: Page, handle: string) =>
   page.locator(`[data-testid="bus-wire"][data-for="${handle}"]`);
-const count = (page: Page) => page.getByTestId('bus-count');
 const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
 const redo = (page: Page) => page.keyboard.press('ControlOrMeta+Shift+z');
 
@@ -78,33 +77,6 @@ function wires(saved: Saved) {
   });
   return { on, rest };
 }
-
-/** Where the wires that split off the Merge's cable end, on screen. */
-const feedEnds = (page: Page) =>
-  page.getByTestId('bus-feeds').evaluate((path: SVGPathElement) =>
-    path
-      .getAttribute('d')!
-      .split('M')
-      .slice(1)
-      .map((d) => {
-        const [x, y] = d
-          .match(/-?[\d.]+/g)!
-          .slice(-2)
-          .map(Number);
-        const spot = new DOMPoint(x, y).matrixTransform(path.getScreenCTM()!);
-        return [Math.round(spot.x), Math.round(spot.y)];
-      })
-  );
-
-const inputSpots = (page: Page, ...inputs: string[]) =>
-  Promise.all(
-    inputs.map((input) =>
-      page.locator(`[data-handleid="merge.1-input-${input}"]`).evaluate((handle) => {
-        const box = handle.getBoundingClientRect();
-        return [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)];
-      })
-    )
-  );
 
 const START = { [`read.1-title-merge.1-title`]: 'article.title' };
 
@@ -194,27 +166,28 @@ test('a selected wire that went on the bus is not deleted by Backspace', async (
   expect(Object.keys(wires(await save(page)).on)).toHaveLength(3);
 });
 
-test('a wire into the plugged card joins its cable, and comes off with it', async ({ page }) => {
+test('a wire into the plugged card keeps its input, and comes off alone', async ({ page }) => {
   await gotoEditor(page, 'bus-wires');
   const before = wires(await save(page));
-  await expect(count(page)).toHaveText('1 line');
 
   await rightClick(page, BODY);
   await item(page, 'Put on bus').click();
-  await expect(count(page)).toHaveText('2 lines');
-  await expect(tap(page, 'merge.1-input-body')).toHaveCount(0);
-  // The cable splits up in front of the card: the input still shows its wire.
-  await expect.poll(() => feedEnds(page)).toEqual(await inputSpots(page, 'title', 'body'));
+  await expect(edge(page, BODY)).toHaveCount(0);
+  await expect(tap(page, 'read.1-output-body')).toHaveCount(1);
+  await expect(tap(page, 'merge.1-input-body')).toHaveCount(1);
+  await expect(mergeWires(page)).toHaveCount(2);
   const on = wires(await save(page));
   expect(on.on).toEqual({ ...START, [BODY]: 'article.body' });
   expect(on.rest).toEqual(before.rest);
 
-  await count(page).click();
+  await page.locator('[data-testid="bus-name"]').click();
+  await item(page, 'Wires').click();
+  await item(page, 'body → Merge.body').click();
   await item(page, 'Take off the bus').click();
   await expect(edge(page, BODY)).toHaveCount(1);
-  await expect(count(page)).toHaveCount(0);
+  await expect(mergeWires(page)).toHaveCount(1);
   const off = wires(await save(page));
-  expect(off.on).toEqual({});
+  expect(off.on).toEqual(START);
   expect(off.rest).toEqual(before.rest);
 });
 

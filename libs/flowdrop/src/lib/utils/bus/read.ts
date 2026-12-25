@@ -29,8 +29,7 @@ export type ReadBus = Required<WorkflowBus>;
 /** Something drawn with its own wire to a bus. */
 export type BusAttachment =
   | { kind: 'line'; for: string; nodeId: string; line: string }
-  | { kind: 'tap'; for: string; nodeId: string; line: string; edgeId: string }
-  | { kind: 'plug'; for: string; nodeId: string };
+  | { kind: 'tap'; for: string; nodeId: string; line: string; edgeId: string };
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -151,10 +150,10 @@ export function outputNode(
 }
 
 /**
- * Whether an edge of a bus is part of its target's cable: the target is plugged
+ * Whether an edge of a bus belongs to its target's plug: the target is plugged
  * in and the edge feeds one of its dynamic inputs.
  */
-export function isCableEdge(
+export function isPlugEdge(
   edge: WorkflowEdge,
   bus: ReadBus,
   nodes: readonly WorkflowNode[]
@@ -167,7 +166,7 @@ export function isCableEdge(
   );
 }
 
-/** Everything that has its own wire to the bus: line sources, taps and cables. */
+/** Everything that has its own wire to the bus: line sources, and every input that takes a line. */
 export function busAttachments(workflow: Workflow, busId: string, bus: ReadBus): BusAttachment[] {
   const result: BusAttachment[] = [];
   for (const [line, handle] of Object.entries(bus.lines)) {
@@ -177,7 +176,7 @@ export function busAttachments(workflow: Workflow, busId: string, bus: ReadBus):
   const buses = new Map([[busId, bus]]);
   for (const edge of workflow.edges) {
     const on = edgeBus(edge, buses);
-    if (!on || isCableEdge(edge, bus, workflow.nodes)) continue;
+    if (!on) continue;
     result.push({
       kind: 'tap',
       // edgeBus only takes an edge that has one.
@@ -187,6 +186,5 @@ export function busAttachments(workflow: Workflow, busId: string, bus: ReadBus):
       edgeId: edge.id
     });
   }
-  for (const nodeId of bus.plugs) result.push({ kind: 'plug', for: nodeId, nodeId });
   return result;
 }

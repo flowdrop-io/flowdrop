@@ -53,7 +53,7 @@ function wired(): Workflow {
 }
 
 const TAP = `${TITLE}>email.1-input-to [bus.title]`;
-const CABLE = [
+const PLUGGED = [
   `${TITLE}>merge.1-input-title [bus.title]`,
   `${BODY}>merge.1-input-body [bus.body]`,
   `${AUTHOR}>merge.1-input-author [bus.author]`
@@ -244,7 +244,7 @@ describe('WorkflowStore: drawn buses', () => {
   describe('the drawing follows the graph', () => {
     it('starts from what the fixtures expect', () => {
       expect(drawn(wired())).toEqual({
-        edges: [TAP, ...CABLE],
+        edges: [TAP, ...PLUGGED],
         buses: { bus: { ...BUS, plugs: ['merge.1'] } }
       });
     });
@@ -256,7 +256,7 @@ describe('WorkflowStore: drawn buses', () => {
       store().removeNode('read.1');
 
       expect(now()).toEqual({
-        edges: [CABLE[2]],
+        edges: [PLUGGED[2]],
         buses: {
           bus: {
             label: 'Article fields',

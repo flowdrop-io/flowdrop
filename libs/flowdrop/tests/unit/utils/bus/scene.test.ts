@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { buildHandleId } from '$lib/utils/handleIds.js';
-import { takeBusLine, plugBus } from '$lib/utils/bus/edits.js';
+import { takeBusLine, plugBus, unplugBus } from '$lib/utils/bus/edits.js';
 import {
   busGeometry,
   busScenes,
-  feedWires,
   labelSpot,
   showsLineName,
   type BusCard
@@ -42,13 +41,15 @@ const card =
 describe('busScenes', () => {
   const [scene] = busScenes(wired());
 
-  it('has a wire for every line source and tap, and one cable for a plugged node', () => {
+  it('has a wire for every line source and every input that takes a line', () => {
     expect(scene.ends.map((end) => [end.kind, end.nodeId])).toEqual([
       ['line', 'read.1'],
       ['line', 'read.1'],
       ['line', 'user.1'],
       ['tap', 'email.1'],
-      ['plug', 'merge.1']
+      ['tap', 'merge.1'],
+      ['tap', 'merge.1'],
+      ['tap', 'merge.1']
     ]);
   });
 
@@ -61,12 +62,17 @@ describe('busScenes', () => {
 
   it('gives each wire the edges that make it hot', () => {
     const [title, body] = scene.ends;
-    // title goes to email.to and into the cable; body only into the cable.
+    // title goes to email.to and into the merge node; body only into the merge node.
     expect(title.edges.map((e) => e.target).sort()).toEqual(['email.1', 'merge.1']);
     expect(body.edges).toEqual([{ source: 'read.1', target: 'merge.1' }]);
-    const cable = scene.ends.at(-1)!;
-    expect(cable.edges).toHaveLength(3);
-    expect(cable.count).toBe(3);
+    // An input's wire stands for its own edge alone.
+    expect(scene.ends.at(-1)!.edges).toEqual([{ source: 'user.1', target: 'merge.1' }]);
+  });
+
+  it('counts what a plugged node takes and could still take', () => {
+    expect(scene.plugs).toEqual([{ nodeId: 'merge.1', count: 3, spare: 0 }]);
+    const less = unplugBus(wired(), { busId: 'bus', nodeId: 'merge.1', lines: ['body'] });
+    expect(busScenes(less)[0].plugs).toEqual([{ nodeId: 'merge.1', count: 2, spare: 1 }]);
   });
 
   it('names a line at a port only when the port is called something else', () => {
@@ -98,47 +104,11 @@ describe('busGeometry', () => {
     expect(geometry(undefined, nodes)).not.toBe(geometry());
   });
 
-  it('puts a cable on the left edge of its node and leaves unmeasured ports out', () => {
+  it('leaves ports that are not measured out', () => {
     const { ends } = busGeometry(scene, workflow.nodes, card(), size);
-    expect(ends.find((end) => end.cable)).toMatchObject({ port: [0, 20], direction: 'input' });
+    expect(ends.filter((end) => end.nodeId === 'merge.1')).toEqual([]);
+    expect(ends).toHaveLength(4);
     expect(busGeometry(scene, workflow.nodes, () => undefined, size).ends).toEqual([]);
-  });
-});
-
-describe('the wires a cable splits into', () => {
-  const [scene] = busScenes(wired());
-  const cable = scene.ends.at(-1)!;
-
-  it('go to every input the cable feeds, and to no other', () => {
-    expect(cable.feeds.map((handle) => handle.replace('merge.1-input-', '')).sort()).toEqual([
-      'author',
-      'body',
-      'title'
-    ]);
-    expect(scene.ends.slice(0, -1).every((end) => end.feeds.length === 0)).toBe(true);
-
-    const inputs = [...cable.feeds, buildHandleId('merge.1', 'input', 'by_hand')].map((id, i) => ({
-      id,
-      at: [0, 50 + i * 10] as [number, number]
-    }));
-    const { feeds } = busGeometry(scene, wired().nodes, (id) => ({ ...card()(id), inputs }), size);
-    expect(feeds).toEqual({
-      [cable.key]: [
-        [0, 50],
-        [0, 60],
-        [0, 70]
-      ]
-    });
-  });
-
-  it('run down the front of the card, each into its input', () => {
-    expect(feedWires([100, 20], [[100, 60]])).toEqual([
-      [
-        [84, 20],
-        [84, 60],
-        [100, 60]
-      ]
-    ]);
   });
 });
 

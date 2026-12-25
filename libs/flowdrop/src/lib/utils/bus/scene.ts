@@ -11,28 +11,29 @@
 import type { BusPoint, Workflow, WorkflowEdge, WorkflowNode } from '../../types/index.js';
 import { extractPortId } from '../handleIds.js';
 import { plugOffers } from './offers.js';
-import { busAttachments, edgeBus, isCableEdge, readBuses, type ReadBus } from './read.js';
+import { busAttachments, edgeBus, readBuses, type ReadBus } from './read.js';
 import type { BusEndpoint, BusObstacle } from './route.js';
 
 /** One thing with its own wire to a bus. */
 export interface BusEnd {
   /** Unique within its bus. */
   key: string;
-  kind: 'line' | 'tap' | 'plug';
+  kind: 'line' | 'tap';
   nodeId: string;
   /** The wire's edge, for a tap. */
   edgeId?: string;
-  /** The port's handle; for a cable, the node. A pin names the same. */
+  /** The port's handle. A pin names the same. */
   for: string;
-  /** The line's name; empty for a cable. */
+  /** The line's name. */
   line: string;
   /** The edges this wire stands for. It is hot when one of them is. */
   edges: Array<{ source: string; target: string }>;
-  /** Lines in a cable. */
+}
+
+/** A plugged-in node: how many lines it takes, and how many more it could. */
+export interface BusPlug {
+  nodeId: string;
   count: number;
-  /** The inputs a cable feeds, by handle; empty for a single wire. */
-  feeds: string[];
-  /** Lines of the bus that a cable does not carry and could take. */
   spare: number;
 }
 
@@ -42,6 +43,7 @@ export interface BusScene {
   path: BusPoint[];
   pins: ReadBus['pins'];
   ends: BusEnd[];
+  plugs: BusPlug[];
 }
 
 /** A card as the canvas shows it now: handle centres in flow coordinates. */
@@ -54,10 +56,10 @@ export interface BusCard {
   outputs: ReadonlyArray<{ id: string; at: BusPoint }>;
 }
 
-/** Where a cable enters its node: on the left edge, this far down the header. */
+/** Where a node is plugged in: on the left edge, this far down the header. */
 const PLUG_TOP = 20;
 
-/** The point on a card's left edge where a cable enters. */
+/** The point on a card's left edge where it is plugged in. */
 export function plugPoint(x: number, y: number, height: number): BusPoint {
   return [x, y + Math.min(PLUG_TOP, height / 2)];
 }
@@ -74,31 +76,24 @@ export function busScenes(workflow: Workflow): BusScene[] {
     const ends = busAttachments(workflow, id, bus).map((end): BusEnd => {
       const carried = wired.filter(({ edge, line }) => {
         if (end.kind === 'line') return line === end.line;
-        if (end.kind === 'tap') return edge.id === end.edgeId;
-        return edge.target === end.nodeId && isCableEdge(edge, bus, workflow.nodes);
+        return edge.id === end.edgeId;
       });
-      const count = end.kind === 'plug' ? new Set(carried.map(({ line }) => line)).size : 0;
       return {
-        key: `${end.kind}:${end.kind === 'tap' ? end.edgeId : end.kind === 'line' ? end.line : end.for}`,
+        key: `${end.kind}:${end.kind === 'tap' ? end.edgeId : end.line}`,
         kind: end.kind,
         nodeId: end.nodeId,
         ...(end.kind === 'tap' && { edgeId: end.edgeId }),
         for: end.for,
-        line: end.kind === 'plug' ? '' : end.line,
-        edges: carried.map(({ edge }) => pair(edge)),
-        count,
-        feeds:
-          end.kind === 'plug'
-            ? [...new Set(carried.flatMap(({ edge }) => edge.targetHandle ?? []))]
-            : [],
-        // Only what could still be added: a line that would loop is not on offer.
-        spare:
-          end.kind === 'plug'
-            ? plugOffers(workflow, id, end.nodeId).others.filter((other) => !other.loops).length
-            : 0
+        line: end.line,
+        edges: carried.map(({ edge }) => pair(edge))
       };
     });
-    return { id, label: bus.label, path: bus.path, pins: bus.pins, ends };
+    const plugs = bus.plugs.map((nodeId): BusPlug => {
+      const { taken, others } = plugOffers(workflow, id, nodeId);
+      // Only what could still be added: a line that would loop is not on offer.
+      return { nodeId, count: taken.length, spare: others.filter((other) => !other.loops).length };
+    });
+    return { id, label: bus.label, path: bus.path, pins: bus.pins, ends, plugs };
   });
 }
 
@@ -111,17 +106,6 @@ export interface BusGeometry {
   path: BusPoint[];
   ends: BusEndpoint[];
   obstacles: BusObstacle[];
-  /** Where the inputs of each cable are, by the cable's key. */
-  feeds: Record<string, BusPoint[]>;
-}
-
-/** How far in front of its card a cable splits up. */
-const FEED_GAP = 16;
-
-/** The wires from the end of a cable to the inputs it feeds, down the front of the card. */
-export function feedWires(plug: BusPoint, inputs: readonly BusPoint[]): BusPoint[][] {
-  const x = plug[0] - FEED_GAP;
-  return inputs.map((input) => [[x, plug[1]], [x, input[1]], input]);
 }
 
 /**
@@ -145,11 +129,8 @@ export function busGeometry(
   const ends = scene.ends.flatMap((end): BusEndpoint[] => {
     const at = live.get(end.nodeId);
     if (!at) return [];
-    const port: BusPoint | undefined =
-      end.kind === 'plug'
-        ? plugPoint(at.x, at.y, at.height)
-        : (end.kind === 'line' ? at.outputs : at.inputs).find((handle) => handle.id === end.for)
-            ?.at;
+    const handles = end.kind === 'line' ? at.outputs : at.inputs;
+    const port = handles.find((handle) => handle.id === end.for)?.at;
     if (!port) return [];
     const pin = scene.pins.find((candidate) => candidate.for === end.for)?.at;
     return [
@@ -158,22 +139,10 @@ export function busGeometry(
         nodeId: end.nodeId,
         port,
         direction: end.kind === 'line' ? 'output' : 'input',
-        ...(end.kind === 'plug' && { cable: true }),
         ...(pin && { pin })
       }
     ];
   });
-
-  const feeds = Object.fromEntries(
-    scene.ends
-      .filter((end) => end.kind === 'plug')
-      .map((end) => [
-        end.key,
-        (live.get(end.nodeId)?.inputs ?? [])
-          .filter((handle) => end.feeds.includes(handle.id))
-          .map((handle) => handle.at)
-      ])
-  );
 
   const obstacles = nodes.flatMap((node): BusObstacle[] => {
     const attached = live.get(node.id);
@@ -183,7 +152,7 @@ export function busGeometry(
     return [{ nodeId: node.id, x, y, width: measured.width, height: measured.height }];
   });
 
-  return { path: scene.path, ends, obstacles, feeds };
+  return { path: scene.path, ends, obstacles };
 }
 
 /** Where the name of a bus goes: the middle of its longest piece, a level one preferred. */
