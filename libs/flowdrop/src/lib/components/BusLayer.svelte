@@ -46,7 +46,7 @@
   } from '../utils/bus/keyboard.js';
   import { lineTakers, lineWires } from '../utils/bus/offers.js';
   import { BUS_GRID, pathLength } from '../utils/bus/path.js';
-  import { edgeBus, readBuses } from '../utils/bus/read.js';
+  import { checkPutWire } from '../utils/bus/edits.js';
   import { busScenes, labelSpot, type BusEnd } from '../utils/bus/scene.js';
   import { extractPortId } from '../utils/handleIds.js';
   import { nodeCanvasLabel } from '../utils/workflowInterface.js';
@@ -145,14 +145,9 @@
   }
 
   function putWires(busId: string, edgeIds: string[]): void {
-    const onBus = () => {
-      const current = fd.workflow.current ?? workflow;
-      const buses = readBuses(current);
-      return current.edges.filter((edge) => edgeBus(edge, buses)?.bus === busId).length;
-    };
-    const before = onBus();
+    const count = edgeIds.filter((edgeId) => !checkPutWire(workflow, { busId, edgeId })).length;
     if (!fd.workflow.putWiresOnBus({ busId, edgeIds })) return;
-    say(msg.saidPutOn({ count: onBus() - before }));
+    say(msg.saidPutOn({ count }));
     // The wire that had the keyboard is not drawn any more.
     void tick().then(() => {
       if (document.activeElement === document.body) focusCanvas(flow.domNode);
@@ -341,14 +336,14 @@
   function wireEntries(busId: string, end: BusEnd): CanvasMenuEntry[] {
     const pinned = !!sceneOf(busId)?.pins.some((pin) => pin.for === end.for);
     const node = workflow.nodes.find((candidate) => candidate.id === end.nodeId);
-    const removeWire = () => {
-      const id = end.key.slice(end.kind.length + 1);
+    const removeWire = (id: string) => {
       const ask = getBehaviorSettings().confirmDelete && node;
       const port = { line: end.line, node: node ? nodeCanvasLabel(node) : end.nodeId };
       if (ask && !window.confirm(msg.confirmRemoveWire(port))) return;
       fd.workflow.removeEdge(id);
       say(msg.saidWireRemoved);
     };
+    const { edgeId } = end;
     return [
       ...(pinned
         ? [
@@ -367,36 +362,35 @@
               run: () => pin(busId, end.for)
             }
           ]),
-      ...(end.kind === 'tap'
+      ...(edgeId
         ? [
             {
               id: 'take-off',
               icon: 'mdi:call-split',
               label: msg.takeOff,
               run: () => {
-                const id = end.key.slice(end.kind.length + 1);
-                if (fd.workflow.takeWiresOffBus({ edgeIds: [id] })) {
+                if (fd.workflow.takeWiresOffBus({ edgeIds: [edgeId] })) {
                   say(msg.saidTakenOff({ count: 1 }));
                 }
               }
+            },
+            {
+              id: 'remove-wire',
+              icon: 'mdi:trash-can-outline',
+              label: msg.removeWire,
+              danger: true,
+              run: () => removeWire(edgeId)
             }
           ]
-        : []),
-      end.kind === 'tap'
-        ? {
-            id: 'remove-wire',
-            icon: 'mdi:trash-can-outline',
-            label: msg.removeWire,
-            danger: true,
-            run: removeWire
-          }
-        : {
-            id: 'remove-line',
-            icon: 'mdi:trash-can-outline',
-            label: msg.removeFromBus,
-            danger: true,
-            run: () => removeBusLine(busId, end.line)
-          }
+        : [
+            {
+              id: 'remove-line',
+              icon: 'mdi:trash-can-outline',
+              label: msg.removeFromBus,
+              danger: true,
+              run: () => removeBusLine(busId, end.line)
+            }
+          ])
     ];
   }
 

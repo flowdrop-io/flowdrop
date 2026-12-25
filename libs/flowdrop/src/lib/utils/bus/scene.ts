@@ -20,6 +20,8 @@ export interface BusEnd {
   key: string;
   kind: 'line' | 'tap' | 'plug';
   nodeId: string;
+  /** The wire's edge, for a tap. */
+  edgeId?: string;
   /** The port's handle; for a cable, the node. A pin names the same. */
   for: string;
   /** The line's name; empty for a cable. */
@@ -78,6 +80,7 @@ export function busScenes(workflow: Workflow): BusScene[] {
         key: `${end.kind}:${end.kind === 'tap' ? end.edgeId : end.kind === 'line' ? end.line : end.for}`,
         kind: end.kind,
         nodeId: end.nodeId,
+        ...(end.kind === 'tap' && { edgeId: end.edgeId }),
         for: end.for,
         line: end.kind === 'plug' ? '' : end.line,
         edges: carried.map(({ edge }) => pair(edge)),

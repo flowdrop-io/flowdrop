@@ -51,6 +51,13 @@ describe('busScenes', () => {
     ]);
   });
 
+  it('names the edge of a tap', () => {
+    const tap = scene.ends.find((end) => end.kind === 'tap')!;
+    expect(wired().edges.some((edge) => edge.targetHandle === tap.for)).toBe(true);
+    expect(tap.edgeId).toBeTruthy();
+    expect(tap.key).toBe(`tap:${tap.edgeId}`);
+  });
+
   it('gives each wire the edges that make it hot', () => {
     const [title, body] = scene.ends;
     // title goes to email.to and into the cable; body only into the cable.
