@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     bus, and an unused input made for the line is wired again, before a new input is added.
   - Drafts keep the buses, and comparing your version with the saved one after a save conflict shows when
     they differ.
+  - Tidy up leaves the bus where it is and moves cards off it, right and down. "Tidy node" keeps the
+    card off the bus too.
   - Ends and straight pieces can be moved, wire points pinned, the bus renamed or deleted (its wires stay).
     Each action is one undo step.
   - Everything works from the keyboard. With the Bus tool a cursor appears on the canvas: arrows move and

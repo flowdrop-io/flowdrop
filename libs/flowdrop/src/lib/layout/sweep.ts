@@ -11,6 +11,9 @@
  *
  * The graph goes back to its original top-left, snapped to the 20px grid.
  *
+ * A drawn bus stays put and counts as occupied space: whatever the result, cards end up off it,
+ * moved right or down (see `keepClear`).
+ *
  * Annotations are fixed obstacles (D8): never in the node order, never the one that yields, and
  * the final translation leaves them where they are.
  *
@@ -26,6 +29,7 @@ import {
   score,
   type LayoutMetrics
 } from './measure.js';
+import { clearOfBus } from './keepClear.js';
 import { columnGrid, columnRanks, propose, type LayoutProposal } from './primitives.js';
 import { LAYOUT_GRID, type LayoutCard, type LayoutGraph, type LayoutOptions } from './types.js';
 
@@ -35,8 +39,8 @@ const MAX_PASSES = 4;
 const MAX_CLEAR_ROUNDS = 3;
 
 export interface SweepPhase {
-  /** 0 column, 1 hard rules, 2 ports and align, 3 translate back. */
-  phase: 0 | 1 | 2 | 3;
+  /** 0 column, 1 hard rules, 2 ports and align, 3 translate back, 4 off the drawn bus. */
+  phase: 0 | 1 | 2 | 3 | 4;
   title: string;
   /** The accepted proposals of the phase, in order. */
   steps: LayoutProposal[];
@@ -68,7 +72,8 @@ const PHASE_TITLES = [
   'phase 0: flow left to right (column, in column order)',
   'phase 1: hard rules (the lower card of each pair yields)',
   'phase 2: ports and align, alternating sweeps',
-  'phase 3: back to the original top-left'
+  'phase 3: back to the original top-left',
+  'phase 4: clear of the drawn bus'
 ] as const;
 
 /** The top-left corner of the cards (annotations do not count). */
@@ -103,7 +108,7 @@ function yielding(graph: LayoutGraph, ids: string[]): LayoutCard | undefined {
 export function sweep(graph: LayoutGraph, options: LayoutOptions): SweepResult {
   const before = measure(graph, options);
   const cards = graph.cards.filter((c) => c.kind === 'card');
-  const phases: SweepPhase[] = [0, 1, 2, 3].map((phase) => ({
+  const phases: SweepPhase[] = [0, 1, 2, 3, 4].map((phase) => ({
     phase: phase as SweepPhase['phase'],
     title: PHASE_TITLES[phase],
     steps: [],
@@ -243,12 +248,32 @@ export function sweep(graph: LayoutGraph, options: LayoutOptions): SweepResult {
     }
   }
 
+  // Phase 4: a drawn bus is occupied space.
+  const cleared = clearOfBus(current, options);
+  if (cleared !== current) {
+    current = cleared;
+    metrics = measure(current, options);
+    phases[4].notes.push('cards moved clear of the drawn bus');
+  }
+
   const steps = phases.flatMap((p) => p.steps);
-  const changed = steps.length > 0 || translation !== undefined;
+  const changed = steps.length > 0 || translation !== undefined || phases[4].notes.length > 0;
   // Keep the user's layout unless the result is strictly better; pixels moved do not count, a
   // sweep always moves a lot.
   const found = metrics;
   if (changed && !better(score(found), score(before))) {
+    // The user's layout stays, but not on the bus.
+    const kept = clearOfBus(graph, options);
+    if (kept !== graph) {
+      return {
+        steps: [],
+        phases: [{ ...phases[4], notes: ['cards moved clear of the drawn bus'] }],
+        accepted: true,
+        before,
+        after: measure(kept, options),
+        graph: kept
+      };
+    }
     return {
       steps: [],
       phases: [],

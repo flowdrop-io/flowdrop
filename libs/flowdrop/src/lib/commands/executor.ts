@@ -41,7 +41,7 @@ import {
   LAYOUT_GRID,
   MAX_SWEEP_CARDS
 } from '../layout/index.js';
-import type { LayoutGraph, LayoutMetrics, LayoutOptions } from '../layout/index.js';
+import type { LayoutCard, LayoutGraph, LayoutMetrics, LayoutOptions } from '../layout/index.js';
 import type { ConfigProperty, ConfigSchema, Branch, DynamicPort } from '../types/index.js';
 import type {
   NodeMetadata,
@@ -61,6 +61,7 @@ import { applyConnectionStyling } from '../utils/edgeStyling.js';
 import { computeSwapPreview, executeSwap } from '../utils/nodeSwap.js';
 import { computeAutoLayout } from '../adapters/agentspec/autoLayout.js';
 import { interfaceTagReserve } from '../utils/interfaceTags.js';
+import { readBuses } from '../utils/bus/read.js';
 import { normalizePlaygroundChat, withPlaygroundChat } from '../utils/playgroundChat.js';
 
 import {
@@ -1723,13 +1724,22 @@ function shortenLayoutIds(lines: string[], nodes: WorkflowNode[]): string {
 
 /** The workflow's layout model, from the canvas measurement when the context has one. */
 function layoutGraphOf(workflow: Workflow, context: CommandContext): LayoutGraph {
-  return fromWorkflow(workflow.nodes, workflow.edges, {
+  const graph = fromWorkflow(workflow.nodes, workflow.edges, {
     measured: context.measureNode,
     visualType: context.visualType,
     showDescriptions: context.showDescriptions,
     // Interface tags sit beside their ports: cards keep clear of them like of the card itself.
     tagReserve: interfaceTagReserve(workflow)
   });
+  const bus = [...readBuses(workflow).values()].flatMap(({ path }) =>
+    path.slice(1).map((to, i) => ({
+      x: Math.min(path[i][0], to[0]),
+      y: Math.min(path[i][1], to[1]),
+      width: Math.abs(to[0] - path[i][0]),
+      height: Math.abs(to[1] - path[i][1])
+    }))
+  );
+  return bus.length ? { ...graph, bus } : graph;
 }
 
 /**
@@ -1807,8 +1817,13 @@ function executeBeautifyNode(
   const layout = layoutOptionsFor(command, context);
   if (!layout.ok) return layout.result;
   const dryRun = command.dryRun === true;
+  // One card tidied on its own keeps off the bus the way it keeps off a note.
+  const graph = layoutGraphOf(workflow, context);
+  const busPieces = (graph.bus ?? []).map((box, i): LayoutCard => {
+    return { ...box, id: `bus:${i}`, kind: 'note', inputs: [], outputs: [] };
+  });
   const result = beautifyLayout(
-    layoutGraphOf(workflow, context),
+    { ...graph, cards: [...graph.cards, ...busPieces] },
     node.id,
     command.strategy ?? 'all',
     layout.options

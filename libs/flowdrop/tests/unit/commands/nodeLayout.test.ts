@@ -11,7 +11,7 @@ import { parseCommand } from '$lib/commands/parser.js';
 import { executeCommand } from '$lib/commands/executor.js';
 import { createStoreCommandContext } from '$lib/commands/storeIntegration.svelte.js';
 import { buildTypeMap } from '$lib/commands/types.js';
-import { MAX_SWEEP_CARDS } from '$lib/layout/index.js';
+import { fromWorkflow, MAX_SWEEP_CARDS } from '$lib/layout/index.js';
 import type { Command, CommandContext, CommandDispatch } from '$lib/commands/types.js';
 import {
   createFlowDropInstance,
@@ -737,5 +737,114 @@ describe('layout node beautify: undo history', () => {
     executeCommand(parse('layout beautify --dry-run'), context);
     expect(snapshot()).toBe(before);
     expect(fd.history.canUndo()).toBe(false);
+  });
+});
+
+describe('tidying around a drawn bus', () => {
+  const PATH: [number, number][] = [
+    [420, -40],
+    [420, 640],
+    [1140, 640],
+    [1140, 40]
+  ];
+
+  const withBus = (path = PATH): Workflow => ({
+    ...tangled(),
+    metadata: { buses: { b: { label: 'B', path } } } as never
+  });
+
+  // The library's own card geometry, which follows a port reorder as the canvas does.
+  const cardBoxes = (workflow: Workflow) =>
+    fromWorkflow(workflow.nodes, workflow.edges).cards.filter((c) => c.kind === 'card');
+
+  /** The cards a piece of the bus runs through or along. */
+  const onBus = (workflow: Workflow, path = PATH): string[] =>
+    cardBoxes(workflow)
+      .filter((c) =>
+        path.slice(1).some((to, i) => {
+          const from = path[i];
+          return (
+            Math.min(from[0], to[0]) <= c.x + c.width &&
+            Math.max(from[0], to[0]) >= c.x &&
+            Math.min(from[1], to[1]) <= c.y + c.height &&
+            Math.max(from[1], to[1]) >= c.y
+          );
+        })
+      )
+      .map((c) => c.id);
+
+  const positions = (workflow: Workflow) => workflow.nodes.map((n) => [n.id, n.position]);
+
+  function run(workflow: Workflow, line: string) {
+    let current = workflow;
+    let writes = 0;
+    const context = {
+      getWorkflow: () => current,
+      typeMap: buildTypeMap([]),
+      dispatch: {
+        batchUpdate: ({ nodes }: { nodes: WorkflowNode[] }) => {
+          writes++;
+          current = { ...current, nodes };
+        }
+      } as unknown as CommandDispatch
+    } as unknown as CommandContext;
+    const result = executeCommand(parse(line), context);
+    expect(result.ok).toBe(true);
+    return { workflow: current, writes };
+  }
+
+  it('layout beautify leaves no card on the bus, and a second run changes nothing', () => {
+    const plain = run(tangled(), 'layout beautify').workflow;
+    expect(onBus(plain).length).toBeGreaterThan(0);
+
+    const tidied = run(withBus(), 'layout beautify').workflow;
+    expect(onBus(tidied)).toEqual([]);
+    expect(positions(run(tidied, 'layout beautify').workflow)).toEqual(positions(tidied));
+  });
+
+  it('keeps level wires level', () => {
+    const level = (workflow: Workflow) => {
+      const { cards, wires } = fromWorkflow(workflow.nodes, workflow.edges);
+      const y = (id: string, port: string, side: 'inputs' | 'outputs') => {
+        const card = cards.find((c) => c.id === id)!;
+        return card.y + card[side].find((h) => h.portId === port)!.dy;
+      };
+      return wires
+        .filter((w) => y(w.source, w.sourcePort, 'outputs') === y(w.target, w.targetPort, 'inputs'))
+        .map((w) => w.id);
+    };
+    const path: [number, number][] = [
+      [-40, 260],
+      [2000, 260]
+    ];
+    const plain = run(tangled(), 'layout beautify').workflow;
+    const tidied = run(withBus(path), 'layout beautify').workflow;
+    expect(onBus(tidied, path)).toEqual([]);
+    expect(level(tidied)).toEqual(expect.arrayContaining(level(plain)));
+    expect(positions(run(tidied, 'layout beautify').workflow)).toEqual(positions(tidied));
+  });
+
+  it('moves a card off the bus even when there is nothing else to tidy', () => {
+    const tidy = run(tangled(), 'layout beautify').workflow;
+    const { x } = tidy.nodes.find((n) => n.id === 'send')!.position;
+    const path: [number, number][] = [
+      [x + 100, -40],
+      [x + 100, 900]
+    ];
+    const crossed: Workflow = { ...tidy, metadata: withBus(path).metadata };
+    expect(onBus(crossed, path)).toContain('send');
+
+    const after = run(crossed, 'layout beautify').workflow;
+    expect(onBus(after, path)).toEqual([]);
+    expect(positions(run(after, 'layout beautify').workflow)).toEqual(positions(after));
+  });
+
+  it('layout node beautify moves a card off the bus', () => {
+    const path: [number, number][] = [
+      [480, -40],
+      [480, 900]
+    ];
+    const after = run(withBus(path), 'layout node beautify lookup').workflow;
+    expect(onBus(after, path)).not.toContain('lookup');
   });
 });

@@ -81,6 +81,11 @@ export interface LayoutWire {
 export interface LayoutGraph {
   cards: LayoutCard[];
   wires: LayoutWire[];
+  /**
+   * The pieces of the drawn buses, each a box without width or height. Cards move off them; absent
+   * without a bus.
+   */
+  bus?: Array<{ x: number; y: number; width: number; height: number }>;
 }
 
 export interface LayoutOptions {
