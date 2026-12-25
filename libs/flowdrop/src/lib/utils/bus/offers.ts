@@ -7,7 +7,7 @@
  */
 
 import type { BusPoint, Workflow, WorkflowNode } from '../../types/index.js';
-import { buildHandleId } from '../handleIds.js';
+import { buildHandleId, extractPortId } from '../handleIds.js';
 import { closesLoop } from './loop.js';
 import { nearestOnPath } from './path.js';
 import { busPorts, edgeBus, isCableEdge, outputNode, readBuses } from './read.js';
@@ -90,6 +90,30 @@ export function lineTakers(workflow: Workflow, busId: string): Map<string, Workf
     if (node && takers && !takers.includes(node)) takers.push(node);
   }
   return result;
+}
+
+/** What a line connects: the output it comes from and every input that takes it. */
+export interface LineWires {
+  line: string;
+  source: WorkflowNode;
+  port: string;
+  targets: Array<{ node: WorkflowNode; port: string }>;
+}
+
+export function lineWires(workflow: Workflow, busId: string): LineWires[] {
+  const buses = readBuses(workflow);
+  return busLines(workflow, busId).map(({ line, source }) => ({
+    line,
+    source,
+    port: extractPortId(buses.get(busId)?.lines[line]) ?? line,
+    targets: workflow.edges.flatMap((edge) => {
+      const on = edgeBus(edge, buses);
+      const node = workflow.nodes.find((candidate) => candidate.id === edge.target);
+      return on?.bus === busId && on.line === line && node
+        ? [{ node, port: extractPortId(edge.targetHandle ?? undefined) ?? line }]
+        : [];
+    })
+  }));
 }
 
 /** What plugging a bus into a node did, from the workflow before and after. */

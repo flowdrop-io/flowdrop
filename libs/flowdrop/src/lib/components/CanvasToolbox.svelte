@@ -63,7 +63,7 @@
     return ids.includes(wanted) ? wanted : ids[0];
   });
 
-  let more = $state.raw<{ x: number; y: number } | null>(null);
+  let more = $state.raw<{ x: number; y: number; anchor: Element } | null>(null);
   const entries = $derived<ContextMenuEntry[]>(
     rest.map((entry) => ({
       id: entry.id,
@@ -73,9 +73,10 @@
     }))
   );
 
-  function openMore(event: MouseEvent): void {
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    more = { x: rect.right + 8, y: rect.top };
+  function toggleMore(event: MouseEvent): void {
+    const anchor = event.currentTarget as HTMLElement;
+    const rect = anchor.getBoundingClientRect();
+    more = more ? null : { x: rect.right + 8, y: rect.top, anchor };
   }
 
   /** How far the toolbox reaches in from the canvas's left edge, in px. */
@@ -110,7 +111,7 @@
         tabindex={stop === 'more' ? 0 : -1}
         data-canvas-tool="more"
         onfocus={() => (focused = 'more')}
-        onclick={openMore}
+        onclick={toggleMore}
       >
         <Icon icon="mdi:dots-horizontal" aria-hidden="true" />
       </IconButton>
@@ -123,6 +124,7 @@
     {entries}
     x={more.x}
     y={more.y}
+    anchor={more.anchor}
     onselect={(entry) => {
       more = null;
       const picked = rest.find((candidate) => candidate.id === entry.id);
@@ -172,6 +174,14 @@
   .fd-toolbox :global(.fd-toolbox__tool--holds) {
     background-color: var(--fd-primary-muted);
     color: var(--fd-primary);
+  }
+
+  /* The pressed tool is told by its background alone, which is dropped here. */
+  @media (forced-colors: active) {
+    .fd-toolbox :global(.fd-toolbox__tool[aria-pressed='true']),
+    .fd-toolbox :global(.fd-toolbox__tool--holds) {
+      border: 2px solid Highlight;
+    }
   }
 
   /* Narrow: the sidebar overlays the canvas, so start to the right of it. */

@@ -9,16 +9,10 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { gotoEditor } from './helpers/editor-helpers';
+import { echoSaves, PATH, save, savedDocument as document, sketch } from './helpers/bus-helpers';
+import type { Point } from './helpers/bus-helpers';
 
-type Point = [number, number];
 type Spot = { x: number; y: number };
-
-const PATH: Point[] = [
-  [420, -60],
-  [420, 620],
-  [960, 620],
-  [960, 40]
-];
 
 const bus = (page: Page) => page.getByTestId('bus');
 const wires = (page: Page) => page.getByTestId('bus-wire');
@@ -72,52 +66,12 @@ async function clickAt(page: Page, at: Point): Promise<void> {
   await page.mouse.click(spot.x, spot.y);
 }
 
-interface Saved {
-  nodes: Array<{ id: string; data: { config: Record<string, unknown> } }>;
-  edges: Array<{
-    sourceHandle: string;
-    targetHandle: string;
-    data?: { bus?: string; line?: string };
-  }>;
-  metadata: { buses?: Record<string, unknown> };
-}
-
-/** The next save, as the backend gets it. */
-async function save(page: Page): Promise<Saved> {
-  const request = page.waitForRequest(
-    (r) => /\/api\/flowdrop\/workflows/.test(r.url()) && ['POST', 'PUT'].includes(r.method())
-  );
-  await page.locator('.flowdrop-navbar__primary-action', { hasText: 'Save' }).click();
-  return (await request).postDataJSON();
-}
-
-/** What matters of a save: the wires, the drawing and the node configs. */
-function document(saved: Saved) {
-  return {
-    edges: saved.edges
-      .map(
-        ({ sourceHandle, targetHandle, data }) =>
-          `${sourceHandle} > ${targetHandle}${data?.line ? ` (${data.bus}.${data.line})` : ''}`
-      )
-      .sort(),
-    buses: saved.metadata.buses,
-    merge: saved.nodes.find((n) => n.id === 'merge.1')!.data.config
-  };
-}
-
 // Room for the cards to be fitted large enough to show the ports that have no wire.
 test.use({ viewport: { width: 1600, height: 900 } });
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'Mobile Chrome', 'Editor requires desktop-width viewport');
-  await page.route('**/api/flowdrop/workflows**', async (route) => {
-    if (!['POST', 'PUT'].includes(route.request().method())) return route.fallback();
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: route.request().postDataJSON() })
-    });
-  });
+  await echoSaves(page);
 });
 
 async function drawBus(page: Page): Promise<void> {
@@ -163,51 +117,16 @@ test('the whole sketch: from no bus to saved wires, and back and forth', async (
   await dropPort(page, 'save.1-input-summary', [960, 300]);
   await item(page, /^summary /).click();
 
-  // The merge node is not offered summary, which comes after it.
-  await expect(page.getByTestId('bus-spare')).toHaveText('+1');
-  await page.getByRole('button', { name: 'Merge takes 4 lines, 1 more on the bus' }).click();
+  // summary comes after the merge node: listed with the reason, but not counted.
+  await expect(page.getByTestId('bus-spare')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Merge takes 4 lines', exact: true }).click();
   await expect(
     item(page, /^summary Would loop: Summarise depends on this node Add$/)
   ).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(menu(page)).toHaveCount(0);
 
-  const lines = ['title', 'body', 'author', 'tags'];
-  const sources = [
-    'read.1-output-title',
-    'read.1-output-body',
-    'user.1-output-author',
-    'tags.1-output-tags'
-  ];
-  const expected = {
-    edges: [
-      'merge.1-output-merged > save.1-input-article',
-      'merge.1-output-merged > sum.1-input-content',
-      'user.1-output-author > email.1-input-to (bus.author)',
-      'read.1-output-title > email.1-input-subject (bus.title)',
-      ...lines.map((line, i) => `${sources[i]} > merge.1-input-${line} (bus.${line})`),
-      'sum.1-output-summary > save.1-input-summary (bus.summary)'
-    ].sort(),
-    buses: {
-      bus: {
-        label: 'Bus',
-        path: PATH,
-        lines: {
-          ...Object.fromEntries(lines.map((line, i) => [line, sources[i]])),
-          summary: 'sum.1-output-summary'
-        },
-        plugs: ['merge.1']
-      }
-    },
-    merge: {
-      output_mode: 'object',
-      dynamicInputs: lines.map((line) => ({
-        name: line,
-        label: line,
-        dataType: line === 'tags' ? 'array' : 'string'
-      }))
-    }
-  };
+  const expected = sketch(PATH);
   expect(document(await save(page))).toEqual(expected);
 
   // Draw, four lines, two taken, plug, summary on and taken.
@@ -289,7 +208,8 @@ test('lines a plugged node takes are added, left out and unplugged in its list',
   await open();
   await item(page, 'body from Read article Leave out').click();
   await expect(page.getByTestId('bus-count')).toHaveText('3 lines');
-  await expect(page.getByTestId('bus-spare')).toHaveText('+2');
+  // body is back on offer; summary comes after the merge node, so it is not counted.
+  await expect(page.getByTestId('bus-spare')).toHaveText('+1');
   await open();
   await item(page, 'body from Read article Add').click();
   await expect(page.getByTestId('bus-count')).toHaveText('4 lines');

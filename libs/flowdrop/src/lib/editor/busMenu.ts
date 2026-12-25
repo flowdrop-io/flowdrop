@@ -1,0 +1,107 @@
+/**
+ * The bus entries of the port menu and the node menu: the keyboard's way of
+ * dropping a port on a bus or plugging one into a node. Pure.
+ *
+ * @module editor/busMenu
+ */
+
+import type { CanvasMenuEntry } from '../components/CanvasContextMenu.svelte';
+import { defaultMessages } from '../messages/defaults.js';
+import type { Workflow } from '../types/index.js';
+import { checkLine, checkPlug } from '../utils/bus/edits.js';
+import { readBuses, type ReadBus } from '../utils/bus/read.js';
+import { buildHandleId } from '../utils/handleIds.js';
+import { isTriggerEventInput } from '../utils/reservedPorts.js';
+import type { PortTarget } from './interfaceMenu.js';
+
+type BusMessages = typeof defaultMessages.bus;
+
+export interface PortBusActions {
+  /** Start a line from an output. */
+  put(busId: string, target: PortTarget): void;
+  /** Ask which line an input takes. */
+  take(busId: string, target: PortTarget): void;
+}
+
+export interface NodeBusActions {
+  plug(busId: string, nodeId: string): void;
+  /** Open the lines of a plugged node. */
+  lines(busId: string, nodeId: string): void;
+}
+
+/** Each bus with the words to tell it from the others: none when there is one. */
+function named(buses: ReadonlyMap<string, ReadBus>, messages: BusMessages) {
+  const several = buses.size > 1;
+  return [...buses].map(([id, bus]) => ({
+    id,
+    bus,
+    name: several ? bus.label || messages.unnamed : undefined
+  }));
+}
+
+/** "Put on bus" for an output, "Take a line from bus" for an input. */
+export function buildPortBusEntries(
+  workflow: Workflow,
+  target: PortTarget,
+  actions: PortBusActions,
+  messages: BusMessages = defaultMessages.bus
+): CanvasMenuEntry[] {
+  const node = workflow.nodes.find((candidate) => candidate.id === target.nodeId);
+  if (!node) return [];
+  return named(readBuses(workflow), messages).map(({ id, bus, name }): CanvasMenuEntry => {
+    if (target.direction === 'input') {
+      const refused = isTriggerEventInput(node, target.portId);
+      return {
+        id: `bus-take-${id}`,
+        icon: 'mdi:call-split',
+        label: messages.takeFromBus({ name }),
+        hint: refused ? messages.eventInput : undefined,
+        disabled: refused,
+        run: () => actions.take(id, target)
+      };
+    }
+    const handle = buildHandleId(node.id, 'output', target.portId);
+    const reason =
+      checkLine(workflow, { busId: id, nodeId: node.id, portId: target.portId }) ===
+      'control-output'
+        ? messages.dataOnly
+        : Object.values(bus.lines).includes(handle)
+          ? messages.alreadyOn
+          : undefined;
+    return {
+      id: `bus-put-${id}`,
+      icon: 'mdi:call-merge',
+      label: messages.putOnBus({ name }),
+      hint: reason,
+      disabled: !!reason,
+      run: () => actions.put(id, target)
+    };
+  });
+}
+
+/** "Plug into bus" for a node that can be, "Lines from bus" for a plugged one. */
+export function buildNodeBusEntries(
+  workflow: Workflow,
+  nodeId: string,
+  actions: NodeBusActions,
+  messages: BusMessages = defaultMessages.bus
+): CanvasMenuEntry[] {
+  const buses = named(readBuses(workflow), messages);
+  const plugged = buses.filter(({ bus }) => bus.plugs.includes(nodeId));
+  if (plugged.length > 0) {
+    return plugged.map(({ id, name }) => ({
+      id: `bus-lines-${id}`,
+      icon: 'mdi:power-plug-outline',
+      label: messages.linesFromBus({ name }),
+      run: () => actions.lines(id, nodeId)
+    }));
+  }
+  return buses
+    .filter(({ id }) => !checkPlug(workflow, { busId: id, nodeId }))
+    .map(({ id, name }) => ({
+      id: `bus-plug-${id}`,
+      icon: 'mdi:power-plug-outline',
+      label: messages.plugInto({ name }),
+      run: () => actions.plug(id, nodeId)
+    }));
+}

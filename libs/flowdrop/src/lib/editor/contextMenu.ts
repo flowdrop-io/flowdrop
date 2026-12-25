@@ -112,6 +112,8 @@ type ContextMenuMessages = typeof defaultMessages.contextMenu;
 export interface DefaultEntriesOptions {
   /** Whether a node edits its text in place (its registration sets `editsInPlace`). Default: never. */
   editsInPlace?: (node: WorkflowNode) => boolean;
+  /** More entries for a single node's menu, above Delete: the editor's bus entries. */
+  nodeEntries?: (node: WorkflowNode) => ContextMenuEntry[];
 }
 
 /**
@@ -208,6 +210,7 @@ export function buildDefaultContextMenuEntries(
           ]
         : []),
       ...straighten,
+      ...(options.nodeEntries?.(ctx.nodes[0]) ?? []),
       { id: 'separator-node', separator: true },
       {
         id: 'delete',

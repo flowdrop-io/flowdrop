@@ -371,7 +371,8 @@ export const defaultMessages = {
     eventInput: 'This input only takes a trigger',
     // The list an input dropped on a bus opens.
     takeTitle: (p: { port: string }) => `Take which line for ${p.port}?`,
-    noLines: 'No lines yet. Drop an output on the bus first.',
+    noLines: 'No lines yet.',
+    noLinesHint: 'Drop an output on the bus first.',
     from: (p: { node: string }) => `from ${p.node}`,
     wouldLoop: (p: { node: string }) => `Would loop: ${p.node} depends on this node`,
     takenHere: 'Already taken here',
@@ -402,7 +403,56 @@ export const defaultMessages = {
     add: 'Add',
     leaveOut: 'Leave out',
     unplug: 'Unplug',
-    confirmUnplug: (p: { node: string }) => `Unplug ${p.node}? Its wires from the bus go.`
+    confirmUnplug: (p: { node: string }) => `Unplug ${p.node}? Its wires from the bus go.`,
+    // The port menu and the node menu. `name` is given when there is more than one bus.
+    putOnBus: (p: { name?: string }) => (p.name ? `Put on bus ${p.name}` : 'Put on bus'),
+    takeFromBus: (p: { name?: string }) =>
+      p.name ? `Take a line from bus ${p.name}` : 'Take a line from bus',
+    plugInto: (p: { name?: string }) => (p.name ? `Plug into bus ${p.name}` : 'Plug into bus'),
+    linesFromBus: (p: { name?: string }) =>
+      p.name ? `Lines from bus ${p.name}` : 'Lines from bus',
+    alreadyOn: 'Already on the bus',
+    whichBus: (p: { node: string }) => `Plug which bus into ${p.node}?`,
+    // The wires of a bus, from its menu.
+    wires: 'Wires',
+    wiresTitle: (p: { name: string }) => `Wires on ${p.name}`,
+    wireTo: (p: { line: string; node: string; port: string }) => `${p.line} → ${p.node}.${p.port}`,
+    wireFrom: (p: { line: string; node: string }) => `${p.line} from ${p.node}`,
+    cableTo: (p: { node: string }) => `Cable to ${p.node}`,
+    pin: 'Pin here',
+    // What a screen reader hears on a bus.
+    describe: (p: { lines: string }) => `Lines: ${p.lines}`,
+    describeEmpty: 'No lines yet.',
+    describeLine: (p: { line: string; from: string; to: string }) =>
+      p.to
+        ? `${p.line}: from ${p.from} to ${p.to}.`
+        : `${p.line}: from ${p.from}, taken by nobody.`,
+    describePort: (p: { node: string; port: string }) => `${p.node} ${p.port}`,
+    describeKeys: 'Press Enter for the bus menu.',
+    // Drawing from the keyboard.
+    penLabel: 'Draw a bus',
+    penKeys: 'Arrows move. Enter or Space places the start. Esc cancels.',
+    penDrawing: 'Arrows draw and turn. Shift takes bigger steps. Enter finishes. Esc cancels.',
+    // Reshaping from the keyboard.
+    reshape: 'Reshape',
+    reshapeKeys: 'Arrows move. Tab picks the next part. Enter keeps, Esc puts back.',
+    partFirstEnd: 'First end',
+    partLastEnd: 'Last end',
+    partPiece: (p: { n: number; count: number }) => `Piece ${p.n} of ${p.count}`,
+    partWire: (p: { wire: string }) => `Wire point: ${p.wire}`,
+    // Said once, to a screen reader, after something happened.
+    saidAdded: 'Bus added.',
+    saidChanged: 'Bus changed.',
+    saidPutBack: 'Bus put back.',
+    saidRenamed: (p: { name: string }) => `Bus renamed to ${p.name}.`,
+    saidDeleted: 'Bus deleted. Its wires stay.',
+    saidTaken: (p: { node: string; line: string }) => `${p.node} takes ${p.line}.`,
+    saidLeftOut: (p: { node: string; line: string }) => `${p.node} no longer takes ${p.line}.`,
+    saidUnplugged: (p: { node: string }) => `${p.node} unplugged.`,
+    saidLineRemoved: (p: { line: string }) => `${p.line} taken off the bus.`,
+    saidWireRemoved: 'Wire removed.',
+    saidPinned: 'Wire pinned.',
+    saidUnpinned: 'Unpinned.'
   },
 
   // The toolbox on the left edge of the canvas. The names are also the tooltips.

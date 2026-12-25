@@ -234,6 +234,7 @@
     "url": "git+https://github.com/flowdrop-io/flowdrop.git"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@chromatic-com/storybook": "^5.0.1",
     "@codemirror/autocomplete": "^6.20.0",
     "@codemirror/commands": "^6.10.2",

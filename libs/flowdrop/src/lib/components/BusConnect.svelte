@@ -25,7 +25,7 @@
   import { busLines, busNear, plugOffers, plugReport } from '../utils/bus/offers.js';
   import { busPorts, readBuses } from '../utils/bus/read.js';
   import { plugPoint } from '../utils/bus/scene.js';
-  import { extractPortId } from '../utils/handleIds.js';
+  import { buildHandleId, extractPortId } from '../utils/handleIds.js';
   import { isTriggerEventInput } from '../utils/reservedPorts.js';
   import { nodeCanvasLabel } from '../utils/workflowInterface.js';
   import CanvasContextMenu, { type CanvasMenuEntry } from './CanvasContextMenu.svelte';
@@ -35,9 +35,11 @@
     workflow: Workflow;
     /** Whether things can be connected to a bus. */
     connectable: boolean;
+    /** Say what happened to a screen reader, where no toast does. */
+    say: (text: string) => void;
   }
 
-  const { workflow, connectable }: Props = $props();
+  const { workflow, connectable, say }: Props = $props();
 
   const fd = getInstance();
   const flow = useStore();
@@ -71,6 +73,8 @@
     y: number;
   } | null>(null);
   let list = $state.raw<{ busId: string; nodeId: string; x: number; y: number } | null>(null);
+  /** Asking which bus a plug goes to, when there are several. */
+  let pick = $state.raw<{ nodeId: string; x: number; y: number } | null>(null);
 
   const buses = $derived(readBuses(workflow));
   const nodeOf = (id: string) => workflow.nodes.find((node) => node.id === id);
@@ -122,15 +126,22 @@
 
   /** The menu opens with the focus on the canvas behind it, and gives it back there. */
   function focusCanvas(): void {
+    if (flow.domNode?.contains(document.activeElement)) return;
     flow.domNode?.closest<HTMLElement>('[tabindex]')?.focus({ preventScroll: true });
   }
 
   /** An output or an input was put on a bus. */
-  function land(busId: string, from: From, x: number, y: number): void {
-    const portId = extractPortId(from.id ?? undefined);
-    const node = nodeOf(from.nodeId);
-    if (!portId || !node) return;
-    if (from.type === 'target') {
+  export function land(
+    busId: string,
+    nodeId: string,
+    type: 'source' | 'target',
+    portId: string,
+    x: number,
+    y: number
+  ): void {
+    const node = nodeOf(nodeId);
+    if (!node) return;
+    if (type === 'target') {
       if (isTriggerEventInput(node, portId)) return void showInfo(msg.eventInput);
       focusCanvas();
       take = { busId, nodeId: node.id, portId, x, y };
@@ -144,20 +155,29 @@
     const lines = Object.entries(
       readBuses(fd.workflow.current ?? workflow).get(busId)?.lines ?? {}
     );
-    const line = lines.find(([, handle]) => handle === from.id)?.[0];
+    const from = buildHandleId(node.id, 'output', portId);
+    const line = lines.find(([, handle]) => handle === from)?.[0];
     if (!line) return;
     if (added) showSuccess({ title: msg.lineOn({ line }), body: msg.lineOnBody });
     else showInfo(msg.lineAlready({ line }));
   }
 
-  function plug(busId: string, nodeId: string): void {
+  function drop(busId: string, from: From, x: number, y: number): void {
+    const portId = extractPortId(from.id ?? undefined);
+    if (portId) land(busId, from.nodeId, from.type, portId, x, y);
+  }
+
+  export function plug(busId: string, nodeId: string): void {
     const before = fd.workflow.current;
     if (!before || checkPlug(before, { busId, nodeId })) return;
     const changed = fd.workflow.plugBus({ busId, nodeId });
     const after = fd.workflow.current ?? before;
     if (!changed) {
       const empty = busLines(after, busId).length === 0;
-      return void showInfo({ title: msg.nothingToPlug, body: empty ? msg.noLines : msg.allLoop });
+      return void showInfo({
+        title: msg.nothingToPlug,
+        body: empty ? `${msg.noLines} ${msg.noLinesHint}` : msg.allLoop
+      });
     }
     const { plugged, loops, config } = plugReport(before, after, busId, nodeId);
     const body = [
@@ -174,7 +194,7 @@
     if (!connectable || !from || state.toHandle) return;
     const point = 'changedTouches' in event ? event.changedTouches[0] : event;
     const bus = busAt(point.clientX, point.clientY);
-    if (bus) land(bus.busId, from, point.clientX, point.clientY);
+    if (bus) drop(bus.busId, from, point.clientX, point.clientY);
   }
 
   /** The lines of a plugged node, at a screen point. */
@@ -199,7 +219,7 @@
       event.stopPropagation();
       if (held) return plug(bus.busId, held);
       flow.clickConnectStartHandle = null;
-      if (from) land(bus.busId, from, event.clientX, event.clientY);
+      if (from) drop(bus.busId, from, event.clientX, event.clientY);
     };
     root.addEventListener('click', onclick, true);
     return () => root.removeEventListener('click', onclick, true);
@@ -252,6 +272,7 @@
     plugHeld = null;
     take = null;
     list = null;
+    pick = null;
   });
 
   /** xyflow's view of a node. Reading `flow.nodes` follows moves and measuring. */
@@ -325,13 +346,18 @@
                 ? `${from} · ${msg.takenHere}`
                 : from,
           disabled: !!refusal || taken,
-          run: () => void fd.workflow.takeLine({ busId, line, nodeId, portId })
+          run: () => {
+            if (!fd.workflow.takeLine({ busId, line, nodeId, portId })) return;
+            say(msg.saidTaken({ node: node ? labelOf(node) : nodeId, line }));
+          }
         }
       };
     };
     const lines = busLines(workflow, busId).map(entry);
-    if (lines.length === 0)
-      return [{ id: 'none', label: msg.noLines, disabled: true, run: () => {} }];
+    if (lines.length === 0) {
+      const none = { id: 'none', label: msg.noLines, hint: msg.noLinesHint, disabled: true };
+      return [{ ...none, run: () => {} }];
+    }
     const group = (fits: boolean, heading: string): CanvasMenuEntry[] => {
       const found = lines.filter((line) => line.fits === fits);
       if (found.length === 0) return [];
@@ -351,7 +377,15 @@
     if (!node) return;
     const ask = !line && getBehaviorSettings().confirmDelete;
     if (ask && !window.confirm(msg.confirmUnplug({ node: labelOf(node) }))) return;
-    fd.workflow.unplugBus({ busId, nodeId, ...(line && { lines: [line] }) });
+    if (!fd.workflow.unplugBus({ busId, nodeId, ...(line && { lines: [line] }) })) return;
+    const said = { node: labelOf(node) };
+    say(line ? msg.saidLeftOut({ ...said, line }) : msg.saidUnplugged(said));
+  }
+
+  function add(busId: string, nodeId: string, line: string): void {
+    const node = nodeOf(nodeId);
+    if (!node || !fd.workflow.plugBus({ busId, nodeId, lines: [line] })) return;
+    say(msg.saidTaken({ node: labelOf(node), line }));
   }
 
   function listEntries({ busId, nodeId }: NonNullable<typeof list>): CanvasMenuEntry[] {
@@ -375,7 +409,7 @@
         action: msg.add,
         disabled: loops,
         dimmed: true,
-        run: () => void fd.workflow.plugBus({ busId, nodeId, lines: [line] })
+        run: () => add(busId, nodeId, line)
       })),
       { id: 'separator-unplug', separator: true },
       ...(pins.some((pin) => pin.for === nodeId)
@@ -384,11 +418,10 @@
               id: 'unpin',
               icon: 'mdi:pin-off-outline',
               label: msg.unpin,
-              run: () =>
-                void fd.workflow.reshapeBus({
-                  busId,
-                  pins: pins.filter((pin) => pin.for !== nodeId)
-                })
+              run: () => {
+                const left = pins.filter((pin) => pin.for !== nodeId);
+                if (fd.workflow.reshapeBus({ busId, pins: left })) say(msg.saidUnpinned);
+              }
             }
           ]
         : []),
@@ -402,9 +435,20 @@
     ];
   }
 
+  function pickEntries(nodeId: string): CanvasMenuEntry[] {
+    return [...buses]
+      .filter(([busId]) => !checkPlug(workflow, { busId, nodeId }))
+      .map(([busId, bus]) => ({
+        id: `bus-${busId}`,
+        label: bus.label || msg.unnamed,
+        run: () => plug(busId, nodeId)
+      }));
+  }
+
   function select(entry: CanvasMenuEntry): void {
     take = null;
     list = null;
+    pick = null;
     if ('run' in entry) (entry.run as () => void)();
   }
 </script>
@@ -436,6 +480,7 @@
     >
       <IconButton
         size="sm"
+        tabindex={-1}
         variant="secondary"
         ariaLabel={msg.plugLabel({ node: labelOf(node) })}
         title={msg.plugTip}
@@ -444,10 +489,13 @@
         data-node={node.id}
         onpointerdown={(event) => onplugdown(event, node.id)}
         onclick={(event) => {
-          // From the keyboard; a pointer has already done its part.
-          if (event.detail === 0) {
-            plugHeld = plugHeld?.nodeId === node.id ? null : { nodeId: node.id, press: null };
-          }
+          // Not a pointer (a screen reader, say): there is nothing to drag.
+          if (event.detail !== 0) return;
+          const [busId] = buses.keys();
+          if (buses.size === 1) return plug(busId, node.id);
+          const box = (event.currentTarget as Element).getBoundingClientRect();
+          focusCanvas();
+          pick = { nodeId: node.id, x: box.left, y: box.bottom };
         }}
       >
         <Icon icon="mdi:power-plug-outline" aria-hidden="true" />
@@ -465,6 +513,20 @@
     onselect={select}
     onclose={() => (take = null)}
   />
+{/if}
+
+{#if pick}
+  {@const node = nodeOf(pick.nodeId)}
+  {#if node}
+    <CanvasContextMenu
+      title={msg.whichBus({ node: labelOf(node) })}
+      entries={pickEntries(node.id)}
+      x={pick.x}
+      y={pick.y}
+      onselect={select}
+      onclose={() => (pick = null)}
+    />
+  {/if}
 {/if}
 
 {#if list}

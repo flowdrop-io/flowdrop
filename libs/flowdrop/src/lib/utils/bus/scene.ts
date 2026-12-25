@@ -10,6 +10,7 @@
 
 import type { BusPoint, Workflow, WorkflowEdge, WorkflowNode } from '../../types/index.js';
 import { extractPortId } from '../handleIds.js';
+import { plugOffers } from './offers.js';
 import { busAttachments, edgeBus, isCableEdge, readBuses, type ReadBus } from './read.js';
 import type { BusEndpoint, BusObstacle } from './route.js';
 
@@ -27,7 +28,7 @@ export interface BusEnd {
   edges: Array<{ source: string; target: string }>;
   /** Lines in a cable. */
   count: number;
-  /** Lines of the bus that a cable does not carry. */
+  /** Lines of the bus that a cable does not carry and could take. */
   spare: number;
 }
 
@@ -81,7 +82,11 @@ export function busScenes(workflow: Workflow): BusScene[] {
         line: end.kind === 'plug' ? '' : end.line,
         edges: carried.map(({ edge }) => pair(edge)),
         count,
-        spare: end.kind === 'plug' ? Object.keys(bus.lines).length - count : 0
+        // Only what could still be added: a line that would loop is not on offer.
+        spare:
+          end.kind === 'plug'
+            ? plugOffers(workflow, id, end.nodeId).others.filter((other) => !other.loops).length
+            : 0
       };
     });
     return { id, label: bus.label, path: bus.path, pins: bus.pins, ends };

@@ -6,6 +6,9 @@
   With `edit` it also has the things to take hold of: the two ends, the straight
   pieces, the points and the name. It only reports them; `BusLayer` acts.
 
+  The name is the bus's one tab stop: it carries the role, the name and the
+  description of what is connected. The shapes are hidden from screen readers.
+
   **Use it for** nothing by itself; `BusLayer` renders one per bus.
   **Not for** keeping selection or saving: that is `BusLayer`.
 -->
@@ -35,6 +38,7 @@
   import { on } from 'svelte/events';
   import { lanePath } from '../layout/lanePath.js';
   import { m } from '../messages/index.js';
+  import type { ReshapePart } from '../utils/bus/keyboard.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
   import type { BusPoint, WorkflowNode } from '../types/index.js';
   import { nearestOnPath } from '../utils/bus/path.js';
@@ -63,9 +67,13 @@
     offer?: { at: BusPoint | null } | null;
     /** Given where the lines of a cable can be opened. */
     onlines?: (nodeId: string, x: number, y: number) => void;
+    /** What is connected to what, for a screen reader. */
+    description: string;
+    /** The part the arrow keys move, while reshaping. */
+    part?: ReshapePart;
   }
 
-  const { scene, nodes, edit, offer = null, onlines }: Props = $props();
+  const { scene, nodes, edit, offer = null, onlines, description, part }: Props = $props();
 
   const fd = getInstance();
   const flow = useStore();
@@ -130,6 +138,19 @@
       return { end, at, arrow };
     })
   );
+
+  /** Where the wire of a port (or a node's cable) meets the bus now. */
+  export function meets(port: string): BusPoint | undefined {
+    return wires.find((wire) => wire.end.for === port)?.at;
+  }
+
+  /** "Bus Article fields", without saying "Bus Bus 2" for a bus that has no name of its own. */
+  const spoken = $derived(
+    !scene.label || scene.label === msg.unnamed || scene.label.startsWith(`${msg.unnamed} `)
+      ? scene.label || msg.unnamed
+      : msg.name({ name: scene.label })
+  );
+  const describedBy = $derived(`fd-bus-${fd.id}-${scene.id}`);
 
   function nameOf(nodeId: string): string {
     const node = nodes.find((candidate) => candidate.id === nodeId);
@@ -232,8 +253,7 @@
   <svg
     class="fd-bus"
     class:fd-bus--selected={edit?.selected}
-    role="img"
-    aria-label={scene.label ? msg.name({ name: scene.label }) : msg.unnamed}
+    aria-hidden="true"
     data-testid="bus"
     data-bus-id={scene.id}
     data-selected={edit?.selected || undefined}
@@ -318,31 +338,28 @@
         testId="bus-name-input"
       />
     </div>
-  {:else if edit}
+  {:else}
+    <!-- A read-only bus is still a tab stop: its description is how it is read. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
-      class="fd-bus__name fd-bus__name--button"
-      class:fd-bus__name--selected={edit.selected}
+      class="fd-bus__name"
+      class:fd-bus__name--button={edit}
+      class:fd-bus__name--selected={edit?.selected}
       style:left="{drawn.spot[0]}px"
       style:top="{drawn.spot[1]}px"
-      role="button"
-      tabindex="-1"
-      aria-label={scene.label ? msg.name({ name: scene.label }) : msg.unnamed}
+      role={edit ? 'button' : 'group'}
+      tabindex="0"
+      aria-haspopup={edit ? 'menu' : undefined}
+      aria-label={spoken}
+      aria-describedby={describedBy}
       data-testid="bus-name"
       data-bus-name={scene.id}
       {@attach handle(nameGrab, 'name')}
     >
       {scene.label || msg.unnamed}
     </div>
-  {:else if scene.label}
-    <div
-      class="fd-bus__name"
-      style:left="{drawn.spot[0]}px"
-      style:top="{drawn.spot[1]}px"
-      data-testid="bus-name"
-    >
-      {scene.label}
-    </div>
   {/if}
+  <span id={describedBy} hidden>{description}</span>
 
   {#each wires as wire (wire.end.key)}
     {#if showsLineName(wire.end)}
@@ -360,6 +377,7 @@
         <Button
           size="sm"
           class="nodrag nopan"
+          tabindex={-1}
           ariaLabel={msg.listLabel({
             node: nameOf(wire.end.nodeId),
             count: wire.end.count,
@@ -443,6 +461,9 @@
         data-testid="bus-landing"
       />
     {/if}
+    {#if part?.kind === 'piece' && pieces[part.index]}
+      <path class="fd-bus__part" d={pieces[part.index].d} data-testid="bus-part" />
+    {/if}
     <!-- Over the points: a wire that meets the bus at its end must not hide the grip. -->
     {#if edit}
       {#each tips as { end, at, arrow } (end)}
@@ -464,6 +485,19 @@
           />
         </g>
       {/each}
+    {/if}
+    {#if part && part.kind !== 'piece'}
+      {@const spot =
+        part.kind === 'end' ? tips[part.end].at : wires.find((w) => w.end.for === part.for)?.at}
+      {#if spot}
+        <circle
+          class="fd-bus__part"
+          cx={spot[0]}
+          cy={spot[1]}
+          r={reach(15)}
+          data-testid="bus-part"
+        />
+      {/if}
     {/if}
   </svg>
 </ViewportPortal>
@@ -580,6 +614,21 @@
     fill: var(--fd-ring);
     stroke: var(--fd-card);
     stroke-width: 3px;
+  }
+
+  /* What the arrow keys move. */
+  .fd-bus__part {
+    fill: none;
+    stroke: var(--fd-ring);
+    stroke-width: 4px;
+    stroke-dasharray: 7 5;
+    stroke-linecap: butt;
+  }
+
+  /* A piece lies on the band, which the selection already colours. */
+  path.fd-bus__part {
+    stroke: var(--fd-foreground);
+    stroke-width: 8px;
   }
 
   .fd-bus__wire-hit {
@@ -700,6 +749,15 @@
     outline: 3px solid color-mix(in srgb, var(--fd-ring) 45%, transparent);
   }
 
+  .fd-bus__name:focus-visible {
+    outline: 3px solid var(--fd-ring);
+    outline-offset: 2px;
+  }
+
+  .fd-bus__name[role='group'] {
+    pointer-events: auto;
+  }
+
   .fd-bus__name--editing {
     pointer-events: auto;
     border-color: var(--fd-ring);
@@ -733,10 +791,64 @@
   :global([data-fd-zoom='outline']) .fd-bus__count,
   :global([data-fd-zoom='glyph']) .fd-bus__count,
   :global([data-fd-zoom='map']) .fd-bus__count,
-  :global([data-fd-zoom='glyph']) .fd-bus__name,
-  :global([data-fd-zoom='map']) .fd-bus__name,
   :global([data-fd-zoom='glyph']) .fd-bus__line-name,
   :global([data-fd-zoom='map']) .fd-bus__line-name {
     visibility: hidden;
+  }
+
+  /* The name is a tab stop, so it is made unseen rather than removed. */
+  :global([data-fd-zoom='glyph']) .fd-bus__name:not(:focus-visible),
+  :global([data-fd-zoom='map']) .fd-bus__name:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Windows high contrast keeps our SVG colours unless told otherwise. */
+  @media (forced-colors: active) {
+    .fd-bus__band,
+    .fd-bus__wire,
+    .fd-bus__cable-body,
+    .fd-bus__point,
+    .fd-bus__grip,
+    .fd-bus__arrow {
+      stroke: CanvasText;
+    }
+
+    .fd-bus__core,
+    .fd-bus__cable-hollow {
+      stroke: Canvas;
+    }
+
+    .fd-bus__point,
+    .fd-bus__grip {
+      fill: Canvas;
+    }
+
+    .fd-bus__plug,
+    .fd-bus__point--pinned {
+      fill: CanvasText;
+    }
+
+    .fd-bus__halo,
+    .fd-bus__offer,
+    .fd-bus__part,
+    .fd-bus--selected .fd-bus__band,
+    .fd-bus--selected .fd-bus__grip,
+    .fd-bus--selected .fd-bus__arrow {
+      stroke: Highlight;
+    }
+
+    .fd-bus__landing {
+      fill: Highlight;
+    }
+
+    path.fd-bus__part {
+      stroke: Canvas;
+    }
+
+    .fd-bus__name--selected,
+    .fd-bus__name:focus-visible {
+      outline: 3px solid Highlight;
+    }
   }
 </style>

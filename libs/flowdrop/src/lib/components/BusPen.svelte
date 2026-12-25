@@ -2,7 +2,13 @@
   @component
   Drawing a new bus, while the Bus tool is picked: press, drag and let go, or
   click corner by corner and click the last point again (or press Enter). Esc
-  cancels. It covers the canvas, so nothing under it reacts to a press; the
+  cancels.
+
+  From the keyboard it takes the focus with a cursor in the middle of the
+  canvas: arrows move it, Enter or Space places the start, then arrows draw and
+  turn (Shift takes bigger steps), Enter finishes. The view follows.
+
+  It covers the canvas, so nothing under it reacts to a press; the
   wheel and pinching still zoom. Render it inside `<SvelteFlow>`.
 
   **Use it for** making a bus on an editable canvas.
@@ -15,21 +21,25 @@
   import { getInstance } from '../stores/getInstance.svelte.js';
   import { showInfo } from '../services/toastService.js';
   import type { BusPoint } from '../types/index.js';
+  import { arrowStep, viewShift } from '../utils/bus/keyboard.js';
   import { drawBus, EMPTY_DRAWING, finishDrawing, type BusDrawing } from '../utils/bus/drawing.js';
   import { busLabel } from '../utils/bus/names.js';
+  import { BUS_GRID, snapPoint } from '../utils/bus/path.js';
   import { readBuses } from '../utils/bus/read.js';
   import NodeTip from './nodes/NodeTip.svelte';
 
   interface Props {
-    /** A bus was added, or the person left the tool. */
-    ondone: () => void;
+    /** A bus was added (its id), or the person left the tool. */
+    ondone: (busId?: string) => void;
+    /** Say something to a screen reader. */
+    say: (text: string) => void;
   }
 
-  const { ondone }: Props = $props();
+  const { ondone, say }: Props = $props();
 
   const fd = getInstance();
   const flow = useStore();
-  const { screenToFlowPosition, flowToScreenPosition } = useSvelteFlow();
+  const { screenToFlowPosition, flowToScreenPosition, setViewport } = useSvelteFlow();
   const msg = $derived(m().bus);
 
   /** Screen px: further than this a press is a drag, nearer than this is on the last point. */
@@ -49,7 +59,13 @@
   /** Where the pointer is over the canvas, for the hint. */
   let pointer = $state.raw<{ x: number; y: number } | null>(null);
 
+  /** Where the keyboard's cursor is before the start is placed; null while the pointer leads. */
+  let cursor = $state.raw<BusPoint | null>(null);
+  let surface: HTMLDivElement | undefined;
+
   const last = $derived(pen.points.at(-1));
+  /** Where the keyboard is: the loose end once started. */
+  const caret = $derived(cursor && (last ?? cursor));
 
   function at(event: PointerEvent): BusPoint {
     const { x, y } = screenToFlowPosition(
@@ -65,7 +81,38 @@
     return Math.hypot(event.clientX - spot.x, event.clientY - spot.y) < ON_POINT;
   }
 
+  /** The grid point in the middle of what the canvas shows. */
+  function middle(): BusPoint {
+    const box = flow.domNode!.getBoundingClientRect();
+    const { x, y } = screenToFlowPosition(
+      { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+      { snapToGrid: false }
+    );
+    return snapPoint([x, y]);
+  }
+
+  function keepInView([x, y]: BusPoint): void {
+    const view = flow.viewport;
+    const box = flow.domNode!.getBoundingClientRect();
+    const shift = viewShift({ x: x * view.zoom + view.x, y: y * view.zoom + view.y }, box);
+    if (shift.x || shift.y) void setViewport({ ...view, x: view.x + shift.x, y: view.y + shift.y });
+  }
+
+  /** An arrow moves the cursor, or draws once the start is placed. */
+  function step(dx: number, dy: number): void {
+    if (last) {
+      cursor = last;
+      pen = drawBus(pen, { type: 'step', dx, dy });
+      keepInView(pen.points[pen.points.length - 1]);
+      return;
+    }
+    const from = cursor ?? middle();
+    cursor = cursor ? [from[0] + dx * BUS_GRID, from[1] + dy * BUS_GRID] : from;
+    keepInView(cursor);
+  }
+
   function onpointerdown(event: PointerEvent): void {
+    cursor = null;
     // A second finger calls the press off: two fingers zoom.
     if (press) return callOff();
     if (!event.isPrimary || event.button !== 0) return;
@@ -83,6 +130,7 @@
 
   function onpointermove(event: PointerEvent): void {
     pointer = { x: event.clientX, y: event.clientY };
+    cursor = null;
     if (!press) {
       if (last) pen = drawBus(pen, { type: 'hover', at: at(event) });
       return;
@@ -125,8 +173,8 @@
       return false;
     }
     const labels = [...readBuses(workflow).values()].map((bus) => bus.label);
-    fd.workflow.addBus({ label: busLabel(msg.unnamed, labels), path });
-    ondone();
+    const id = fd.workflow.addBus({ label: busLabel(msg.unnamed, labels), path });
+    ondone(id ?? undefined);
     return true;
   }
 
@@ -136,7 +184,18 @@
     if (target.closest?.('input, textarea, select, [contenteditable], [role="menu"]')) return;
     const drawing = pen.points.length > 0;
     const undo = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key === 'z';
-    if (event.key === 'Escape' || (undo && drawing)) {
+    // Arrows and Space belong to the drawing surface; elsewhere they are a button's.
+    const here = target === surface || target === document.body;
+    const arrow = here && !event.ctrlKey && !event.metaKey && !event.altKey;
+    const move = arrow ? arrowStep(event.key, event.shiftKey) : null;
+    if (move) {
+      step(...move);
+    } else if (here && !drawing && cursor && (event.key === 'Enter' || event.key === ' ')) {
+      pen = drawBus(pen, { type: 'click', at: cursor });
+      say(msg.penDrawing);
+    } else if (here && event.key === ' ') {
+      // Nothing to do, and the page must not scroll.
+    } else if (event.key === 'Escape' || (undo && drawing)) {
       press = null;
       if (drawing) pen = EMPTY_DRAWING;
       else ondone();
@@ -161,6 +220,10 @@
    */
   function cover(element: HTMLDivElement): () => void {
     element.closest('.svelte-flow')?.querySelector('.svelte-flow__zoom')?.append(element);
+    surface = element;
+    element.focus({ preventScroll: true });
+    // Focus that came from the keyboard shows the cursor at once.
+    if (element.matches(':focus-visible')) cursor = middle();
     // One finger must not move the view; two go through, to zoom.
     const keep = (event: TouchEvent) => {
       if (event.touches.length === 1) event.stopPropagation();
@@ -173,11 +236,16 @@
   }
 
   const points = $derived(pen.cursor ? [...pen.points, pen.cursor] : pen.points);
+  const keys = $derived(last ? msg.penDrawing : msg.penKeys);
   const d = $derived(`M ${points.map((point) => point.join()).join(' L ')}`);
   /** Between clicks, the last point is the place to click to finish. */
   const closable = $derived(!press && pen.points.length >= 2 ? last : undefined);
 
   const hint = $derived.by(() => {
+    if (caret) {
+      void flow.viewport;
+      return { ...flowToScreenPosition({ x: caret[0], y: caret[1] }), text: keys };
+    }
     if (closable) {
       void flow.viewport;
       const { x, y } = flowToScreenPosition({ x: closable[0], y: closable[1] });
@@ -192,11 +260,15 @@
 <svelte:window onkeydowncapture={onkeydown} onblur={callOff} />
 
 <div hidden>
-  <!-- A drawing surface; the keys that end a drawing are on the window. -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <!-- A drawing surface that takes the keys itself; they are read on the window. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div
     class="fd-bus-pen"
     data-testid="bus-pen"
+    role="application"
+    tabindex="0"
+    aria-label={msg.penLabel}
+    aria-describedby="fd-bus-pen-{fd.id}"
     {onpointerdown}
     {onpointermove}
     {onpointerup}
@@ -210,6 +282,28 @@
     {@attach cover}
   ></div>
 </div>
+
+<span id="fd-bus-pen-{fd.id}" hidden>{keys}</span>
+
+{#if caret}
+  <ViewportPortal target="front">
+    <svg class="fd-bus-preview" aria-hidden="true">
+      <path
+        class="fd-bus-preview__cursor"
+        d="M {caret[0] - 16},{caret[1]} h 32 M {caret[0]},{caret[1] - 16} v 32"
+      />
+      <circle
+        class="fd-bus-preview__cursor"
+        cx={caret[0]}
+        cy={caret[1]}
+        r="9"
+        data-testid="bus-cursor"
+        data-x={caret[0]}
+        data-y={caret[1]}
+      />
+    </svg>
+  </ViewportPortal>
+{/if}
 
 {#if last}
   <ViewportPortal target="front">
@@ -243,6 +337,32 @@
     cursor: crosshair;
     touch-action: none;
     user-select: none;
+  }
+
+  .fd-bus-pen:focus-visible {
+    outline: 3px solid var(--fd-ring);
+    outline-offset: -3px;
+  }
+
+  .fd-bus-preview__cursor {
+    stroke: var(--fd-ring);
+    stroke-width: 3px;
+    fill: none;
+  }
+
+  @media (forced-colors: active) {
+    .fd-bus-preview__band,
+    .fd-bus-preview__ring {
+      stroke: CanvasText;
+    }
+
+    .fd-bus-preview__dot {
+      fill: CanvasText;
+    }
+
+    .fd-bus-preview__cursor {
+      stroke: Highlight;
+    }
   }
 
   /* As `BusDrawing`, only lighter. */

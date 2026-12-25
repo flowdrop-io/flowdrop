@@ -46,9 +46,11 @@
     onselect: (entry: ContextMenuEntry) => void;
     /** Close without running anything. */
     onclose: () => void;
+    /** The button that opened the menu: a press on it is left to it, to close the menu again. */
+    anchor?: Element;
   }
 
-  const { entries, title, x, y, onselect, onclose }: Props = $props();
+  const { entries, title, x, y, onselect, onclose, anchor }: Props = $props();
 
   /** The icon column exists only when some entry has an icon. */
   const hasIcons = $derived(entries.some((e) => !isSeparator(e) && e.icon));
@@ -58,12 +60,11 @@
   /** Element that had focus when the menu opened; focus returns there on keyboard close. */
   let previouslyFocused: HTMLElement | null = null;
 
+  /** What the arrows reach: every entry to choose, and a refused one that says why. */
+  const REACHABLE = '[role="menuitem"]:not([aria-disabled="true"]), [data-reason]';
+
   function items(): HTMLButtonElement[] {
-    return Array.from(
-      menuEl?.querySelectorAll<HTMLButtonElement>(
-        '[role="menuitem"]:not([aria-disabled="true"])'
-      ) ?? []
-    );
+    return Array.from(menuEl?.querySelectorAll<HTMLButtonElement>(REACHABLE) ?? []);
   }
 
   function restoreFocus(): void {
@@ -94,16 +95,19 @@
     // Optional: jsdom has no Popover API.
     el.showPopover?.();
     // With nothing to choose the menu itself takes the focus, so Escape still closes it.
-    (el.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? el).focus({
-      preventScroll: true
-    });
+    (
+      el.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ??
+      el.querySelector<HTMLElement>('[data-reason]') ??
+      el
+    ).focus({ preventScroll: true });
 
     const removers = [
       on(
         window,
         'pointerdown',
         (event) => {
-          if (event.target instanceof Node && el.contains(event.target)) return;
+          const target = event.target;
+          if (target instanceof Node && (el.contains(target) || anchor?.contains(target))) return;
           onclose();
         },
         { capture: true }
@@ -202,6 +206,7 @@
         role="menuitem"
         tabindex="-1"
         aria-disabled={entry.disabled ? 'true' : undefined}
+        data-reason={entry.disabled && entry.hint ? true : undefined}
         onclick={() => run(entry)}
       >
         {#if hasIcons}
@@ -345,5 +350,17 @@
     height: 1px;
     margin: 0.25rem 0.25rem;
     background-color: var(--fd-border-muted);
+  }
+
+  /* Backgrounds are dropped there, so the focused entry needs a line around it. */
+  @media (forced-colors: active) {
+    .canvas-context-menu__item:focus-visible {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+
+    .canvas-context-menu__item[aria-disabled='true'] {
+      color: GrayText;
+    }
   }
 </style>

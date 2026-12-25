@@ -13,6 +13,12 @@
   open its menu, with its lines. A click on a wire or its point opens that
   wire's menu. A drag is only shown until it ends, then saved as one edit.
 
+  From the keyboard the focused bus takes Enter or Space (its menu), Delete,
+  Shift+F10 and Esc. "Reshape" in the menu moves its ends, pieces and wire
+  points with the arrows: Tab picks the part, Enter saves, Esc puts back.
+  "Wires" in the menu reaches each wire's own menu. What happens is said in a
+  polite live region.
+
   Paths and wires go in the viewport layer behind the nodes, the grips and points
   in the layer in front, so all of it pans and zooms with the canvas. Render it
   inside `<SvelteFlow>`.
@@ -23,18 +29,28 @@
 
 <script lang="ts">
   import { useStore, useSvelteFlow, type OnConnectEnd } from '@xyflow/svelte';
+  import { tick } from 'svelte';
   import { m } from '../messages/index.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
   import { getBehaviorSettings } from '../stores/settingsStore.svelte.js';
   import type { BusPoint, Workflow } from '../types/index.js';
   import { busDrag, type BusGrab, type BusShape } from '../utils/bus/gesture.js';
-  import { lineTakers } from '../utils/bus/offers.js';
-  import { busScenes, type BusEnd } from '../utils/bus/scene.js';
+  import {
+    arrowStep,
+    cyclePart,
+    reshapeParts,
+    stepShape,
+    viewShift,
+    type ReshapePart
+  } from '../utils/bus/keyboard.js';
+  import { lineTakers, lineWires } from '../utils/bus/offers.js';
+  import { busScenes, labelSpot, type BusEnd } from '../utils/bus/scene.js';
   import { extractPortId } from '../utils/handleIds.js';
   import { nodeCanvasLabel } from '../utils/workflowInterface.js';
   import BusConnect from './BusConnect.svelte';
   import BusDrawing, { type BusPressed } from './BusDrawing.svelte';
   import CanvasContextMenu, { type CanvasMenuEntry } from './CanvasContextMenu.svelte';
+  import NodeTip from './nodes/NodeTip.svelte';
 
   interface Props {
     workflow: Workflow;
@@ -48,7 +64,7 @@
 
   const fd = getInstance();
   const flow = useStore();
-  const { screenToFlowPosition } = useSvelteFlow();
+  const { screenToFlowPosition, setViewport } = useSvelteFlow();
   const msg = $derived(m().bus);
 
   /** Screen px a press must travel to be a drag. */
@@ -74,6 +90,64 @@
   /** The menu of one wire of a bus. */
   let wireMenu = $state.raw<{ busId: string; key: string; x: number; y: number } | null>(null);
   let connect: BusConnect | undefined = $state();
+  const drawings: Record<string, BusDrawing | undefined> = $state({});
+  /** "Reshape": the bus and the part the arrows move. Its shape is the preview. */
+  let reshape = $state.raw<{ id: string; part: ReshapePart } | null>(null);
+  /** The list of a bus's wires, from its menu. */
+  let wireList = $state.raw<{ id: string; x: number; y: number } | null>(null);
+  let said = $state('');
+
+  /** Say something that happened to a screen reader. */
+  export function say(text: string): void {
+    // Emptied first, so the same words are said again.
+    said = '';
+    void tick().then(() => (said = text));
+  }
+
+  const nameOf = (busId: string) =>
+    flow.domNode?.querySelector<HTMLElement>(`[data-bus-name="${CSS.escape(busId)}"]`);
+
+  /** Select a bus and give it the keyboard, once it is drawn. */
+  export async function focusBus(busId: string): Promise<void> {
+    await tick();
+    select(busId);
+  }
+
+  /** The keyboard's "drop on a bus" and "plug into bus"; see `BusConnect`. */
+  export function put(
+    busId: string,
+    nodeId: string,
+    type: 'source' | 'target',
+    portId: string
+  ): void {
+    const element = flow.domNode?.querySelector(
+      `.svelte-flow__handle[data-handleid="${CSS.escape(`${nodeId}-${type === 'source' ? 'output' : 'input'}-${portId}`)}"]`
+    );
+    const box = element?.getBoundingClientRect();
+    connect?.land(busId, nodeId, type, portId, box?.right ?? 0, box?.bottom ?? 0);
+  }
+
+  export function plug(busId: string, nodeId: string): void {
+    connect?.plug(busId, nodeId);
+  }
+
+  export function openLines(busId: string, nodeId: string, x: number, y: number): void {
+    connect?.openLines(busId, nodeId, x, y);
+  }
+
+  /** Move the view so that a point of the canvas is on screen. */
+  function keepInView([x, y]: BusPoint): void {
+    const root = flow.domNode;
+    if (!root) return;
+    // Focusing something off screen scrolls xyflow's clipped box; undo that.
+    root.scrollLeft = root.scrollTop = 0;
+    const view = flow.viewport;
+    const shift = viewShift(
+      { x: x * view.zoom + view.x, y: y * view.zoom + view.y },
+      root.getBoundingClientRect()
+    );
+    if (shift.x || shift.y) void setViewport({ ...view, x: view.x + shift.x, y: view.y + shift.y });
+  }
 
   /** The canvas's `onconnectend`: a wire let go on a bus. */
   export function connectEnd(...args: Parameters<OnConnectEnd>): void {
@@ -98,12 +172,14 @@
     flow.unselectNodesAndEdges();
     selected = busId;
     // The name takes the focus, as a pressed card does.
-    flow.domNode
-      ?.querySelector<HTMLElement>(`[data-bus-name="${CSS.escape(busId)}"]`)
-      ?.focus({ preventScroll: true });
+    nameOf(busId)?.focus({ preventScroll: true });
   }
 
+  /** Where the menu of a bus was last opened, which is where its wires are listed. */
+  let menuAt = { x: 0, y: 0 };
+
   function openMenu(busId: string, x: number, y: number): void {
+    menuAt = { x, y };
     select(busId);
     menu = { id: busId, x, y };
   }
@@ -131,6 +207,8 @@
     renaming = null;
     menu = null;
     wireMenu = null;
+    wireList = null;
+    release();
     const { pointerId, clientX: x, clientY: y } = event;
     press = { busId, grab, pressed, pointerId, x, y, from: at(event) };
   }
@@ -166,6 +244,7 @@
     }
     press = null;
     preview = null;
+    reshape = null;
   }
 
   function onpointerup(event: PointerEvent): void {
@@ -179,22 +258,32 @@
       else select(busId);
     } else if (shape) {
       // Pins follow a new path by themselves.
-      fd.workflow.reshapeBus(
+      const changed = fd.workflow.reshapeBus(
         grab.kind === 'pin' ? { busId, pins: shape.pins } : { busId, path: shape.path }
       );
+      if (changed) say(grab.kind === 'pin' ? msg.saidPinned : msg.saidChanged);
     }
   }
 
   function unpin(busId: string, port?: string): void {
     wireMenu = null;
     const pins = sceneOf(busId)?.pins ?? [];
-    fd.workflow.reshapeBus({ busId, pins: port ? pins.filter((pin) => pin.for !== port) : [] });
+    const left = port ? pins.filter((pin) => pin.for !== port) : [];
+    if (fd.workflow.reshapeBus({ busId, pins: left })) say(msg.saidUnpinned);
+  }
+
+  /** Pin a wire where it meets the bus now. */
+  function pin(busId: string, port: string): void {
+    const at = drawings[busId]?.meets(port);
+    const pins = sceneOf(busId)?.pins ?? [];
+    const next = at && [...pins.filter((entry) => entry.for !== port), { for: port, at }];
+    if (next && fd.workflow.reshapeBus({ busId, pins: next })) say(msg.saidPinned);
   }
 
   function remove(busId: string): void {
     const name = sceneOf(busId)?.label || msg.unnamed;
     if (getBehaviorSettings().confirmDelete && !window.confirm(msg.confirmDelete({ name }))) return;
-    fd.workflow.removeBus({ busId });
+    if (fd.workflow.removeBus({ busId })) say(msg.saidDeleted);
     selected = null;
   }
 
@@ -202,7 +291,7 @@
     const taken = !!lineTakers(workflow, busId).get(line)?.length;
     const ask = taken && getBehaviorSettings().confirmDelete;
     if (ask && !window.confirm(msg.confirmRemoveLine({ line }))) return;
-    fd.workflow.removeLine({ busId, line });
+    if (fd.workflow.removeLine({ busId, line })) say(msg.saidLineRemoved({ line }));
   }
 
   /** The lines of a bus, each with who takes it. */
@@ -229,6 +318,7 @@
       const port = { line: end.line, node: node ? nodeCanvasLabel(node) : end.nodeId };
       if (ask && !window.confirm(msg.confirmRemoveWire(port))) return;
       fd.workflow.removeEdge(id);
+      say(msg.saidWireRemoved);
     };
     return [
       ...(pinned
@@ -240,7 +330,14 @@
               run: () => unpin(busId, end.for)
             }
           ]
-        : []),
+        : [
+            {
+              id: 'pin',
+              icon: 'mdi:pin-outline',
+              label: msg.pin,
+              run: () => pin(busId, end.for)
+            }
+          ]),
       end.kind === 'tap'
         ? {
             id: 'remove-wire',
@@ -261,9 +358,123 @@
 
   /** Whose wire a menu is for: `title → Send email`. */
   function wireTitle(end: BusEnd): string {
-    if (end.kind !== 'tap') return end.line;
-    const node = workflow.nodes.find((candidate) => candidate.id === end.nodeId);
-    return `${end.line} → ${node ? nodeCanvasLabel(node) : end.nodeId}.${extractPortId(end.for)}`;
+    const found = workflow.nodes.find((candidate) => candidate.id === end.nodeId);
+    const node = found ? nodeCanvasLabel(found) : end.nodeId;
+    if (end.kind === 'plug') return msg.cableTo({ node });
+    if (end.kind === 'line') return msg.wireFrom({ line: end.line, node });
+    return msg.wireTo({ line: end.line, node, port: extractPortId(end.for) ?? end.line });
+  }
+
+  /** Every wire of a bus; choosing one opens its menu. */
+  function wireListEntries(busId: string, x: number, y: number): CanvasMenuEntry[] {
+    return (sceneOf(busId)?.ends ?? []).map((end) => ({
+      id: `wire-${end.key}`,
+      label: wireTitle(end),
+      run: () => openWire(busId, end.for, x - 8, y - 8)
+    }));
+  }
+
+  function describe(busId: string): string {
+    const port = (node: Parameters<typeof nodeCanvasLabel>[0], id: string) =>
+      msg.describePort({ node: nodeCanvasLabel(node), port: id });
+    const lines = lineWires(workflow, busId)
+      .map((wire) =>
+        msg.describeLine({
+          line: wire.line,
+          from: port(wire.source, wire.port),
+          to: wire.targets.map((target) => port(target.node, target.port)).join(', ')
+        })
+      )
+      .join(' ');
+    const what = lines ? msg.describe({ lines }) : msg.describeEmpty;
+    return editable ? `${what} ${msg.describeKeys}` : what;
+  }
+
+  // Of the saved workflow only, so a drag does not work them out again.
+  const descriptions = $derived(new Map(stored.map((scene) => [scene.id, describe(scene.id)])));
+
+  const partsOf = (busId: string, shape: BusShape) =>
+    reshapeParts(
+      shape.path,
+      (sceneOf(busId)?.ends ?? []).map((end) => end.for)
+    );
+
+  function partName(busId: string, part: ReshapePart, shape: BusShape): string {
+    if (part.kind === 'end') return part.end === 0 ? msg.partFirstEnd : msg.partLastEnd;
+    if (part.kind === 'piece') {
+      return msg.partPiece({ n: part.index + 1, count: shape.path.length - 1 });
+    }
+    const end = endFor(busId, part.for);
+    return msg.partWire({ wire: end ? wireTitle(end) : part.for });
+  }
+
+  /** The spot of a part, to keep on screen. */
+  function partSpot(busId: string, part: ReshapePart, shape: BusShape): BusPoint | undefined {
+    if (part.kind === 'end') return shape.path[part.end === 0 ? 0 : shape.path.length - 1];
+    if (part.kind === 'piece') return shape.path[part.index];
+    return (
+      shape.pins.find((entry) => entry.for === part.for)?.at ?? drawings[busId]?.meets(part.for)
+    );
+  }
+
+  function showPart(busId: string, part: ReshapePart, shape: BusShape): void {
+    const spot = partSpot(busId, part, shape);
+    if (spot) keepInView(spot);
+  }
+
+  function startReshape(busId: string): void {
+    const scene = sceneOf(busId);
+    if (!scene) return;
+    select(busId);
+    const shape = { path: scene.path, pins: scene.pins };
+    const part: ReshapePart = { kind: 'end', end: 1 };
+    reshape = { id: busId, part };
+    preview = { id: busId, shape };
+    say(`${msg.reshapeKeys} ${partName(busId, part, shape)}`);
+    showPart(busId, part, shape);
+  }
+
+  function endReshape(keep: boolean): void {
+    const id = reshape?.id;
+    const shape = preview?.shape;
+    release();
+    const scene = sceneOf(id ?? null);
+    if (!id || !shape || !scene) return;
+    if (!keep) return say(msg.saidPutBack);
+    const moved = JSON.stringify(shape.path) !== JSON.stringify(scene.path);
+    const pinned = JSON.stringify(shape.pins) !== JSON.stringify(scene.pins);
+    if (!moved && !pinned) return;
+    // One edit: pins that were not moved follow a new path by themselves.
+    const changed = fd.workflow.reshapeBus({
+      busId: id,
+      ...(moved && { path: shape.path }),
+      ...(pinned && { pins: shape.pins })
+    });
+    if (changed) say(msg.saidChanged);
+  }
+
+  /** A key while reshaping. False when it is not for the bus. */
+  function reshapeKey(event: KeyboardEvent): boolean {
+    if (!reshape || preview?.id !== reshape.id) return false;
+    const { id, part } = reshape;
+    const shape = preview.shape;
+    const step = arrowStep(event.key, event.shiftKey);
+    const undo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z';
+    if (step) {
+      const next = stepShape(shape, part, step, drawings[id]?.meets('for' in part ? part.for : ''));
+      reshape = { id, part: next.part };
+      preview = { id, shape: next.shape };
+      showPart(id, next.part, next.shape);
+    } else if (event.key === 'Tab') {
+      const next = cyclePart(partsOf(id, shape), part, event.shiftKey ? -1 : 1);
+      reshape = { id, part: next };
+      say(partName(id, next, shape));
+      showPart(id, next, shape);
+    } else if (event.key === 'Enter') endReshape(true);
+    else if (event.key === 'Escape' || undo) endReshape(false);
+    // These would otherwise delete the bus or open its menu half-way through.
+    else return ['Delete', 'Backspace', ' ', 'ContextMenu', 'F10'].includes(event.key);
+    return true;
   }
 
   function entries(busId: string): CanvasMenuEntry[] {
@@ -275,6 +486,25 @@
         label: msg.rename,
         run: () => void (renaming = { id: busId, value: sceneOf(busId)?.label ?? '' })
       },
+      {
+        id: 'reshape',
+        icon: 'mdi:arrow-all',
+        label: msg.reshape,
+        run: () => startReshape(busId)
+      },
+      ...(sceneOf(busId)?.ends.length
+        ? [
+            {
+              id: 'wires',
+              icon: 'mdi:transit-connection-variant',
+              label: msg.wires,
+              run: () => {
+                const at = menuAt;
+                wireList = { id: busId, ...at };
+              }
+            }
+          ]
+        : []),
       ...(pinned
         ? [
             {
@@ -300,8 +530,21 @@
 
   function submitName(): void {
     if (!renaming || !renaming.value.trim()) return;
-    fd.workflow.renameBus({ busId: renaming.id, label: renaming.value });
+    const { id, value } = renaming;
+    if (fd.workflow.renameBus({ busId: id, label: value })) {
+      say(msg.saidRenamed({ name: value.trim() }));
+    }
     renaming = null;
+    // Back to the bus, unless the field was left for something else.
+    void tick().then(() => {
+      if (document.activeElement === document.body) nameOf(id)?.focus({ preventScroll: true });
+    });
+  }
+
+  /** The bus whose name has the keyboard, on this canvas. */
+  function busOf(target: EventTarget | null): string | undefined {
+    const name = (target as Element | null)?.closest?.<HTMLElement>('[data-bus-name]');
+    return name && flow.domNode?.contains(name) ? name.dataset.busName : undefined;
   }
 
   /** Captured before the canvas's own shortcuts, which act on Esc, Delete and undo. */
@@ -310,21 +553,37 @@
     const undo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z';
     if (press?.drag) {
       if (event.key === 'Escape' || undo) release();
+    } else if (reshape) {
+      if (!reshapeKey(event)) return;
     } else {
-      const bus = sceneOf(selected);
+      const focused = editable ? busOf(target) : undefined;
+      const bus = sceneOf(focused ?? selected);
       const here = target === document.body || !!flow.domNode?.contains(target);
       if (!bus || !here || target.closest('input, textarea, [contenteditable], [role="menu"]')) {
         return;
       }
-      if (event.key === 'Escape') selected = null;
-      else if (event.key === 'Delete' || event.key === 'Backspace') remove(bus.id);
-      else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+      const menuKey = event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
+      const open = focused && (event.key === 'Enter' || event.key === ' ');
+      if (event.key === 'Escape') {
+        selected = null;
+        if (focused) target.blur();
+      } else if (event.key === 'Delete' || event.key === 'Backspace') remove(bus.id);
+      else if (menuKey || open) {
         const box = target.getBoundingClientRect();
         openMenu(bus.id, box.left, box.bottom);
       } else return;
     }
     event.preventDefault();
     event.stopPropagation();
+  }
+
+  /** Focus moved: a bus reached by Tab comes on screen, and reshaping ends elsewhere. */
+  function onfocusin(event: FocusEvent): void {
+    const busId = busOf(event.target);
+    if (reshape && busId !== reshape.id) release();
+    const scene = sceneOf(busId ?? null);
+    const target = event.target as Element;
+    if (scene && !press && target.matches(':focus-visible')) keepInView(labelSpot(scene.path));
   }
 
   // A press on the empty canvas lets go of the bus, as it does of a card.
@@ -352,6 +611,7 @@
     menu = null;
     renaming = null;
     wireMenu = null;
+    wireList = null;
   });
 </script>
 
@@ -361,17 +621,21 @@
   onpointercancel={release}
   onpointerdowncapture={(event) => {
     // A second finger calls a drag off: two fingers zoom.
-    if (press && event.pointerId !== press.pointerId) release();
+    if (reshape || (press && event.pointerId !== press.pointerId)) release();
   }}
   oncontextmenucapture={release}
   onblur={release}
   onkeydowncapture={onkeydown}
+  onfocusincapture={onfocusin}
 />
 
 {#each scenes as scene (scene.id)}
   <BusDrawing
+    bind:this={drawings[scene.id]}
     {scene}
     nodes={workflow.nodes}
+    description={descriptions.get(scene.id) ?? ''}
+    part={reshape?.id === scene.id ? reshape.part : undefined}
     edit={editable
       ? {
           selected: selected === scene.id,
@@ -392,7 +656,35 @@
   />
 {/each}
 
-<BusConnect bind:this={connect} {workflow} {connectable} />
+<BusConnect bind:this={connect} {workflow} {connectable} {say} />
+
+<div class="fd-bus-said" role="status" aria-live="polite">{said}</div>
+
+{#if reshape}
+  {@const name = nameOf(reshape.id)}
+  {#if name}
+    {#key preview}
+      <NodeTip anchor={name.getBoundingClientRect()} title={msg.reshapeKeys} />
+    {/key}
+  {/if}
+{/if}
+
+{#if wireList}
+  {@const list = wireList}
+  <CanvasContextMenu
+    title={msg.wiresTitle({ name: sceneOf(list.id)?.label || msg.unnamed })}
+    entries={wireListEntries(list.id, list.x, list.y)}
+    x={list.x}
+    y={list.y}
+    onselect={(entry) => {
+      // The wire's menu opens with the focus on the bus, and gives it back there.
+      nameOf(list.id)?.focus({ preventScroll: true });
+      wireList = null;
+      if ('run' in entry) (entry.run as () => void)();
+    }}
+    onclose={() => (wireList = null)}
+  />
+{/if}
 
 {#if wireMenu}
   {@const busId = wireMenu.busId}
@@ -425,3 +717,15 @@
     onclose={() => (menu = null)}
   />
 {/if}
+
+<style>
+  /* Said, not seen. */
+  .fd-bus-said {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

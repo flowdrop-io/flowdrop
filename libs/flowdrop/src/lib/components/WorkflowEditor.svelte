@@ -91,6 +91,7 @@
   import { MediaQuery } from 'svelte/reactivity';
   import { hideBusEdges, unhideBusEdges } from '../utils/bus/canvas.js';
   import { readBuses } from '../utils/bus/read.js';
+  import { buildNodeBusEntries, buildPortBusEntries } from '../editor/busMenu.js';
   import type { InterfaceMenuActions, PortTarget } from '../editor/interfaceMenu.js';
   import { buildPortMenuEntries, type PortMenuActions } from '../editor/portMenu.js';
   import {
@@ -282,6 +283,17 @@
   let tool = $state<CanvasTool>('move');
   let toolboxRef: CanvasToolbox | undefined = $state();
   let busLayer: BusLayer | undefined = $state();
+  /** The Bus tool is done: back to Move view, and on to the new bus. */
+  function finishBus(busId?: string): void {
+    tool = 'move';
+    // The drawing surface had the keyboard and is going away.
+    if (!busId) {
+      return void canvasEl?.querySelector<HTMLElement>('[data-canvas-tool="move"]')?.focus();
+    }
+    busLayer?.say(getMsgs().bus.saidAdded);
+    void busLayer?.focusBus(busId);
+  }
+
   const toolboxShown = $derived(
     (props.showToolbox ?? true) &&
       canvasEditable &&
@@ -1378,7 +1390,8 @@
       actions: contextMenuActions
     };
     const entries = resolveContextMenuEntries(ctx, props.contextMenu, getMsgs().contextMenu, {
-      editsInPlace: nodeEditsInPlace
+      editsInPlace: nodeEditsInPlace,
+      nodeEntries: (node) => busEntries(node.id, clientX, clientY)
     });
     if (entries.length === 0) {
       openMenu = null;
@@ -1387,6 +1400,21 @@
 
     openMenu = { ctx, entries, x: clientX, y: clientY };
     return true;
+  }
+
+  /** A bus is connected only on a canvas that can be edited, outside Test mode. */
+  function busEntries(nodeId: string, x: number, y: number) {
+    const workflow = fd.workflow.current;
+    if (!workflow || props.editorMode === 'test') return [];
+    return buildNodeBusEntries(
+      workflow,
+      nodeId,
+      {
+        plug: (busId, id) => busLayer?.plug(busId, id),
+        lines: (busId, id) => busLayer?.openLines(busId, id, x, y)
+      },
+      getMsgs().bus
+    );
   }
 
   /** Right-click or keyboard on a node: select it alone first, unless it is part of a multi-selection. */
@@ -1557,6 +1585,21 @@
     const node = flowNodes.find((n) => n.id === target.nodeId);
     if (!workflow || !node || !canvasControllerRef) return false;
     const entries = buildPortMenuEntries(workflow, target, portMenuActions, getMsgs().contextMenu);
+    if (props.editorMode !== 'test') {
+      const onBus = buildPortBusEntries(
+        workflow,
+        target,
+        {
+          put: (busId, { nodeId, portId }) => busLayer?.put(busId, nodeId, 'source', portId),
+          take: (busId, { nodeId, portId }) => busLayer?.put(busId, nodeId, 'target', portId)
+        },
+        getMsgs().bus
+      );
+      if (onBus.length > 0 && entries.length > 0) {
+        entries.push({ id: 'separator-bus', separator: true });
+      }
+      entries.push(...onBus);
+    }
     if (entries.length === 0) return false;
     portMenuAt = { x: clientX, y: clientY };
     openMenu = {
@@ -2080,7 +2123,7 @@
                 connectable={canvasEditable && props.editorMode !== 'test'}
               />
               {#if toolboxShown && tool === 'bus'}
-                <BusPen ondone={() => (tool = 'move')} />
+                <BusPen ondone={finishBus} say={(text) => busLayer?.say(text)} />
               {/if}
               <InterfaceTagLayer
                 workflow={fd.workflow.current}
