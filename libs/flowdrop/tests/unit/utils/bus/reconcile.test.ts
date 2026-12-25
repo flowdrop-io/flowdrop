@@ -10,7 +10,7 @@ import {
 import { reconcileBuses } from '$lib/utils/bus/reconcile.js';
 import { busAttachments, readBuses } from '$lib/utils/bus/read.js';
 import type { Workflow } from '$lib/types/index.js';
-import { withBus, workflow } from './fixtures.js';
+import { withBus, workflow, port } from './fixtures.js';
 
 const bus = (document: Workflow) => readBuses(document).get('bus')!;
 const without = (document: Workflow, id: string): Workflow => ({
@@ -186,4 +186,19 @@ describe('reconcileBuses', () => {
     }
     expect(changes).toBeGreaterThan(50);
   });
+});
+
+it('drops the plug of a node that only takes the bus through a static input', () => {
+  const start = withBus();
+  start.nodes[2].data.metadata.inputs.push(port('context', 'input'));
+  const plugged = takeLine(plugBus(start, { busId: 'bus', nodeId: 'merge.1' }), {
+    busId: 'bus',
+    line: 'title',
+    nodeId: 'merge.1',
+    portId: 'context'
+  });
+  expect(reconcileBuses(plugged)).toBe(plugged);
+  const separate = plugged.edges.filter((e) => e.targetHandle === 'merge.1-input-context');
+  expect(separate).toHaveLength(1);
+  expect(bus(reconcileBuses({ ...plugged, edges: separate })).plugs).toEqual([]);
 });

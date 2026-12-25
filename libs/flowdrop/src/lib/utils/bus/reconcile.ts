@@ -10,6 +10,7 @@ import {
   busAttachments,
   busPorts,
   edgeBus,
+  isCableEdge,
   isPin,
   outputNode,
   readBus,
@@ -54,8 +55,11 @@ function reconcileBus(
   }
 
   const buses = new Map([[id, next]]);
+  // The nodes that take the bus through their cable; a separate wire does not count.
   const fed = new Set(
-    workflow.edges.filter((edge) => edgeBus(edge, buses)).map((edge) => edge.target)
+    workflow.edges
+      .filter((edge) => edgeBus(edge, buses) && isCableEdge(edge, next, workflow.nodes))
+      .map((edge) => edge.target)
   );
   const nodeIds = new Set(workflow.nodes.map((node) => node.id));
   next.plugs = bus.plugs.filter((nodeId) => nodeIds.has(nodeId) && fed.has(nodeId));
@@ -77,7 +81,7 @@ function reconcileBus(
 /**
  * Drop what the drawing says about things that are gone: lines whose source
  * node or port is gone, plugs whose node is gone or takes nothing from the bus
- * any more, and pins of wires that are no longer drawn.
+ * through a dynamic input any more, and pins of wires that are no longer drawn.
  *
  * Only `metadata.buses` changes; `nodes` and `edges` stay the same arrays.
  * Returns the workflow itself when there is nothing to drop. A bus that cannot
