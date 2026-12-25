@@ -146,7 +146,7 @@ describe('BusLayer', () => {
     );
   });
 
-  it('offers a line once to a node listed twice in the plugs, instead of failing', () => {
+  it('draws a node listed twice in the plugs once, instead of failing', () => {
     const merge = node('m', {
       dynamic: true,
       config: { dynamicInputs: [{ name: 'value', dataType: 'string' }] }
@@ -159,11 +159,11 @@ describe('BusLayer', () => {
     canvas.flow = new Flow(document_.nodes);
     layer = mount(BusLayer, {
       target: document.body,
-      props: { workflow: document_, connectable: true },
+      props: { workflow: document_ },
       context: new Map([[FLOWDROP_INSTANCE_KEY, fd]])
     });
     flushSync();
-    expect(document.querySelectorAll('[data-testid="bus-spare"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-testid="bus-cable"]')).toHaveLength(1);
   });
 
   it('routes nothing while a card with no wire to a bus is dragged', () => {

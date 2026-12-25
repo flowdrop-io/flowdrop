@@ -1194,7 +1194,7 @@ export class WorkflowStore {
     return this.#editBus('Plug in bus', 'edge_add', bus.plugBus, args);
   }
 
-  /** Take lines out of a plugged-in node, with the inputs made for them. */
+  /** Pull lines out of a node's cable. */
   unplugBus(args: BusArgs<typeof bus.unplugBus>): boolean {
     return this.#editBus('Unplug bus', 'edge_remove', bus.unplugBus, args);
   }

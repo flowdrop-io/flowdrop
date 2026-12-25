@@ -1,6 +1,6 @@
 <!--
   @component
-  One bus of `BusLayer`: its path, wires, points and names. Wire ends
+  One bus of `BusLayer`: its path, wires, cable, points and names. Wire ends
   come from xyflow's measured handles, the routes from `utils/bus/route.ts`,
   and they are only worked out again when something they depend on changes.
   With `edit` it also has the things to take hold of: the two ends, the straight
@@ -47,8 +47,8 @@
   import { routeBus } from '../utils/bus/route.js';
   import {
     busGeometry,
+    feedWires,
     labelSpot,
-    plugPoint,
     showsLineName,
     type BusCard,
     type BusEnd,
@@ -68,7 +68,7 @@
     edit?: BusEditing;
     /** Something is in hand that the bus can take; `at` is where it would land. */
     offer?: { at: BusPoint | null } | null;
-    /** Given where a plugged-in card can take more lines: opens its list. */
+    /** Given where the lines of a cable can be opened. */
     onlines?: (nodeId: string, x: number, y: number) => void;
     /** What is connected to what, for a screen reader. */
     description: string;
@@ -114,11 +114,11 @@
   // below only run again when this bus's geometry differs.
   const geometry = $derived(JSON.stringify(busGeometry(scene, nodes, card, size)));
   const drawn = $derived.by(() => {
-    const { path, ends, obstacles } = JSON.parse(geometry) as BusGeometry;
+    const { path, ends, obstacles, feeds } = JSON.parse(geometry) as BusGeometry;
     const routes = routeBus(path, ends, obstacles);
     const ports = new Map(ends.map((end) => [end.key, end]));
     const points = path.map((point) => point.join()).join(' L ');
-    return { path, d: `M ${points}`, spot: labelSpot(path), routes, ports };
+    return { path, d: `M ${points}`, spot: labelSpot(path), routes, ports, feeds };
   });
 
   const pieces = $derived(
@@ -142,7 +142,7 @@
     })
   );
 
-  /** Where the wire of a port meets the bus now. */
+  /** Where the wire of a port (or a node's cable) meets the bus now. */
   export function meets(port: string): BusPoint | undefined {
     return wires.find((wire) => wire.end.for === port)?.at;
   }
@@ -248,17 +248,13 @@
           port: port.port,
           pinned: !!port.pin,
           hot: isHot(end),
-          d: lanePath(route.points, CORNER, 0).d
+          d: lanePath(route.points, CORNER, 0).d,
+          // A cable ends at the card's header: from there to each input it feeds.
+          feeds: feedWires(port.port, drawn.feeds[end.key] ?? [])
+            .map((points) => lanePath(points, CORNER, 0).d)
+            .join(' ')
         }
       ];
-    })
-  );
-
-  /** The plugged-in cards that could take more lines, and where to say so. */
-  const offers = $derived(
-    scene.plugs.flatMap((plug) => {
-      const at = plug.spare > 0 && card(plug.nodeId);
-      return at ? [{ ...plug, at: plugPoint(at.x, at.y, at.height) }] : [];
     })
   );
 
@@ -297,20 +293,42 @@
     {/if}
     {#each wires as wire (wire.end.key)}
       <g class="fd-bus__run">
-        <path
-          class="fd-bus__wire"
-          class:fd-bus__wire--hot={wire.hot}
-          d={wire.d}
-          data-testid="bus-wire"
-          data-kind={wire.end.kind}
-          data-for={wire.end.for}
-          data-hot={wire.hot || undefined}
-        />
+        {#if wire.end.kind === 'plug'}
+          <g
+            class="fd-bus__cable"
+            class:fd-bus__cable--hot={wire.hot}
+            data-testid="bus-cable"
+            data-node={wire.end.nodeId}
+            data-hot={wire.hot || undefined}
+          >
+            {#if wire.feeds}
+              <path
+                class="fd-bus__wire"
+                class:fd-bus__wire--hot={wire.hot}
+                d={wire.feeds}
+                data-testid="bus-feeds"
+                data-node={wire.end.nodeId}
+              />
+            {/if}
+            <path class="fd-bus__cable-body" d={wire.d} />
+            <path class="fd-bus__cable-hollow" d={wire.d} />
+          </g>
+        {:else}
+          <path
+            class="fd-bus__wire"
+            class:fd-bus__wire--hot={wire.hot}
+            d={wire.d}
+            data-testid="bus-wire"
+            data-kind={wire.end.kind}
+            data-for={wire.end.for}
+            data-hot={wire.hot || undefined}
+          />
+        {/if}
         {#if edit?.grips}
           <path
             class="fd-bus__wire-hit"
             style:stroke-width="{reach(14)}px"
-            d={wire.d}
+            d="{wire.d} {wire.feeds}"
             data-testid="bus-wire-hit"
             data-for={wire.end.for}
             {@attach handle(() => ({ kind: 'pin', for: wire.end.for }), 'wire')}
@@ -385,29 +403,66 @@
     </div>
   {/each}
 
-  {#if onlines}
-    {#each offers as { nodeId, count, spare, at } (nodeId)}
-      <div class="fd-bus__lines" style:left="{at[0]}px" style:top="{at[1]}px">
+  {#each wires as wire (wire.end.key)}
+    {#if wire.end.kind === 'plug' && onlines}
+      <div
+        class="fd-bus__lines"
+        class:fd-bus__lines--feeds={wire.feeds}
+        style:left="{wire.port[0]}px"
+        style:top="{wire.port[1]}px"
+      >
         <Button
           size="sm"
           class="nodrag nopan"
           tabindex={-1}
-          ariaLabel={msg.listLabel({ node: nameOf(nodeId), count, spare })}
+          ariaLabel={msg.listLabel({
+            node: nameOf(wire.end.nodeId),
+            count: wire.end.count,
+            spare: wire.end.spare
+          })}
           onclick={(event) => {
             const box = (event.currentTarget as Element).getBoundingClientRect();
-            onlines(nodeId, box.left, box.bottom + 4);
+            onlines(wire.end.nodeId, box.left, box.bottom + 4);
           }}
         >
-          <span data-testid="bus-spare" data-node={nodeId}>{msg.spare({ count: spare })}</span>
+          <span data-testid="bus-count" data-node={wire.end.nodeId}>
+            {msg.lines({ count: wire.end.count })}
+          </span>
+          {#if wire.end.spare}
+            <span class="fd-bus__spare" data-testid="bus-spare">+{wire.end.spare}</span>
+          {/if}
         </Button>
       </div>
-    {/each}
-  {/if}
+    {:else if wire.end.kind === 'plug'}
+      <div
+        class="fd-bus__count"
+        class:fd-bus__count--feeds={wire.feeds}
+        style:left="{wire.port[0]}px"
+        style:top="{wire.port[1]}px"
+        data-testid="bus-count"
+        data-node={wire.end.nodeId}
+      >
+        {msg.lines({ count: wire.end.count })}
+      </div>
+    {/if}
+  {/each}
 </ViewportPortal>
 
 <ViewportPortal target="front">
   <svg class="fd-bus" class:fd-bus--selected={edit?.selected} aria-hidden="true">
     {#each wires as wire (wire.end.key)}
+      {#if wire.end.kind === 'plug'}
+        <rect
+          class="fd-bus__plug"
+          class:fd-bus__plug--hot={wire.hot}
+          x={wire.port[0] - 4}
+          y={wire.port[1] - 9}
+          width="8"
+          height="18"
+          rx="3"
+          data-testid="bus-plug"
+        />
+      {/if}
       <circle
         class="fd-bus__point"
         class:fd-bus__point--hot={wire.hot}
@@ -526,6 +581,30 @@
     stroke-width: 2.5px;
   }
 
+  .fd-bus__cable-body {
+    stroke: var(--fd-edge-data);
+    stroke-width: 9px;
+    stroke-linecap: butt;
+  }
+
+  .fd-bus__cable-hollow {
+    stroke: var(--fd-canvas-bg);
+    stroke-width: 4px;
+    stroke-linecap: butt;
+  }
+
+  .fd-bus__cable--hot .fd-bus__cable-body {
+    stroke: var(--fd-success);
+  }
+
+  .fd-bus__plug {
+    fill: var(--fd-edge-data);
+  }
+
+  .fd-bus__plug--hot {
+    fill: var(--fd-success);
+  }
+
   .fd-bus__point {
     fill: var(--fd-card);
     stroke: var(--fd-edge-data);
@@ -602,12 +681,27 @@
     stroke-width: 3px;
   }
 
-  /* What a plugged-in card could still take, at its header. */
+  .fd-bus__run:has(.fd-bus__wire-hit:hover) .fd-bus__cable-body {
+    stroke: var(--fd-edge-data-selected);
+  }
+
+  /* Where the count of a cable is, as something to press. */
   .fd-bus__lines {
     position: absolute;
     transform: translate(calc(-100% - 8px), 8px);
     white-space: nowrap;
     pointer-events: auto;
+  }
+
+  /* Left of the wires that go down from the cable. */
+  .fd-bus__lines--feeds,
+  .fd-bus__count.fd-bus__count--feeds {
+    transform: translate(calc(-100% - 24px), 8px);
+  }
+
+  .fd-bus__spare {
+    margin-left: var(--fd-space-2xs);
+    color: var(--fd-muted-foreground);
   }
 
   /* What takes the pointer, unseen. */
@@ -648,7 +742,8 @@
   }
 
   .fd-bus__name,
-  .fd-bus__line-name {
+  .fd-bus__line-name,
+  .fd-bus__count {
     position: absolute;
     white-space: nowrap;
     line-height: 1;
@@ -666,7 +761,8 @@
     font-weight: 600;
   }
 
-  .fd-bus__line-name {
+  .fd-bus__line-name,
+  .fd-bus__count {
     padding: 1px var(--fd-space-3xs);
     background-color: color-mix(in srgb, var(--fd-canvas-bg) 85%, transparent);
     border-radius: var(--fd-radius-sm);
@@ -678,6 +774,11 @@
     /* Beside the port, just above its wire. */
     transform: translate(calc(-100% - var(--fd-handle-visual-size) / 2 - 2px), calc(-100% - 2px));
     font-family: var(--fd-font-mono);
+  }
+
+  .fd-bus__count {
+    transform: translate(calc(-100% - 8px), 8px);
+    color: var(--fd-muted-foreground);
   }
 
   .fd-bus__name--button {
@@ -731,6 +832,9 @@
   :global([data-fd-zoom='outline']) .fd-bus__lines,
   :global([data-fd-zoom='glyph']) .fd-bus__lines,
   :global([data-fd-zoom='map']) .fd-bus__lines,
+  :global([data-fd-zoom='outline']) .fd-bus__count,
+  :global([data-fd-zoom='glyph']) .fd-bus__count,
+  :global([data-fd-zoom='map']) .fd-bus__count,
   :global([data-fd-zoom='glyph']) .fd-bus__line-name,
   :global([data-fd-zoom='map']) .fd-bus__line-name {
     visibility: hidden;
@@ -747,13 +851,15 @@
   @media (forced-colors: active) {
     .fd-bus__band,
     .fd-bus__wire,
+    .fd-bus__cable-body,
     .fd-bus__point,
     .fd-bus__grip,
     .fd-bus__arrow {
       stroke: CanvasText;
     }
 
-    .fd-bus__core {
+    .fd-bus__core,
+    .fd-bus__cable-hollow {
       stroke: Canvas;
     }
 
@@ -762,6 +868,7 @@
       fill: Canvas;
     }
 
+    .fd-bus__plug,
     .fd-bus__point--pinned {
       fill: CanvasText;
     }

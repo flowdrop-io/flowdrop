@@ -53,7 +53,7 @@ describe('busLines', () => {
 });
 
 describe('plugOffers', () => {
-  it('splits the lines it takes from the rest and says which would loop', () => {
+  it('splits the cable from the rest and says which would loop', () => {
     const { taken, others } = plugOffers(plugged(), 'bus', 'merge');
     expect(taken.map((item) => item.line)).toEqual(['title', 'tags']);
     expect(others.map((item) => [item.line, item.loops])).toEqual([['summary', true]]);
@@ -95,7 +95,7 @@ describe('lineTakers', () => {
 });
 
 describe('plugReport', () => {
-  it('counts the lines taken, the loops left out and the config the plug set', () => {
+  it('counts the cable, the loops left out and the config the plug set', () => {
     expect(plugReport(start(), plugged(), 'bus', 'merge')).toEqual({
       plugged: 2,
       loops: ['summary'],

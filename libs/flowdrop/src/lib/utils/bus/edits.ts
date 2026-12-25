@@ -28,7 +28,7 @@ import {
   dynamicInputs,
   edgeBus,
   isBusPath,
-  isPlugEdge,
+  isCableEdge,
   isPin,
   outputNode,
   readBus,
@@ -342,11 +342,11 @@ function madeFor(port: DynamicPort, line: string): boolean {
   );
 }
 
-/** Remove edges, and the inputs {@link plugBus} made that only those edges fed. */
-function dropPlugged(
+/** Remove edges, and the inputs {@link plugBus} made that only those cable edges fed. */
+function dropCables(
   workflow: Workflow,
   removed: ReadonlySet<WorkflowEdge>,
-  plugged: readonly WorkflowEdge[]
+  cables: readonly WorkflowEdge[]
 ): Workflow {
   if (removed.size === 0) return workflow;
   const edges = workflow.edges.filter((edge) => !removed.has(edge));
@@ -355,7 +355,7 @@ function dropPlugged(
     const inputs = dynamicInputs(node);
     const kept = inputs.filter((port) => {
       const handle = buildHandleId(node.id, 'input', port.name);
-      const fed = plugged.filter((edge) => edge.targetHandle === handle);
+      const fed = cables.filter((edge) => edge.targetHandle === handle);
       return stillFed.has(handle) || !fed.some((edge) => madeFor(port, String(edge.data?.line)));
     });
     if (kept.length === inputs.length) return node;
@@ -371,10 +371,10 @@ export function removeBusLine(workflow: Workflow, args: { busId: string; line: s
   if (!found || !Object.hasOwn(found.bus.lines, args.line)) return workflow;
   const buses = new Map([[args.busId, found.bus]]);
   const own = workflow.edges.filter((edge) => edgeBus(edge, buses)?.line === args.line);
-  const plugged = own.filter((edge) => isPlugEdge(edge, found.bus, workflow.nodes));
+  const cables = own.filter((edge) => isCableEdge(edge, found.bus, workflow.nodes));
   const lines = { ...storedLines(found.stored) };
   delete lines[args.line];
-  const next = dropPlugged(workflow, new Set(own), plugged);
+  const next = dropCables(workflow, new Set(own), cables);
   return reconcileBuses(putBus(next, args.busId, patchBus(found.stored, { lines })));
 }
 
@@ -392,7 +392,7 @@ export function checkPlug(
  * plain wire from a line's source into a dynamic input joins the bus, and an
  * unfed input made for the line earlier is wired again, before a new one is made.
  * Without `lines` every line goes in. Lines that would loop, and lines the node
- * already gets through a dynamic input, are left out. The node's first plug, on any
+ * already gets through its cable, are left out. The node's first plug, on any
  * bus, also applies its type's `extensions.bus.config`.
  */
 export function plugBus(
@@ -408,11 +408,11 @@ export function plugBus(
   // The type's config is for the node, so a second bus does not apply it again.
   const plugged = [...readBuses(workflow).values()].some((other) => other.plugs.includes(node.id));
   const buses = new Map([[args.busId, bus]]);
-  // Lines the node already gets through a dynamic input.
+  // Lines the node already gets through a dynamic input, which is its cable once plugged.
   const own = { ...bus, plugs: [node.id] };
   const fed = new Set(
     workflow.edges
-      .filter((edge) => edge.target === node.id && isPlugEdge(edge, own, workflow.nodes))
+      .filter((edge) => edge.target === node.id && isCableEdge(edge, own, workflow.nodes))
       .flatMap((edge) => edgeBus(edge, buses)?.line ?? [])
   );
 
@@ -494,7 +494,7 @@ export function plugBus(
 }
 
 /**
- * Take lines out of a plugged node (all of them without `lines`): their edges
+ * Pull lines out of a node's cable (all of them without `lines`): their edges
  * go, and the inputs made for them. The plug goes with the last line.
  */
 export function unplugBus(
@@ -505,18 +505,18 @@ export function unplugBus(
   if (!found || !found.bus.plugs.includes(args.nodeId)) return workflow;
   const { bus, stored } = found;
   const buses = new Map([[args.busId, bus]]);
-  const plugged = workflow.edges.filter(
+  const cables = workflow.edges.filter(
     (edge) =>
       edge.target === args.nodeId &&
       edgeBus(edge, buses) !== null &&
-      isPlugEdge(edge, bus, workflow.nodes)
+      isCableEdge(edge, bus, workflow.nodes)
   );
-  const pulled = plugged.filter(
+  const pulled = cables.filter(
     (edge) => !args.lines || args.lines.includes(edgeBus(edge, buses)?.line ?? '')
   );
   if (args.lines && pulled.length === 0) return workflow;
-  let next = dropPlugged(workflow, new Set(pulled), pulled);
-  if (pulled.length === plugged.length) {
+  let next = dropCables(workflow, new Set(pulled), pulled);
+  if (pulled.length === cables.length) {
     const plugs = storedList(stored, 'plugs').filter((id) => id !== args.nodeId);
     next = putBus(next, args.busId, patchBus(stored, { plugs }));
   }
@@ -538,7 +538,9 @@ export function followBusSwap(
       buildHandleId(newNodeId, mapping.direction, mapping.newPortId)
     ])
   );
-  const moved = (value: unknown) =>
+  const moved = (value: string) =>
+    value === oldNodeId ? newNodeId : (handles.get(value) ?? value);
+  const line = (value: unknown) =>
     typeof value === 'string' ? (handles.get(value) ?? value) : value;
 
   let result = workflow;
@@ -551,7 +553,7 @@ export function followBusSwap(
     };
     const after = {
       lines: Object.fromEntries(
-        Object.entries(before.lines).map(([name, value]) => [name, moved(value)])
+        Object.entries(before.lines).map(([name, value]) => [name, line(value)])
       ),
       plugs: before.plugs.map((nodeId) => (nodeId === oldNodeId ? newNodeId : nodeId)),
       pins: before.pins.map((pin) => (isPin(pin) ? { ...pin, for: moved(pin.for) } : pin))

@@ -197,7 +197,7 @@ describe('routing', () => {
     const ends: BusEndpoint[] = [
       source,
       { key: 'b', nodeId: 'b', port: [400, 100], direction: 'input' },
-      { key: 'c', nodeId: 'c', port: [100, 500], direction: 'input' }
+      { key: 'c', nodeId: 'c', port: [100, 500], direction: 'input', cable: true }
     ];
     expect([...routeBus(bus, ends).keys()].sort()).toEqual(['a', 'b', 'c']);
   });

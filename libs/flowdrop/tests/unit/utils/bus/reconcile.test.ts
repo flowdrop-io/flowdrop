@@ -31,7 +31,7 @@ const full = () =>
       pins: [
         { for: 'user.1-output-author', at: [290, 100] },
         { for: 'email.1-input-to', at: [290, 200] },
-        { for: 'merge.1-input-title', at: [290, 300] }
+        { for: 'merge.1', at: [290, 300] }
       ]
     }
   );
@@ -71,7 +71,7 @@ describe('reconcileBuses', () => {
   it('drops the lines and pins of a deleted source', () => {
     const next = reconciled(without(full(), 'user.1'));
     expect(Object.keys(bus(next).lines)).toEqual(['title', 'body']);
-    expect(bus(next).pins.map((p) => p.for)).toEqual(['merge.1-input-title']);
+    expect(bus(next).pins.map((p) => p.for)).toEqual(['merge.1']);
   });
 
   it('drops the line of a port that is gone, but not of an unknown node', () => {
@@ -116,10 +116,7 @@ describe('reconcileBuses', () => {
       ...document,
       edges: document.edges.filter((e) => e.target !== 'email.1')
     });
-    expect(bus(next).pins.map((p) => p.for)).toEqual([
-      'user.1-output-author',
-      'merge.1-input-title'
-    ]);
+    expect(bus(next).pins.map((p) => p.for)).toEqual(['user.1-output-author', 'merge.1']);
   });
 
   it('holds over many random edits', () => {

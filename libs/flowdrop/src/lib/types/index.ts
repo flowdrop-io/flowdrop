@@ -1546,7 +1546,7 @@ export type BusPoint = [x: number, y: number];
 
 /** A point of a bus wire that was placed by hand. */
 export interface WorkflowBusPin {
-  /** The handle id of the port. */
+  /** A handle id, or a node id for the cable of a plugged-in node. */
   for: string;
   at: BusPoint;
 }
@@ -1562,7 +1562,7 @@ export interface WorkflowBus {
   path: BusPoint[];
   /** Line name to source handle id. */
   lines?: Record<string, string>;
-  /** Ids of the plugged-in nodes: a line added later is offered to them. */
+  /** Ids of the nodes drawn with one cable. */
   plugs?: string[];
   /** Only the points placed by hand. */
   pins?: WorkflowBusPin[];

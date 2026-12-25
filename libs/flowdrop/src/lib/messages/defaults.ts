@@ -343,7 +343,7 @@ export const defaultMessages = {
   bus: {
     name: (p: { name: string }) => `Bus ${p.name}`,
     unnamed: 'Bus',
-    spare: (p: { count: number }) => (p.count === 1 ? '+1 line' : `+${p.count} lines`),
+    lines: (p: { count: number }) => (p.count === 1 ? '1 line' : `${p.count} lines`),
     // The switch beside the zoom buttons.
     showWires: 'Show plain wires',
     showBuses: 'Show buses',
@@ -408,6 +408,8 @@ export const defaultMessages = {
       `${p.node} takes ${p.count === 1 ? '1 line' : `${p.count} lines`}${p.spare ? `, ${p.spare} more on the bus` : ''}`,
     add: 'Add',
     leaveOut: 'Leave out',
+    unplug: 'Unplug',
+    confirmUnplug: (p: { node: string }) => `Unplug ${p.node}? Its wires from the bus go.`,
     // The port menu and the node menu. `name` is given when there is more than one bus.
     putOnBus: (p: { name?: string }) => (p.name ? `Put on bus ${p.name}` : 'Put on bus'),
     takeFromBus: (p: { name?: string }) =>
@@ -422,6 +424,7 @@ export const defaultMessages = {
     wiresTitle: (p: { name: string }) => `Wires on ${p.name}`,
     wireTo: (p: { line: string; node: string; port: string }) => `${p.line} → ${p.node}.${p.port}`,
     wireFrom: (p: { line: string; node: string }) => `${p.line} from ${p.node}`,
+    cableTo: (p: { node: string }) => `Cable to ${p.node}`,
     pin: 'Pin here',
     // What a screen reader hears on a bus.
     describe: (p: { lines: string }) => `Lines: ${p.lines}`,
@@ -459,6 +462,7 @@ export const defaultMessages = {
     saidDeleted: 'Bus deleted. Its wires stay.',
     saidTaken: (p: { node: string; line: string }) => `${p.node} takes ${p.line}.`,
     saidLeftOut: (p: { node: string; line: string }) => `${p.node} no longer takes ${p.line}.`,
+    saidUnplugged: (p: { node: string }) => `${p.node} unplugged.`,
     saidLineRemoved: (p: { line: string }) => `${p.line} taken off the bus.`,
     saidWireRemoved: 'Wire removed.',
     saidPutOn: (p: { count: number }) =>

@@ -20,10 +20,11 @@
   import { m } from '../messages/index.js';
   import { showInfo, showSuccess } from '../services/toastService.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
+  import { getBehaviorSettings } from '../stores/settingsStore.svelte.js';
   import type { BusPoint, Workflow, WorkflowNode } from '../types/index.js';
   import { checkLine, checkPlug, checkTake } from '../utils/bus/edits.js';
   import { busLines, busNear, plugOffers, plugReport } from '../utils/bus/offers.js';
-  import { busPorts, readBuses } from '../utils/bus/read.js';
+  import { busPorts, edgeBus, isCableEdge, readBuses } from '../utils/bus/read.js';
   import { plugPoint } from '../utils/bus/scene.js';
   import { buildHandleId, extractPortId } from '../utils/handleIds.js';
   import { isTriggerEventInput } from '../utils/reservedPorts.js';
@@ -382,10 +383,30 @@
     ];
   }
 
-  function leaveOut(busId: string, nodeId: string, line: string): void {
+  function unplug(busId: string, nodeId: string, line?: string): void {
     const node = nodeOf(nodeId);
-    if (!node || !fd.workflow.unplugBus({ busId, nodeId, lines: [line] })) return;
-    say(msg.saidLeftOut({ node: labelOf(node), line }));
+    if (!node) return;
+    const ask = !line && getBehaviorSettings().confirmDelete;
+    if (ask && !window.confirm(msg.confirmUnplug({ node: labelOf(node) }))) return;
+    if (!fd.workflow.unplugBus({ busId, nodeId, ...(line && { lines: [line] }) })) return;
+    const said = { node: labelOf(node) };
+    say(line ? msg.saidLeftOut({ ...said, line }) : msg.saidUnplugged(said));
+  }
+
+  /** The wires of a node's cable become plain wires; the node keeps its inputs. */
+  function takeOff(busId: string, nodeId: string): void {
+    const bus = buses.get(busId);
+    if (!bus) return;
+    const edgeIds = workflow.edges
+      .filter(
+        (edge) =>
+          edge.target === nodeId &&
+          edgeBus(edge, buses)?.bus === busId &&
+          isCableEdge(edge, bus, workflow.nodes)
+      )
+      .map((edge) => edge.id);
+    if (!fd.workflow.takeWiresOffBus({ edgeIds })) return;
+    say(msg.saidTakenOff({ count: edgeIds.length }));
   }
 
   function add(busId: string, nodeId: string, line: string): void {
@@ -396,13 +417,14 @@
 
   function listEntries(busId: string, nodeId: string): CanvasMenuEntry[] {
     const { taken, others } = plugOffers(workflow, busId, nodeId);
+    const pins = buses.get(busId)?.pins ?? [];
     return [
       ...taken.map(({ line, source }) => ({
         id: `line-${line}`,
         label: line,
         hint: msg.from({ node: labelOf(source) }),
         action: msg.leaveOut,
-        run: () => leaveOut(busId, nodeId, line)
+        run: () => unplug(busId, nodeId, line)
       })),
       ...(others.length ? [{ id: 'separator-others', separator: true as const }] : []),
       ...others.map(({ line, source, loops }) => ({
@@ -415,7 +437,38 @@
         disabled: loops,
         dimmed: true,
         run: () => add(busId, nodeId, line)
-      }))
+      })),
+      { id: 'separator-unplug', separator: true },
+      ...(pins.some((pin) => pin.for === nodeId)
+        ? [
+            {
+              id: 'unpin',
+              icon: 'mdi:pin-off-outline',
+              label: msg.unpin,
+              run: () => {
+                const left = pins.filter((pin) => pin.for !== nodeId);
+                if (fd.workflow.reshapeBus({ busId, pins: left })) say(msg.saidUnpinned);
+              }
+            }
+          ]
+        : []),
+      ...(taken.length
+        ? [
+            {
+              id: 'take-off',
+              icon: 'mdi:call-split',
+              label: msg.takeOff,
+              run: () => takeOff(busId, nodeId)
+            }
+          ]
+        : []),
+      {
+        id: 'unplug',
+        icon: 'mdi:power-plug-off-outline',
+        label: msg.unplug,
+        danger: true,
+        run: () => unplug(busId, nodeId)
+      }
     ];
   }
 

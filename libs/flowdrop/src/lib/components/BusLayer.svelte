@@ -1,7 +1,8 @@
 <!--
   @component
   The buses of a workflow (`metadata.buses`): each path as a wide band with its
-  name, and a short wire for every line source and every input that takes a line. The canvas hides the edges drawn this way (see
+  name, a short wire for every line source and tap, and one thick cable for a
+  plugged-in node. The canvas hides the edges drawn this way (see
   `utils/bus/canvas.ts`).
 
   When connectable, ports and plugs can be put on a bus (`BusConnect`).
@@ -210,7 +211,8 @@
   function openWire(busId: string, end: BusEnd | undefined, x: number, y: number): void {
     if (!end) return;
     menu = null;
-    menu = { kind: 'wire', id: busId, key: end.key, x: x + 8, y: y + 8 };
+    if (end.kind === 'plug') connect?.openLines(busId, end.nodeId, x + 8, y + 8);
+    else menu = { kind: 'wire', id: busId, key: end.key, x: x + 8, y: y + 8 };
   }
 
   /** A press on a wire or its point. Wires of one port lie on each other, so both are listed. */
@@ -408,6 +410,7 @@
   function wireTitle(end: BusEnd): string {
     const found = workflow.nodes.find((candidate) => candidate.id === end.nodeId);
     const node = found ? nodeCanvasLabel(found) : end.nodeId;
+    if (end.kind === 'plug') return msg.cableTo({ node });
     if (end.kind === 'line') return msg.wireFrom({ line: end.line, node });
     return msg.wireTo({ line: end.line, node, port: extractPortId(end.for) ?? end.line });
   }
