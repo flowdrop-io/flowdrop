@@ -339,7 +339,6 @@ export const defaultMessages = {
     cyclesTitle: 'The workflow contains a cycle'
   },
 
-  // "Tidy up": the layout sweep from the canvas button, the canvas menu and the node menu.
   // The drawn bus on the canvas.
   bus: {
     name: (p: { name: string }) => `Bus ${p.name}`,
@@ -464,6 +463,7 @@ export const defaultMessages = {
     more: 'More'
   },
 
+  // "Tidy up": the layout sweep from the canvas button, the canvas menu and the node menu.
   tidy: {
     // The canvas button's accessible name, tooltip and the canvas menu entry.
     button: 'Tidy up',
