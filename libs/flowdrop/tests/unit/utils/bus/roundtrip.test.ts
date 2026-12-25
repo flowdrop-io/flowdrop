@@ -45,4 +45,13 @@ describe('buses survive', () => {
     expect(back.metadata.buses).toEqual(document.metadata.buses);
     expect(data(back)).toEqual(data(document));
   });
+
+  it('importWorkflow, with every other metadata member', () => {
+    const adapter = new WorkflowAdapter();
+    const standard = adapter.fromSvelteFlow(plugged());
+    Object.assign(standard.metadata!, { format: 'agentspec', host_key: 1, version: '1.0.0' });
+    const metadata = adapter.importWorkflow(JSON.stringify(standard)).metadata!;
+    expect(metadata).toMatchObject({ format: 'agentspec', host_key: 1 });
+    expect(metadata).not.toHaveProperty('version');
+  });
 });

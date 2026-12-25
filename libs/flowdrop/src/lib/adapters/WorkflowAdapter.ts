@@ -354,13 +354,12 @@ export class WorkflowAdapter {
       const incoming = workflow.metadata as
         | (StandardWorkflow['metadata'] & { version?: string })
         | undefined;
+      const { version, ...rest } = incoming ?? {};
       workflow.metadata = {
-        schemaVersion: incoming?.schemaVersion || incoming?.version || '1.0.0',
+        ...rest,
+        schemaVersion: incoming?.schemaVersion || version || '1.0.0',
         createdAt: incoming?.createdAt || new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        author: incoming?.author,
-        tags: incoming?.tags,
-        ...(incoming?.buses !== undefined && { buses: incoming.buses })
+        updatedAt: new Date().toISOString()
       };
 
       return workflow;

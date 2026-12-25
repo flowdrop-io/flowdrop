@@ -53,11 +53,11 @@ export async function updateWorkflow(
     ...workflow,
     id, // Ensure ID doesn't change
     metadata: {
+      ...existing.metadata,
+      ...workflow.metadata,
       schemaVersion: existing.metadata?.schemaVersion || '1.0.0',
       createdAt: existing.metadata?.createdAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      author: workflow.metadata?.author || existing.metadata?.author,
-      tags: workflow.metadata?.tags || existing.metadata?.tags
+      updatedAt: new Date().toISOString()
     }
   };
 

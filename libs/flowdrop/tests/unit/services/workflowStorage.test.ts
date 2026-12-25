@@ -25,6 +25,17 @@ describe('Workflow Storage Service', () => {
     }
   });
 
+  it('updateWorkflow keeps the metadata it was not asked to set', async () => {
+    const { id: _id, ...data } = createTestWorkflow();
+    const metadata = { ...data.metadata!, format: 'agentspec', buses: {} };
+    const saved = await saveWorkflow({ ...data, metadata });
+    const updated = await updateWorkflow(saved.id, { name: 'Other' });
+    expect(updated!.metadata).toMatchObject({ format: 'agentspec', buses: {} });
+    const buses = { bus: { label: 'B', path: [] } };
+    const redrawn = await updateWorkflow(saved.id, { metadata: { ...saved.metadata!, buses } });
+    expect(redrawn!.metadata).toMatchObject({ format: 'agentspec', buses });
+  });
+
   describe('saveWorkflow', () => {
     it('should save a new workflow', async () => {
       const { id: _id, ...workflowData } = createTestWorkflow();
