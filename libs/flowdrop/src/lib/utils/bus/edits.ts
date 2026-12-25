@@ -9,6 +9,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import type {
   BusPoint,
+  DynamicPort,
   Workflow,
   WorkflowBusPin,
   WorkflowEdge,
@@ -232,7 +233,18 @@ export function takeLine(
   return reconcileBuses({ ...workflow, edges });
 }
 
-/** Remove edges, and the dynamic inputs of `nodeIds` that only they fed. */
+/**
+ * Whether an input is still exactly what {@link plugBus} writes for one of these
+ * edges' lines. Anything else was made or changed by hand, and stays.
+ */
+function madeFor(port: DynamicPort, edges: readonly WorkflowEdge[]): boolean {
+  return (
+    Object.keys(port).sort().join() === 'dataType,label,name' &&
+    edges.some((edge) => edge.data?.line === port.label)
+  );
+}
+
+/** Remove edges, and the inputs {@link plugBus} made that only those cable edges fed. */
 function dropCables(
   workflow: Workflow,
   removed: ReadonlySet<WorkflowEdge>,
@@ -241,12 +253,13 @@ function dropCables(
   if (removed.size === 0) return workflow;
   const edges = workflow.edges.filter((edge) => !removed.has(edge));
   const stillFed = new Set(edges.map((edge) => edge.targetHandle));
-  const unfed = new Set(
-    cables.map((edge) => edge.targetHandle).filter((handle) => !stillFed.has(handle))
-  );
   const nodes = workflow.nodes.map((node) => {
     const inputs = dynamicInputs(node);
-    const kept = inputs.filter((port) => !unfed.has(buildHandleId(node.id, 'input', port.name)));
+    const kept = inputs.filter((port) => {
+      const handle = buildHandleId(node.id, 'input', port.name);
+      const fed = cables.filter((edge) => edge.targetHandle === handle);
+      return stillFed.has(handle) || !madeFor(port, fed);
+    });
     if (kept.length === inputs.length) return node;
     const config = { ...node.data.config, dynamicInputs: kept };
     return { ...node, data: { ...node.data, config } };
@@ -338,7 +351,7 @@ export function plugBus(
 
 /**
  * Pull lines out of a node's cable (all of them without `lines`): their edges
- * and the dynamic inputs they fed go. The plug goes with the last line.
+ * go, and the inputs made for them. The plug goes with the last line.
  */
 export function unplugBus(
   workflow: Workflow,

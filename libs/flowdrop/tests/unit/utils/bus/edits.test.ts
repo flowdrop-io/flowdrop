@@ -276,6 +276,25 @@ describe('plugs', () => {
     expect(unplugBus(none, { busId: 'bus', nodeId: 'merge.1' })).toBe(none);
   });
 
+  it.each([
+    ['unplugBus', (w: Workflow) => unplugBus(w, { busId: 'bus', nodeId: 'merge.1' })],
+    ['removeLine', (w: Workflow) => removeLine(w, { busId: 'bus', line: 'title' })]
+  ])('%s keeps an input the user made or changed, and removes its wire', (_name, pull) => {
+    const own = [
+      { name: 'title', label: 'title', dataType: 'string', required: true },
+      { name: 'title', label: 'My title', dataType: 'string' },
+      { name: 'title', label: 'title', dataType: 'string', description: 'Mine' },
+      { name: 'title', dataType: 'string' }
+    ];
+    for (const port of own) {
+      const plugged = plug(withBus(), ['title']);
+      plugged.nodes[2].data.config.dynamicInputs = [port];
+      const next = pull(plugged);
+      expect(next.edges).toEqual([]);
+      expect(inputs(next, 'merge.1')).toEqual([port]);
+    }
+  });
+
   it('removing a line removes the input it fed', () => {
     const next = removeLine(plug(withBus()), { busId: 'bus', line: 'title' });
     expect(inputs(next, 'merge.1')!.map((i) => i.name)).toEqual(['body', 'author']);
