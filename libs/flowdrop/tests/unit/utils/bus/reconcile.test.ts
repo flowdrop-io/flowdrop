@@ -51,6 +51,15 @@ describe('reconcileBuses', () => {
     expect(reconcileBuses(document)).toBe(document);
   });
 
+  it.each([
+    ['no metadata', undefined],
+    ['only the type id, as a backend sends a node type it cannot resolve', { node_type_id: 'x' }]
+  ])('keeps the lines of a node of unknown type: %s', (_name, metadata) => {
+    const document = full();
+    document.nodes[0].data.metadata = metadata as never;
+    expect(reconcileBuses(document)).toBe(document);
+  });
+
   it.each([undefined, [], null, 'junk', { bus: { path: 'junk', lines: { a: 'x' } } }])(
     'leaves %j as it is',
     (buses) => {

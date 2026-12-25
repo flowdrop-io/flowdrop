@@ -21,11 +21,15 @@ import {
 } from './read.js';
 import { patchBus, putBus } from './write.js';
 
-/** A line lives while its source node and port do; a node without metadata is unknown. */
+/**
+ * A line lives while its source node and port do. A node whose metadata states
+ * no outputs is of an unknown type (a backend that cannot resolve it sends only
+ * the type id), so its lines stay.
+ */
 function lineAlive(workflow: Workflow, handle: string): boolean {
   const node = outputNode(workflow.nodes, handle);
   if (!node) return false;
-  if (!node.data?.metadata) return true;
+  if (!Array.isArray(node.data?.metadata?.outputs)) return true;
   return busPorts(node, 'output').some(
     (port) => buildHandleId(node.id, 'output', port.id) === handle
   );
