@@ -76,7 +76,7 @@ function groupsOf(graph: LayoutGraph, ids: ReadonlySet<string>): string[][] {
   return groups;
 }
 
-interface Box {
+export interface Box {
   left: number;
   top: number;
   right: number;
@@ -85,7 +85,7 @@ interface Box {
   clearance?: number;
 }
 
-function boundsOf(cards: readonly LayoutCard[]): Box {
+export function boundsOf(cards: readonly LayoutCard[]): Box {
   const spans = cards.map(cardSpanX);
   return {
     left: Math.min(...spans.map(([left]) => left)),
@@ -95,13 +95,16 @@ function boundsOf(cards: readonly LayoutCard[]): Box {
   };
 }
 
-const boxOf = (card: LayoutCard): Box => ({ ...boundsOf([card]), clearance: card.clearance });
+export const boxOf = (card: LayoutCard): Box => ({
+  ...boundsOf([card]),
+  clearance: card.clearance
+});
 
 /**
  * The shortest way for a block of boxes to get off the others, on the grid: zero when nothing is
  * in the way, always found, since past the last box there is room.
  */
-function wayOut(
+export function wayOut(
   block: readonly Box[],
   others: readonly Box[],
   { gapX, gapY }: Pick<LayoutOptions, 'gapX' | 'gapY'>,
@@ -141,7 +144,7 @@ function shifted(graph: LayoutGraph, dx: number, dy: number): LayoutGraph {
   };
 }
 
-const cardsOf = (graph: LayoutGraph) => graph.cards.filter((c) => c.kind === 'card');
+export const cardsOf = (graph: LayoutGraph) => graph.cards.filter((c) => c.kind === 'card');
 
 // ---- the lane of a bus ----
 
@@ -149,7 +152,7 @@ const cardsOf = (graph: LayoutGraph) => graph.cards.filter((c) => c.kind === 'ca
  * The columns moved apart where an upright piece of a bus runs, so that it has a lane of its own.
  * Every column stays on the side of the bus where most of its cards were.
  */
-function withLanes(graph: LayoutGraph, start: LayoutGraph): LayoutGraph {
+export function withLanes(graph: LayoutGraph, start: LayoutGraph): LayoutGraph {
   const uprights = [...new Set((graph.bus ?? []).filter((b) => b.height > 0).map((b) => b.x))].sort(
     (a, b) => a - b
   );
@@ -452,7 +455,7 @@ function tidyOnce(
   return { graph: changed ? next : graph, steps, phases };
 }
 
-function layoutChanged(a: LayoutCard, b: LayoutCard): boolean {
+export function layoutChanged(a: LayoutCard, b: LayoutCard): boolean {
   const order = (c: LayoutCard) =>
     [...c.inputs, { portId: '/' }, ...c.outputs].map((h) => h.portId);
   return a.x !== b.x || a.y !== b.y || order(a).join('\n') !== order(b).join('\n');
