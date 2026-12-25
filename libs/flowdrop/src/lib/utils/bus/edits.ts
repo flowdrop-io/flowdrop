@@ -292,8 +292,8 @@ export function checkPlug(
 /**
  * Plug the bus into a node that takes dynamic inputs: one input per line.
  * Without `lines` every line goes in. Lines that would loop, and lines the node
- * already gets through its cable, are left out. The first plug also applies the
- * node type's `extensions.bus.config`.
+ * already gets through its cable, are left out. The node's first plug, on any
+ * bus, also applies its type's `extensions.bus.config`.
  */
 export function plugBus(
   workflow: Workflow,
@@ -305,6 +305,8 @@ export function plugBus(
   const { bus, stored } = found;
   const metadata = node.data.metadata;
   const first = !bus.plugs.includes(node.id);
+  // The type's config is for the node, so a second bus does not apply it again.
+  const plugged = [...readBuses(workflow).values()].some((other) => other.plugs.includes(node.id));
   const buses = new Map([[args.busId, bus]]);
   // Lines the node already gets through a dynamic input, which is its cable once plugged.
   const own = { ...bus, plugs: [node.id] };
@@ -320,7 +322,7 @@ export function plugBus(
     ...[...busPorts(node, 'input'), ...busPorts(node, 'output')].map((port) => port.id),
     ...Object.keys(metadata.configSchema?.properties ?? {})
   ];
-  const config = { ...node.data.config, ...(first ? metadata.extensions?.bus?.config : {}) };
+  const config = { ...node.data.config, ...(plugged ? {} : metadata.extensions?.bus?.config) };
   const target: WorkflowNode = { ...node, data: { ...node.data, config } };
   const added: WorkflowEdge[] = [];
   for (const line of args.lines ?? Object.keys(bus.lines)) {

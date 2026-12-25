@@ -228,6 +228,17 @@ describe('plugs', () => {
     expect(inputs(later, 'merge.1')).toHaveLength(4);
   });
 
+  it('applies the type config on the first plug of the node, not of each bus', () => {
+    let start = plug(withBus());
+    start.nodes[2].data.config.output_mode = 'array';
+    start = addBus(start, { busId: 'second', label: '', path: bus(start).path });
+    start = addLine(start, { busId: 'second', nodeId: 'sum.1', portId: 'summary' });
+    const next = plugBus(start, { busId: 'second', nodeId: 'merge.1' });
+    expect(readBuses(next).get('second')!.plugs).toEqual(['merge.1']);
+    expect(next.nodes[2].data.config.output_mode).toBe('array');
+    expect(inputs(next, 'merge.1')).toHaveLength(4);
+  });
+
   it('avoids input names the node has', () => {
     const start = withBus();
     start.nodes[2].data.config.dynamicInputs = [{ name: 'title', dataType: 'string' }];
