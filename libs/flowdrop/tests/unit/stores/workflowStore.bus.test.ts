@@ -42,8 +42,8 @@ const BUS = { label: 'Article fields', path: PATH, lines: LINES };
 function wired(): Workflow {
   const fd = createFlowDropInstance({ id: 'wired' });
   fd.workflow.initialize(withBus());
-  fd.workflow.takeLine({ bus: 'bus', line: 'title', nodeId: 'email.1', portId: 'to' });
-  fd.workflow.plugBus({ bus: 'bus', nodeId: 'merge.1' });
+  fd.workflow.takeLine({ busId: 'bus', line: 'title', nodeId: 'email.1', portId: 'to' });
+  fd.workflow.plugBus({ busId: 'bus', nodeId: 'merge.1' });
   return JSON.parse(JSON.stringify(fd.workflow.current)) as Workflow;
 }
 
@@ -95,39 +95,44 @@ describe('WorkflowStore: drawn buses', () => {
       [
         'reshapeBus',
         withBus,
-        () => actions().reshapeBus({ bus: 'bus', pins: [{ for: TITLE, at: [290, 120] }] }),
+        () => actions().reshapeBus({ busId: 'bus', pins: [{ for: TITLE, at: [290, 120] }] }),
         'metadata'
       ],
       [
         'renameBus',
         withBus,
-        () => actions().renameBus({ bus: 'bus', label: 'Fields' }),
+        () => actions().renameBus({ busId: 'bus', label: 'Fields' }),
         'metadata'
       ],
-      ['removeBus', wired, () => actions().removeBus({ bus: 'bus' }), 'metadata'],
+      ['removeBus', wired, () => actions().removeBus({ busId: 'bus' }), 'metadata'],
       [
         'addLine',
         withBus,
-        () => actions().addLine({ bus: 'bus', nodeId: 'sum.1', portId: 'summary' }),
+        () => actions().addLine({ busId: 'bus', nodeId: 'sum.1', portId: 'summary' }),
         'metadata'
       ],
       [
         'takeLine',
         withBus,
-        () => actions().takeLine({ bus: 'bus', line: 'title', nodeId: 'email.1', portId: 'to' }),
+        () => actions().takeLine({ busId: 'bus', line: 'title', nodeId: 'email.1', portId: 'to' }),
         'edge_add'
       ],
       [
         'removeLine',
         wired,
-        () => actions().removeLine({ bus: 'bus', line: 'title' }),
+        () => actions().removeLine({ busId: 'bus', line: 'title' }),
         'edge_remove'
       ],
-      ['plugBus', withBus, () => actions().plugBus({ bus: 'bus', nodeId: 'merge.1' }), 'edge_add'],
+      [
+        'plugBus',
+        withBus,
+        () => actions().plugBus({ busId: 'bus', nodeId: 'merge.1' }),
+        'edge_add'
+      ],
       [
         'unplugBus',
         wired,
-        () => actions().unplugBus({ bus: 'bus', nodeId: 'merge.1' }),
+        () => actions().unplugBus({ busId: 'bus', nodeId: 'merge.1' }),
         'edge_remove'
       ]
     ];
@@ -172,10 +177,10 @@ describe('WorkflowStore: drawn buses', () => {
 
     it('records nothing when there is nothing to do', () => {
       load(withBus());
-      expect(store().renameBus({ bus: 'bus', label: 'Article fields' })).toBe(false);
-      expect(store().takeLine({ bus: 'bus', line: 'nope', nodeId: 'email.1', portId: 'to' })).toBe(
-        false
-      );
+      expect(store().renameBus({ busId: 'bus', label: 'Article fields' })).toBe(false);
+      expect(
+        store().takeLine({ busId: 'bus', line: 'nope', nodeId: 'email.1', portId: 'to' })
+      ).toBe(false);
       expect(store().addBus({ label: 'B', path: [[0, 0]] })).toBeNull();
       expect(entries()).toBe(1);
       expect(store().editVersion).toBe(0);
@@ -198,7 +203,7 @@ describe('WorkflowStore: drawn buses', () => {
     it('closes an open config edit first, as its own step', () => {
       load(withBus());
       store().updateNodeConfig('sum.1', { data: { ...store().nodes[4].data, config: { a: 1 } } });
-      store().renameBus({ bus: 'bus', label: 'Fields' });
+      store().renameBus({ busId: 'bus', label: 'Fields' });
       expect(entries()).toBe(3);
       fd.historyBindings.undo();
       expect(store().nodes[4].data.config).toEqual({ a: 1 });
@@ -373,7 +378,7 @@ describe('WorkflowStore: drawn buses', () => {
     it('swap: lines, plugs and pins follow the swapped nodes with their edges', () => {
       load(wired());
       store().reshapeBus({
-        bus: 'bus',
+        busId: 'bus',
         pins: [
           { for: TITLE, at: [290, 120] },
           { for: 'email.1-input-to', at: [880, 450] }
@@ -444,7 +449,7 @@ describe('WorkflowStore: drawn buses', () => {
       expect(now()).toEqual(after);
       expect(store().isDirty).toBe(false);
 
-      store().renameBus({ bus: 'bus', label: 'C' });
+      store().renameBus({ busId: 'bus', label: 'C' });
       fd.historyBindings.undo();
       expect(now()).toEqual(after);
       expect(store().isDirty).toBe(false);

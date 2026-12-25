@@ -6,7 +6,7 @@ import { plugBus } from '$lib/utils/bus/edits.js';
 import type { Workflow } from '$lib/types/index.js';
 import { withBus } from './fixtures.js';
 
-const plugged = () => plugBus(withBus(), { bus: 'bus', nodeId: 'merge.1' });
+const plugged = () => plugBus(withBus(), { busId: 'bus', nodeId: 'merge.1' });
 const data = (workflow: { edges: Workflow['edges'] }) =>
   workflow.edges.map((e) => [e.data?.bus, e.data?.line]);
 

@@ -20,14 +20,14 @@ const without = (document: Workflow, id: string): Workflow => ({
 });
 const full = () =>
   reshapeBus(
-    takeLine(plugBus(withBus(), { bus: 'bus', nodeId: 'merge.1' }), {
-      bus: 'bus',
+    takeLine(plugBus(withBus(), { busId: 'bus', nodeId: 'merge.1' }), {
+      busId: 'bus',
       line: 'author',
       nodeId: 'email.1',
       portId: 'to'
     }),
     {
-      bus: 'bus',
+      busId: 'bus',
       pins: [
         { for: 'user.1-output-author', at: [290, 100] },
         { for: 'email.1-input-to', at: [290, 200] },
@@ -138,23 +138,23 @@ describe('reconcileBuses', () => {
         const edits: (() => Workflow)[] = [
           () => {
             const [nodeId, portId] = pick(outputs);
-            return addLine(document, { bus: 'bus', nodeId, portId });
+            return addLine(document, { busId: 'bus', nodeId, portId });
           },
           () =>
             takeLine(document, {
-              bus: 'bus',
+              busId: 'bus',
               line: pick(lines),
               nodeId: target[0],
               portId: target[1]
             }),
-          () => plugBus(document, { bus: 'bus', nodeId: 'merge.1' }),
-          () => unplugBus(document, { bus: 'bus', nodeId: 'merge.1', lines: [pick(lines)] }),
-          () => removeLine(document, { bus: 'bus', line: pick(lines) }),
+          () => plugBus(document, { busId: 'bus', nodeId: 'merge.1' }),
+          () => unplugBus(document, { busId: 'bus', nodeId: 'merge.1', lines: [pick(lines)] }),
+          () => removeLine(document, { busId: 'bus', line: pick(lines) }),
           () => {
             const attached = busAttachments(document, 'bus', bus(document));
             return attached.length
               ? reshapeBus(document, {
-                  bus: 'bus',
+                  busId: 'bus',
                   pins: [...bus(document).pins, { for: pick(attached).for, at: [290, 50] }]
                 })
               : document;

@@ -151,7 +151,7 @@ function hasWorkflowDataChanged(
 type BusArgs<Edit extends (workflow: Workflow, args: never) => Workflow> = Parameters<Edit>[1];
 
 /** A bus to draw; the store picks its id. */
-type NewBus = Omit<BusArgs<typeof bus.addBus>, 'bus'>;
+type NewBus = Omit<BusArgs<typeof bus.addBus>, 'busId'>;
 
 /**
  * Mutation actions for a {@link WorkflowStore}.
@@ -1160,7 +1160,7 @@ export class WorkflowStore {
   addBus(args: NewBus): string | null {
     if (!this.#workflow) return null;
     const id = busId(Object.keys(storedBuses(this.#workflow)));
-    return this.#editBus('Add bus', 'metadata', bus.addBus, { ...args, bus: id }) ? id : null;
+    return this.#editBus('Add bus', 'metadata', bus.addBus, { ...args, busId: id }) ? id : null;
   }
 
   /** Change a bus's path, pins or both. */

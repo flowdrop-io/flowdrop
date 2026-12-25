@@ -87,37 +87,37 @@ function placedPins(
 
 export function addBus(
   workflow: Workflow,
-  args: { bus: string; label: string; path: BusPoint[] }
+  args: { busId: string; label: string; path: BusPoint[] }
 ): Workflow {
   const path = tidyPath(args.path);
   // A dot would not survive as a config key.
-  if (!/^[A-Za-z0-9_]+$/.test(args.bus) || Object.hasOwn(storedBuses(workflow), args.bus)) {
+  if (!/^[A-Za-z0-9_]+$/.test(args.busId) || Object.hasOwn(storedBuses(workflow), args.busId)) {
     return workflow;
   }
   if (!isBusPath(path)) return workflow;
-  return putBus(workflow, args.bus, { label: args.label, path });
+  return putBus(workflow, args.busId, { label: args.label, path });
 }
 
 /** Change the path, the pins or both; pins stay on the path. */
 export function reshapeBus(
   workflow: Workflow,
-  args: { bus: string; path?: BusPoint[]; pins?: WorkflowBusPin[] }
+  args: { busId: string; path?: BusPoint[]; pins?: WorkflowBusPin[] }
 ): Workflow {
-  const found = find(workflow, args.bus);
+  const found = find(workflow, args.busId);
   if (!found) return workflow;
   const path = args.path ? tidyPath(args.path) : found.bus.path;
   if (!isBusPath(path)) return workflow;
   const next = { ...found.bus, path };
-  const pins = placedPins(workflow, args.bus, next, args.pins ?? found.bus.pins);
+  const pins = placedPins(workflow, args.busId, next, args.pins ?? found.bus.pins);
   if (same(path, found.bus.path) && same(pins, found.bus.pins)) return workflow;
-  return putBus(workflow, args.bus, patchBus(found.stored, { path, pins }));
+  return putBus(workflow, args.busId, patchBus(found.stored, { path, pins }));
 }
 
-export function renameBus(workflow: Workflow, args: { bus: string; label: string }): Workflow {
-  const found = find(workflow, args.bus);
+export function renameBus(workflow: Workflow, args: { busId: string; label: string }): Workflow {
+  const found = find(workflow, args.busId);
   const label = args.label.trim();
   if (!found || !label || label === found.bus.label) return workflow;
-  return putBus(workflow, args.bus, patchBus(found.stored, { label }));
+  return putBus(workflow, args.busId, patchBus(found.stored, { label }));
 }
 
 /** The edge without its bus and line. */
@@ -131,20 +131,20 @@ function plain(edge: WorkflowEdge): WorkflowEdge {
 }
 
 /** Remove the drawing. Its edges stay, as plain wires. */
-export function removeBus(workflow: Workflow, args: { bus: string }): Workflow {
-  if (!Object.hasOwn(storedBuses(workflow), args.bus)) return workflow;
-  const named = (edge: WorkflowEdge) => edge.data?.bus === args.bus;
+export function removeBus(workflow: Workflow, args: { busId: string }): Workflow {
+  if (!Object.hasOwn(storedBuses(workflow), args.busId)) return workflow;
+  const named = (edge: WorkflowEdge) => edge.data?.bus === args.busId;
   const edges = workflow.edges.some(named)
     ? workflow.edges.map((edge) => (named(edge) ? plain(edge) : edge))
     : workflow.edges;
-  return putBus({ ...workflow, edges }, args.bus, undefined);
+  return putBus({ ...workflow, edges }, args.busId, undefined);
 }
 
 export function checkLine(
   workflow: Workflow,
-  args: { bus: string; nodeId: string; portId: string }
+  args: { busId: string; nodeId: string; portId: string }
 ): BusRefusal | null {
-  if (!find(workflow, args.bus)) return 'unknown-bus';
+  if (!find(workflow, args.busId)) return 'unknown-bus';
   const port = outputPort(
     findNode(workflow, args.nodeId),
     buildHandleId(args.nodeId, 'output', args.portId)
@@ -156,22 +156,22 @@ export function checkLine(
 /** Start a line from an output. No edge is made until something takes it. */
 export function addLine(
   workflow: Workflow,
-  args: { bus: string; nodeId: string; portId: string }
+  args: { busId: string; nodeId: string; portId: string }
 ): Workflow {
-  const found = find(workflow, args.bus);
+  const found = find(workflow, args.busId);
   if (!found || checkLine(workflow, args)) return workflow;
   const handle = buildHandleId(args.nodeId, 'output', args.portId);
   if (Object.values(found.bus.lines).includes(handle)) return workflow;
   const name = busPortName(args.portId, Object.keys(found.bus.lines));
   const lines = { ...found.bus.lines, [name]: handle };
-  return putBus(workflow, args.bus, patchBus(found.stored, { lines }));
+  return putBus(workflow, args.busId, patchBus(found.stored, { lines }));
 }
 
 export function checkTake(
   workflow: Workflow,
-  args: { bus: string; line: string; nodeId: string; portId: string }
+  args: { busId: string; line: string; nodeId: string; portId: string }
 ): BusRefusal | null {
-  const found = find(workflow, args.bus);
+  const found = find(workflow, args.busId);
   if (!found) return 'unknown-bus';
   if (!Object.hasOwn(found.bus.lines, args.line)) return 'unknown-line';
   const handle = found.bus.lines[args.line];
@@ -209,9 +209,9 @@ function busEdge(
  */
 export function takeLine(
   workflow: Workflow,
-  args: { bus: string; line: string; nodeId: string; portId: string }
+  args: { busId: string; line: string; nodeId: string; portId: string }
 ): Workflow {
-  const found = find(workflow, args.bus);
+  const found = find(workflow, args.busId);
   if (!found || checkTake(workflow, args)) return workflow;
   const sourceHandle = found.bus.lines[args.line];
   const source = outputNode(workflow.nodes, sourceHandle);
@@ -220,10 +220,10 @@ export function takeLine(
   const targetHandle = buildHandleId(target.id, 'input', args.portId);
   const buses = readBuses(workflow);
   const into = workflow.edges.filter((edge) => edge.targetHandle === targetHandle);
-  const onBus = into.filter((edge) => edgeBus(edge, buses)?.bus === args.bus);
+  const onBus = into.filter((edge) => edgeBus(edge, buses)?.bus === args.busId);
   if (onBus.some((edge) => edge.data?.line === args.line)) return workflow;
 
-  const data = { bus: args.bus, line: args.line };
+  const data = { bus: args.busId, line: args.line };
   const wire = into.find((edge) => edge.sourceHandle === sourceHandle);
   const kept = workflow.edges.filter((edge) => edge === wire || !onBus.includes(edge));
   const edges = wire
@@ -255,23 +255,23 @@ function dropCables(
 }
 
 /** Take a line off the bus, along with its wires. */
-export function removeLine(workflow: Workflow, args: { bus: string; line: string }): Workflow {
-  const found = find(workflow, args.bus);
+export function removeLine(workflow: Workflow, args: { busId: string; line: string }): Workflow {
+  const found = find(workflow, args.busId);
   if (!found || !Object.hasOwn(found.bus.lines, args.line)) return workflow;
-  const buses = new Map([[args.bus, found.bus]]);
+  const buses = new Map([[args.busId, found.bus]]);
   const own = workflow.edges.filter((edge) => edgeBus(edge, buses)?.line === args.line);
   const cables = own.filter((edge) => isCableEdge(edge, found.bus, workflow.nodes));
   const lines = { ...found.bus.lines };
   delete lines[args.line];
   const next = dropCables(workflow, new Set(own), cables);
-  return reconcileBuses(putBus(next, args.bus, patchBus(found.stored, { lines })));
+  return reconcileBuses(putBus(next, args.busId, patchBus(found.stored, { lines })));
 }
 
 export function checkPlug(
   workflow: Workflow,
-  args: { bus: string; nodeId: string }
+  args: { busId: string; nodeId: string }
 ): BusRefusal | null {
-  if (!find(workflow, args.bus)) return 'unknown-bus';
+  if (!find(workflow, args.busId)) return 'unknown-bus';
   const node = findNode(workflow, args.nodeId);
   return node?.data?.metadata?.configSchema?.properties?.dynamicInputs ? null : 'no-dynamic-inputs';
 }
@@ -284,15 +284,15 @@ export function checkPlug(
  */
 export function plugBus(
   workflow: Workflow,
-  args: { bus: string; nodeId: string; lines?: string[] }
+  args: { busId: string; nodeId: string; lines?: string[] }
 ): Workflow {
-  const found = find(workflow, args.bus);
+  const found = find(workflow, args.busId);
   const node = findNode(workflow, args.nodeId);
   if (!found || !node || checkPlug(workflow, args)) return workflow;
   const { bus, stored } = found;
   const metadata = node.data.metadata;
   const first = !bus.plugs.includes(node.id);
-  const buses = new Map([[args.bus, bus]]);
+  const buses = new Map([[args.busId, bus]]);
   // Lines the node already gets through a dynamic input, which is its cable once plugged.
   const own = { ...bus, plugs: [node.id] };
   const fed = new Set(
@@ -318,7 +318,7 @@ export function plugBus(
     taken.push(name);
     fed.add(line);
     inputs.push({ name, label: line, dataType: port.dataType });
-    added.push(busEdge(source, handle, target, targetHandle, { bus: args.bus, line }));
+    added.push(busEdge(source, handle, target, targetHandle, { bus: args.busId, line }));
   }
   if (added.length === 0 && (!first || fed.size === 0)) return workflow;
 
@@ -329,7 +329,7 @@ export function plugBus(
     edges: [...workflow.edges, ...added]
   };
   const plugs = first ? [...bus.plugs, node.id] : bus.plugs;
-  return putBus(next, args.bus, patchBus(stored, { plugs }));
+  return putBus(next, args.busId, patchBus(stored, { plugs }));
 }
 
 /**
@@ -338,12 +338,12 @@ export function plugBus(
  */
 export function unplugBus(
   workflow: Workflow,
-  args: { bus: string; nodeId: string; lines?: string[] }
+  args: { busId: string; nodeId: string; lines?: string[] }
 ): Workflow {
-  const found = find(workflow, args.bus);
+  const found = find(workflow, args.busId);
   if (!found || !found.bus.plugs.includes(args.nodeId)) return workflow;
   const { bus, stored } = found;
-  const buses = new Map([[args.bus, bus]]);
+  const buses = new Map([[args.busId, bus]]);
   const cables = workflow.edges.filter(
     (edge) =>
       edge.target === args.nodeId &&
@@ -357,7 +357,7 @@ export function unplugBus(
   let next = dropCables(workflow, new Set(pulled), pulled);
   if (pulled.length === cables.length) {
     const plugs = bus.plugs.filter((id) => id !== args.nodeId);
-    next = putBus(next, args.bus, patchBus(stored, { plugs }));
+    next = putBus(next, args.busId, patchBus(stored, { plugs }));
   }
   return reconcileBuses(next);
 }

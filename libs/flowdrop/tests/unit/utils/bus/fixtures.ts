@@ -108,7 +108,7 @@ export function sketch(): Workflow {
 /** {@link sketch} with a bus carrying title, body and author. */
 export function withBus(): Workflow {
   let result = addBus(sketch(), {
-    bus: 'bus',
+    busId: 'bus',
     label: 'Article fields',
     path: [
       [290, 30],
@@ -121,7 +121,7 @@ export function withBus(): Workflow {
     ['read.1', 'body'],
     ['user.1', 'author']
   ]) {
-    result = addLine(result, { bus: 'bus', nodeId, portId });
+    result = addLine(result, { busId: 'bus', nodeId, portId });
   }
   return result;
 }
