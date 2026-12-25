@@ -160,7 +160,7 @@ function forwardIndex(wires: readonly LayoutWire[]): ForwardIndex {
 }
 
 /** Every card reachable from `start` along the given adjacency (index-based queue). */
-function reach(start: string, next: Map<string, string[]>): Set<string> {
+export function reach(start: string, next: Map<string, string[]>): Set<string> {
   const seen = new Set([start]);
   const queue = [start];
   for (let head = 0; head < queue.length; head++) {

@@ -1,0 +1,398 @@
+/**
+ * The edits of a workflow that involve a drawn bus. Each is one user action:
+ * `(workflow, args) => workflow`, returning the workflow itself when there is
+ * nothing to do (or the edit is refused). The `check…` functions say why.
+ *
+ * @module utils/bus/edits
+ */
+
+import { v4 as uuidv4 } from 'uuid';
+import type {
+  BusPoint,
+  Workflow,
+  WorkflowBusPin,
+  WorkflowEdge,
+  WorkflowNode
+} from '../../types/index.js';
+import { applyConnectionStyling } from '../edgeStyling.js';
+import { buildHandleId } from '../handleIds.js';
+import type { PortMapping } from '../nodeSwap.js';
+import { isTriggerEventInput } from '../reservedPorts.js';
+import { closesLoop } from './loop.js';
+import { busPortName } from './names.js';
+import { nearestOnPath, tidyPath } from './path.js';
+import {
+  busAttachments,
+  busPorts,
+  dynamicInputs,
+  edgeBus,
+  isBusPath,
+  isCableEdge,
+  outputNode,
+  readBus,
+  readBuses,
+  storedBuses,
+  type ReadBus
+} from './read.js';
+import { reconcileBuses } from './reconcile.js';
+import { patchBus, putBus } from './write.js';
+
+/** Why something cannot go on, or come off, a bus. */
+export type BusRefusal =
+  | 'unknown-bus'
+  | 'unknown-line'
+  | 'unknown-port'
+  | 'control-output'
+  | 'event-input'
+  | 'loop'
+  | 'no-dynamic-inputs';
+
+/** Data types that carry control rather than data. */
+const CONTROL_TYPES = new Set(['trigger', 'tool']);
+
+function find(workflow: Workflow, id: string): { stored: unknown; bus: ReadBus } | null {
+  const buses = storedBuses(workflow);
+  if (!Object.hasOwn(buses, id)) return null;
+  const bus = readBus(buses[id]);
+  return bus && { stored: buses[id], bus };
+}
+
+function findNode(workflow: Workflow, nodeId: string): WorkflowNode | undefined {
+  return workflow.nodes.find((node) => node.id === nodeId);
+}
+
+function outputPort(node: WorkflowNode | undefined, handle: string) {
+  if (!node?.data?.metadata) return undefined;
+  return busPorts(node, 'output').find(
+    (port) => buildHandleId(node.id, 'output', port.id) === handle
+  );
+}
+
+function same(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Pins moved onto the path, keeping only those of wires that are drawn. */
+function placedPins(
+  workflow: Workflow,
+  id: string,
+  bus: ReadBus,
+  pins: readonly WorkflowBusPin[]
+): WorkflowBusPin[] {
+  const attached = new Set(busAttachments(workflow, id, bus).map((item) => item.for));
+  return pins
+    .filter((pin) => attached.has(pin.for))
+    .map((pin) => ({ for: pin.for, at: nearestOnPath(bus.path, pin.at).at }));
+}
+
+export function addBus(
+  workflow: Workflow,
+  args: { bus: string; label: string; path: BusPoint[] }
+): Workflow {
+  const path = tidyPath(args.path);
+  // A dot would not survive as a config key.
+  if (!/^[A-Za-z0-9_]+$/.test(args.bus) || Object.hasOwn(storedBuses(workflow), args.bus)) {
+    return workflow;
+  }
+  if (!isBusPath(path)) return workflow;
+  return putBus(workflow, args.bus, { label: args.label, path });
+}
+
+/** Change the path, the pins or both; pins stay on the path. */
+export function reshapeBus(
+  workflow: Workflow,
+  args: { bus: string; path?: BusPoint[]; pins?: WorkflowBusPin[] }
+): Workflow {
+  const found = find(workflow, args.bus);
+  if (!found) return workflow;
+  const path = args.path ? tidyPath(args.path) : found.bus.path;
+  if (!isBusPath(path)) return workflow;
+  const next = { ...found.bus, path };
+  const pins = placedPins(workflow, args.bus, next, args.pins ?? found.bus.pins);
+  if (same(path, found.bus.path) && same(pins, found.bus.pins)) return workflow;
+  return putBus(workflow, args.bus, patchBus(found.stored, { path, pins }));
+}
+
+export function renameBus(workflow: Workflow, args: { bus: string; label: string }): Workflow {
+  const found = find(workflow, args.bus);
+  const label = args.label.trim();
+  if (!found || !label || label === found.bus.label) return workflow;
+  return putBus(workflow, args.bus, patchBus(found.stored, { label }));
+}
+
+/** The edge without its bus and line. */
+function plain(edge: WorkflowEdge): WorkflowEdge {
+  const data = { ...edge.data };
+  delete data.bus;
+  delete data.line;
+  const next: WorkflowEdge = { ...edge, data };
+  if (Object.keys(data).length === 0) delete next.data;
+  return next;
+}
+
+/** Remove the drawing. Its edges stay, as plain wires. */
+export function removeBus(workflow: Workflow, args: { bus: string }): Workflow {
+  if (!Object.hasOwn(storedBuses(workflow), args.bus)) return workflow;
+  const named = (edge: WorkflowEdge) => edge.data?.bus === args.bus;
+  const edges = workflow.edges.some(named)
+    ? workflow.edges.map((edge) => (named(edge) ? plain(edge) : edge))
+    : workflow.edges;
+  return putBus({ ...workflow, edges }, args.bus, undefined);
+}
+
+export function checkLine(
+  workflow: Workflow,
+  args: { bus: string; nodeId: string; portId: string }
+): BusRefusal | null {
+  if (!find(workflow, args.bus)) return 'unknown-bus';
+  const port = outputPort(
+    findNode(workflow, args.nodeId),
+    buildHandleId(args.nodeId, 'output', args.portId)
+  );
+  if (!port) return 'unknown-port';
+  return CONTROL_TYPES.has(port.dataType) ? 'control-output' : null;
+}
+
+/** Start a line from an output. No edge is made until something takes it. */
+export function addLine(
+  workflow: Workflow,
+  args: { bus: string; nodeId: string; portId: string }
+): Workflow {
+  const found = find(workflow, args.bus);
+  if (!found || checkLine(workflow, args)) return workflow;
+  const handle = buildHandleId(args.nodeId, 'output', args.portId);
+  if (Object.values(found.bus.lines).includes(handle)) return workflow;
+  const name = busPortName(args.portId, Object.keys(found.bus.lines));
+  const lines = { ...found.bus.lines, [name]: handle };
+  return putBus(workflow, args.bus, patchBus(found.stored, { lines }));
+}
+
+export function checkTake(
+  workflow: Workflow,
+  args: { bus: string; line: string; nodeId: string; portId: string }
+): BusRefusal | null {
+  const found = find(workflow, args.bus);
+  if (!found) return 'unknown-bus';
+  if (!Object.hasOwn(found.bus.lines, args.line)) return 'unknown-line';
+  const handle = found.bus.lines[args.line];
+  const source = outputNode(workflow.nodes, handle);
+  const target = findNode(workflow, args.nodeId);
+  if (!source || !outputPort(source, handle) || !target?.data?.metadata) return 'unknown-port';
+  if (!busPorts(target, 'input').some((port) => port.id === args.portId)) return 'unknown-port';
+  if (isTriggerEventInput(target, args.portId)) return 'event-input';
+  const targetHandle = buildHandleId(target.id, 'input', args.portId);
+  return closesLoop(workflow.edges, source.id, target.id, targetHandle) ? 'loop' : null;
+}
+
+function busEdge(
+  source: WorkflowNode,
+  sourceHandle: string,
+  target: WorkflowNode,
+  targetHandle: string,
+  data: { bus: string; line: string }
+): WorkflowEdge {
+  const edge: WorkflowEdge = {
+    id: uuidv4(),
+    source: source.id,
+    target: target.id,
+    sourceHandle,
+    targetHandle,
+    data
+  };
+  applyConnectionStyling(edge, source, target);
+  return edge;
+}
+
+/**
+ * Take a line into an input. It replaces a wire the input already has from the
+ * same bus; a plain wire from the same output just joins the bus.
+ */
+export function takeLine(
+  workflow: Workflow,
+  args: { bus: string; line: string; nodeId: string; portId: string }
+): Workflow {
+  const found = find(workflow, args.bus);
+  if (!found || checkTake(workflow, args)) return workflow;
+  const sourceHandle = found.bus.lines[args.line];
+  const source = outputNode(workflow.nodes, sourceHandle);
+  const target = findNode(workflow, args.nodeId);
+  if (!source || !target) return workflow;
+  const targetHandle = buildHandleId(target.id, 'input', args.portId);
+  const buses = readBuses(workflow);
+  const into = workflow.edges.filter((edge) => edge.targetHandle === targetHandle);
+  const onBus = into.filter((edge) => edgeBus(edge, buses)?.bus === args.bus);
+  if (onBus.some((edge) => edge.data?.line === args.line)) return workflow;
+
+  const data = { bus: args.bus, line: args.line };
+  const wire = into.find((edge) => edge.sourceHandle === sourceHandle);
+  const kept = workflow.edges.filter((edge) => edge === wire || !onBus.includes(edge));
+  const edges = wire
+    ? kept.map((edge) => (edge === wire ? { ...edge, data: { ...edge.data, ...data } } : edge))
+    : [...kept, busEdge(source, sourceHandle, target, targetHandle, data)];
+  return reconcileBuses({ ...workflow, edges });
+}
+
+/** Remove edges, and the dynamic inputs of `nodeIds` that only they fed. */
+function dropCables(
+  workflow: Workflow,
+  removed: ReadonlySet<WorkflowEdge>,
+  cables: readonly WorkflowEdge[]
+): Workflow {
+  if (removed.size === 0) return workflow;
+  const edges = workflow.edges.filter((edge) => !removed.has(edge));
+  const stillFed = new Set(edges.map((edge) => edge.targetHandle));
+  const unfed = new Set(
+    cables.map((edge) => edge.targetHandle).filter((handle) => !stillFed.has(handle))
+  );
+  const nodes = workflow.nodes.map((node) => {
+    const inputs = dynamicInputs(node);
+    const kept = inputs.filter((port) => !unfed.has(buildHandleId(node.id, 'input', port.name)));
+    if (kept.length === inputs.length) return node;
+    const config = { ...node.data.config, dynamicInputs: kept };
+    return { ...node, data: { ...node.data, config } };
+  });
+  return { ...workflow, nodes, edges };
+}
+
+/** Take a line off the bus, along with its wires. */
+export function removeLine(workflow: Workflow, args: { bus: string; line: string }): Workflow {
+  const found = find(workflow, args.bus);
+  if (!found || !Object.hasOwn(found.bus.lines, args.line)) return workflow;
+  const buses = new Map([[args.bus, found.bus]]);
+  const own = workflow.edges.filter((edge) => edgeBus(edge, buses)?.line === args.line);
+  const cables = own.filter((edge) => isCableEdge(edge, found.bus, workflow.nodes));
+  const lines = { ...found.bus.lines };
+  delete lines[args.line];
+  const next = dropCables(workflow, new Set(own), cables);
+  return reconcileBuses(putBus(next, args.bus, patchBus(found.stored, { lines })));
+}
+
+export function checkPlug(
+  workflow: Workflow,
+  args: { bus: string; nodeId: string }
+): BusRefusal | null {
+  if (!find(workflow, args.bus)) return 'unknown-bus';
+  const node = findNode(workflow, args.nodeId);
+  return node?.data?.metadata?.configSchema?.properties?.dynamicInputs ? null : 'no-dynamic-inputs';
+}
+
+/**
+ * Plug the bus into a node that takes dynamic inputs: one input per line.
+ * Without `lines` every line goes in. Lines that would loop, and lines the node
+ * already gets through its cable, are left out. The first plug also applies the
+ * node type's `extensions.bus.config`.
+ */
+export function plugBus(
+  workflow: Workflow,
+  args: { bus: string; nodeId: string; lines?: string[] }
+): Workflow {
+  const found = find(workflow, args.bus);
+  const node = findNode(workflow, args.nodeId);
+  if (!found || !node || checkPlug(workflow, args)) return workflow;
+  const { bus, stored } = found;
+  const metadata = node.data.metadata;
+  const first = !bus.plugs.includes(node.id);
+  const buses = new Map([[args.bus, bus]]);
+  // Lines the node already gets through a dynamic input, which is its cable once plugged.
+  const own = { ...bus, plugs: [node.id] };
+  const fed = new Set(
+    workflow.edges
+      .filter((edge) => edge.target === node.id && isCableEdge(edge, own, workflow.nodes))
+      .flatMap((edge) => edgeBus(edge, buses)?.line ?? [])
+  );
+
+  const inputs = [...dynamicInputs(node)];
+  const taken = [...metadata.inputs.map((port) => port.id), ...inputs.map((port) => port.name)];
+  const config = { ...node.data.config, ...(first ? metadata.extensions?.bus?.config : {}) };
+  const target: WorkflowNode = { ...node, data: { ...node.data, config } };
+  const added: WorkflowEdge[] = [];
+  for (const line of args.lines ?? Object.keys(bus.lines)) {
+    if (!Object.hasOwn(bus.lines, line) || fed.has(line)) continue;
+    const handle = bus.lines[line];
+    const source = outputNode(workflow.nodes, handle);
+    const port = outputPort(source, handle);
+    if (!source || !port) continue;
+    const name = busPortName(line, taken);
+    const targetHandle = buildHandleId(node.id, 'input', name);
+    if (closesLoop(workflow.edges, source.id, node.id, targetHandle)) continue;
+    taken.push(name);
+    fed.add(line);
+    inputs.push({ name, label: line, dataType: port.dataType });
+    added.push(busEdge(source, handle, target, targetHandle, { bus: args.bus, line }));
+  }
+  if (added.length === 0 && (!first || fed.size === 0)) return workflow;
+
+  config.dynamicInputs = inputs;
+  const next = {
+    ...workflow,
+    nodes: workflow.nodes.map((candidate) => (candidate === node ? target : candidate)),
+    edges: [...workflow.edges, ...added]
+  };
+  const plugs = first ? [...bus.plugs, node.id] : bus.plugs;
+  return putBus(next, args.bus, patchBus(stored, { plugs }));
+}
+
+/**
+ * Pull lines out of a node's cable (all of them without `lines`): their edges
+ * and the dynamic inputs they fed go. The plug goes with the last line.
+ */
+export function unplugBus(
+  workflow: Workflow,
+  args: { bus: string; nodeId: string; lines?: string[] }
+): Workflow {
+  const found = find(workflow, args.bus);
+  if (!found || !found.bus.plugs.includes(args.nodeId)) return workflow;
+  const { bus, stored } = found;
+  const buses = new Map([[args.bus, bus]]);
+  const cables = workflow.edges.filter(
+    (edge) =>
+      edge.target === args.nodeId &&
+      edgeBus(edge, buses) !== null &&
+      isCableEdge(edge, bus, workflow.nodes)
+  );
+  const pulled = cables.filter(
+    (edge) => !args.lines || args.lines.includes(edgeBus(edge, buses)?.line ?? '')
+  );
+  if (args.lines && pulled.length === 0) return workflow;
+  let next = dropCables(workflow, new Set(pulled), pulled);
+  if (pulled.length === cables.length) {
+    const plugs = bus.plugs.filter((id) => id !== args.nodeId);
+    next = putBus(next, args.bus, patchBus(stored, { plugs }));
+  }
+  return reconcileBuses(next);
+}
+
+/**
+ * Lines, plugs and pins follow a swapped node, with the port mappings its edges
+ * were rewritten with.
+ */
+export function followBusSwap(
+  workflow: Workflow,
+  args: { oldNodeId: string; newNodeId: string; portMappings: PortMapping[] }
+): Workflow {
+  const { oldNodeId, newNodeId } = args;
+  const handles = new Map(
+    args.portMappings.map((mapping) => [
+      buildHandleId(oldNodeId, mapping.direction, mapping.oldPortId),
+      buildHandleId(newNodeId, mapping.direction, mapping.newPortId)
+    ])
+  );
+  const moved = (value: string) =>
+    value === oldNodeId ? newNodeId : (handles.get(value) ?? value);
+
+  let result = workflow;
+  for (const [id, stored] of Object.entries(storedBuses(workflow))) {
+    const bus = readBus(stored);
+    if (!bus) continue;
+    const next = {
+      lines: Object.fromEntries(
+        Object.entries(bus.lines).map(([line, handle]) => [line, handles.get(handle) ?? handle])
+      ),
+      plugs: bus.plugs.map((nodeId) => (nodeId === oldNodeId ? newNodeId : nodeId)),
+      pins: bus.pins.map((pin) => ({ ...pin, for: moved(pin.for) }))
+    };
+    if (same(next, { lines: bus.lines, plugs: bus.plugs, pins: bus.pins })) continue;
+    result = putBus(result, id, patchBus(stored, next));
+  }
+  return result;
+}

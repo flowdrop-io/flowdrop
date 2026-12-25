@@ -818,6 +818,11 @@ export interface NodeExtensions {
    */
   swap?: { previousNodeId: string };
   /**
+   * How the node type takes a drawn bus. `config` values are applied to the
+   * node when a bus is first plugged into it.
+   */
+  bus?: { config?: Record<string, unknown> };
+  /**
    * Namespaced extension data from 3rd party integrations
    * Use your package/organization name as the key (e.g., "myapp", "acme:analyzer")
    */
@@ -1529,7 +1534,38 @@ export interface WorkflowEdge extends Edge {
     };
     targetNodeType?: string;
     targetCategory?: string;
+    /** Id of the drawn bus this edge runs through (`metadata.buses`). Drawing only. */
+    bus?: string;
+    /** The line of that bus the edge takes. Drawing only. */
+    line?: string;
   };
+}
+
+/** A point of a drawn bus, in flow pixels. */
+export type BusPoint = [x: number, y: number];
+
+/** A point of a bus wire that was placed by hand. */
+export interface WorkflowBusPin {
+  /** A handle id, or a node id for the cable of a plugged-in node. */
+  for: string;
+  at: BusPoint;
+}
+
+/**
+ * A bus drawn on the canvas: a path that carries many wires. It is a drawing
+ * for editors. The workflow holds ordinary port-to-port edges, and an edge
+ * says it runs through a bus with `data.bus` and `data.line`.
+ */
+export interface WorkflowBus {
+  label: string;
+  /** At least two points; each piece is horizontal or vertical. */
+  path: BusPoint[];
+  /** Line name to source handle id. */
+  lines?: Record<string, string>;
+  /** Ids of the nodes drawn with one cable. */
+  plugs?: string[];
+  /** Only the points placed by hand. */
+  pins?: WorkflowBusPin[];
 }
 
 /**
@@ -1755,6 +1791,8 @@ export interface Workflow {
     updateNumber?: number;
     /** Workflow format. Determines sidebar filtering and export behavior. */
     format?: WorkflowFormat;
+    /** Drawn buses by id, for editors only. Ids never contain a dot. */
+    buses?: Record<string, WorkflowBus>;
   };
   /** Custom workflow-level configuration values, populated via workflowSettingsSchema. */
   config?: Record<string, unknown>;

@@ -1,0 +1,304 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addBus,
+  addLine,
+  checkLine,
+  checkPlug,
+  checkTake,
+  followBusSwap,
+  plugBus,
+  removeBus,
+  removeLine,
+  renameBus,
+  reshapeBus,
+  takeLine,
+  unplugBus
+} from '$lib/utils/bus/edits.js';
+import { readBuses } from '$lib/utils/bus/read.js';
+import { reconcileBuses } from '$lib/utils/bus/reconcile.js';
+import type { Workflow } from '$lib/types/index.js';
+import { edge, sketch, withBus } from './fixtures.js';
+
+const bus = (workflow: Workflow) => readBuses(workflow).get('bus')!;
+const inputs = (workflow: Workflow, id: string) =>
+  workflow.nodes.find((n) => n.id === id)!.data.config.dynamicInputs as
+    | { name: string; label: string; dataType: string }[]
+    | undefined;
+const take = (workflow: Workflow, line: string, nodeId = 'email.1', portId = 'to') =>
+  takeLine(workflow, { bus: 'bus', line, nodeId, portId });
+
+describe('the bus itself', () => {
+  it('adds a bus without empty members', () => {
+    const next = addBus(sketch(), {
+      bus: 'bus',
+      label: 'B',
+      path: [
+        [0, 0],
+        [0, 50],
+        [0, 100]
+      ]
+    });
+    expect(next.metadata.buses).toEqual({
+      bus: {
+        label: 'B',
+        path: [
+          [0, 0],
+          [0, 100]
+        ]
+      }
+    });
+  });
+
+  it('refuses a taken id, a dotted id and a bad path', () => {
+    const start = withBus();
+    const path = bus(start).path;
+    expect(addBus(start, { bus: 'bus', label: '', path })).toBe(start);
+    expect(addBus(start, { bus: 'a.b', label: '', path })).toBe(start);
+    expect(addBus(start, { bus: 'b2', label: '', path: [[0, 0]] })).toBe(start);
+  });
+
+  it('renames, keeping members it does not know', () => {
+    const start = withBus();
+    (start.metadata.buses!.bus as unknown as Record<string, unknown>).colour = 'red';
+    const next = renameBus(start, { bus: 'bus', label: ' Fields ' });
+    expect(next.metadata.buses!.bus).toMatchObject({ label: 'Fields', colour: 'red' });
+    expect(renameBus(next, { bus: 'bus', label: 'Fields' })).toBe(next);
+    expect(renameBus(next, { bus: 'bus', label: '  ' })).toBe(next);
+  });
+
+  it('reshapes, keeping pins on the path', () => {
+    const pinned = reshapeBus(withBus(), {
+      bus: 'bus',
+      pins: [
+        { for: 'read.1-output-title', at: [300, 120] },
+        { for: 'gone', at: [0, 0] }
+      ]
+    });
+    expect(bus(pinned).pins).toEqual([{ for: 'read.1-output-title', at: [290, 120] }]);
+    const moved = reshapeBus(pinned, {
+      bus: 'bus',
+      path: [
+        [350, 30],
+        [350, 450]
+      ]
+    });
+    expect(bus(moved).pins).toEqual([{ for: 'read.1-output-title', at: [350, 120] }]);
+    expect(reshapeBus(moved, { bus: 'bus', path: bus(moved).path })).toBe(moved);
+  });
+
+  it('removes a bus: the edges stay as plain wires', () => {
+    const taken = take(withBus(), 'title');
+    const next = removeBus(taken, { bus: 'bus' });
+    expect('buses' in next.metadata).toBe(false);
+    expect(next.edges).toHaveLength(1);
+    expect(next.edges[0].data).not.toHaveProperty('bus');
+    expect(next.edges[0].data).not.toHaveProperty('line');
+    expect(next.edges[0].id).toBe(taken.edges[0].id);
+    expect(removeBus(next, { bus: 'bus' })).toBe(next);
+  });
+});
+
+describe('lines', () => {
+  it('names lines from the port, uniquely, without making edges', () => {
+    const start = withBus();
+    expect(start.edges).toEqual([]);
+    const next = addLine(start, { bus: 'bus', nodeId: 'read.1', portId: 'a-input-b-output-c' });
+    expect(bus(next).lines).toEqual({
+      title: 'read.1-output-title',
+      body: 'read.1-output-body',
+      author: 'user.1-output-author',
+      a_input_b_output_c: 'read.1-output-a-input-b-output-c'
+    });
+    expect(addLine(next, { bus: 'bus', nodeId: 'read.1', portId: 'title' })).toBe(next);
+  });
+
+  it('carries a port whose name looks like a handle, from a node with a dot in its id', () => {
+    let next = addLine(withBus(), { bus: 'bus', nodeId: 'read.1', portId: 'a-input-b-output-c' });
+    next = take(next, 'a_input_b_output_c');
+    next = plugBus(next, { bus: 'bus', nodeId: 'merge.1', lines: ['a_input_b_output_c'] });
+    expect(next.edges.map((e) => e.sourceHandle)).toEqual([
+      'read.1-output-a-input-b-output-c',
+      'read.1-output-a-input-b-output-c'
+    ]);
+    expect(reconcileBuses(next)).toBe(next);
+    expect(bus(next).plugs).toEqual(['merge.1']);
+    const gone = removeLine(next, { bus: 'bus', line: 'a_input_b_output_c' });
+    expect(gone.edges).toEqual([]);
+    expect(inputs(gone, 'merge.1')).toEqual([]);
+  });
+
+  it('refuses control outputs and unknown ports', () => {
+    const start = withBus();
+    for (const [nodeId, portId, reason] of [
+      ['read.1', 'go', 'control-output'],
+      ['user.1', 'lookup', 'control-output'],
+      ['read.1', 'nope', 'unknown-port']
+    ]) {
+      expect(checkLine(start, { bus: 'bus', nodeId, portId })).toBe(reason);
+      expect(addLine(start, { bus: 'bus', nodeId, portId })).toBe(start);
+    }
+  });
+
+  it('takes a line as an ordinary styled edge', () => {
+    const next = take(withBus(), 'title');
+    expect(next.edges).toHaveLength(1);
+    expect(next.edges[0]).toMatchObject({
+      source: 'read.1',
+      target: 'email.1',
+      sourceHandle: 'read.1-output-title',
+      targetHandle: 'email.1-input-to',
+      data: { bus: 'bus', line: 'title', metadata: { edgeType: 'data' } }
+    });
+    expect(take(next, 'title')).toBe(next);
+  });
+
+  it('replaces the wire of the same bus and leaves a plain one', () => {
+    const start = withBus();
+    start.edges = [edge('sum.1', 'summary', 'email.1', 'to')];
+    const next = take(take(start, 'title'), 'body');
+    expect(next.edges.map((e) => e.sourceHandle)).toEqual([
+      'sum.1-output-summary',
+      'read.1-output-body'
+    ]);
+  });
+
+  it('puts a plain wire from the same output onto the bus', () => {
+    const start = withBus();
+    start.edges = [edge('read.1', 'title', 'email.1', 'to')];
+    const next = take(start, 'title');
+    expect(next.edges).toHaveLength(1);
+    expect(next.edges[0].id).toBe(start.edges[0].id);
+    expect(next.edges[0].data).toEqual({ bus: 'bus', line: 'title' });
+  });
+
+  it('refuses a loop, except into loop_back', () => {
+    const start = withBus();
+    start.edges = [edge('read.1', 'body', 'sum.1', 'content')];
+    start.edges.push(edge('sum.1', 'summary', 'email.1', 'to'));
+    const lined = addLine(start, { bus: 'bus', nodeId: 'email.1', portId: 'sent' });
+    const args = { bus: 'bus', line: 'sent', nodeId: 'sum.1', portId: 'content' };
+    expect(checkTake(lined, args)).toBe('loop');
+    expect(takeLine(lined, args)).toBe(lined);
+    expect(checkTake(lined, { ...args, nodeId: 'email.1', portId: 'loop_back' })).toBeNull();
+  });
+
+  it('refuses a trigger event input', () => {
+    const start = withBus();
+    start.nodes[3].data.metadata.inputs.push({
+      id: 'event',
+      name: 'event',
+      type: 'input',
+      dataType: 'object'
+    });
+    const args = { bus: 'bus', line: 'title', nodeId: 'email.1', portId: 'event' };
+    expect(checkTake(start, args)).toBe('event-input');
+  });
+
+  it('removes a line with its wires', () => {
+    const start = take(take(withBus(), 'title'), 'body', 'email.1', 'subject');
+    const next = removeLine(start, { bus: 'bus', line: 'title' });
+    expect(Object.keys(bus(next).lines)).toEqual(['body', 'author']);
+    expect(next.edges.map((e) => e.data?.line)).toEqual(['body']);
+  });
+});
+
+describe('plugs', () => {
+  const plug = (workflow: Workflow, lines?: string[]) =>
+    plugBus(workflow, { bus: 'bus', nodeId: 'merge.1', lines });
+
+  it('gives the node one input per line and applies the type config once', () => {
+    const next = plug(withBus());
+    expect(inputs(next, 'merge.1')).toEqual(
+      ['title', 'body', 'author'].map((name) => ({ name, label: name, dataType: 'string' }))
+    );
+    expect(next.edges.map((e) => e.targetHandle)).toEqual([
+      'merge.1-input-title',
+      'merge.1-input-body',
+      'merge.1-input-author'
+    ]);
+    expect(next.nodes[2].data.config.output_mode).toBe('object');
+    expect(bus(next).plugs).toEqual(['merge.1']);
+    expect(plug(next)).toBe(next);
+
+    next.nodes[2].data.config.output_mode = 'array';
+    const later = plug(addLine(next, { bus: 'bus', nodeId: 'sum.1', portId: 'summary' }), [
+      'summary'
+    ]);
+    expect(later.nodes[2].data.config.output_mode).toBe('array');
+    expect(inputs(later, 'merge.1')).toHaveLength(4);
+  });
+
+  it('avoids input names the node has', () => {
+    const start = withBus();
+    start.nodes[2].data.config.dynamicInputs = [{ name: 'title', dataType: 'string' }];
+    const next = plug(start, ['title']);
+    expect(inputs(next, 'merge.1')![1]).toMatchObject({ name: 'title_2', label: 'title' });
+  });
+
+  it('leaves out lines that would loop', () => {
+    const start = addLine(withBus(), { bus: 'bus', nodeId: 'sum.1', portId: 'summary' });
+    start.edges = [edge('merge.1', 'merged', 'sum.1', 'content')];
+    expect(inputs(plug(start), 'merge.1')!.map((i) => i.name)).toEqual(['title', 'body', 'author']);
+  });
+
+  it('refuses a node without dynamic inputs, and an empty bus', () => {
+    const start = withBus();
+    const args = { bus: 'bus', nodeId: 'email.1' };
+    expect(checkPlug(start, args)).toBe('no-dynamic-inputs');
+    expect(plugBus(start, args)).toBe(start);
+    const empty = addBus(sketch(), { bus: 'bus', label: '', path: bus(start).path });
+    expect(plug(empty)).toBe(empty);
+  });
+
+  it('pulls single lines, then the plug with the last one', () => {
+    const plugged = plug(withBus());
+    const some = unplugBus(plugged, { bus: 'bus', nodeId: 'merge.1', lines: ['body'] });
+    expect(inputs(some, 'merge.1')!.map((i) => i.name)).toEqual(['title', 'author']);
+    expect(some.edges).toHaveLength(2);
+    expect(bus(some).plugs).toEqual(['merge.1']);
+
+    const none = unplugBus(some, { bus: 'bus', nodeId: 'merge.1' });
+    expect(inputs(none, 'merge.1')).toEqual([]);
+    expect(none.edges).toEqual([]);
+    expect(none.metadata.buses!.bus).not.toHaveProperty('plugs');
+    expect(Object.keys(bus(none).lines)).toHaveLength(3);
+    expect(unplugBus(none, { bus: 'bus', nodeId: 'merge.1' })).toBe(none);
+  });
+
+  it('removing a line removes the input it fed', () => {
+    const next = removeLine(plug(withBus()), { bus: 'bus', line: 'title' });
+    expect(inputs(next, 'merge.1')!.map((i) => i.name)).toEqual(['body', 'author']);
+    expect(next.edges).toHaveLength(2);
+  });
+});
+
+describe('following a node swap', () => {
+  it('moves lines, plugs and pins with the port mappings', () => {
+    let start = plugBus(withBus(), { bus: 'bus', nodeId: 'merge.1' });
+    start = reshapeBus(start, {
+      bus: 'bus',
+      pins: [
+        { for: 'read.1-output-title', at: [290, 100] },
+        { for: 'merge.1', at: [290, 200] }
+      ]
+    });
+    const mapping = (oldPortId: string, newPortId: string) => ({
+      oldHandleId: '',
+      newHandleId: '',
+      oldPortId,
+      newPortId,
+      direction: 'output' as const
+    });
+    let next = followBusSwap(start, {
+      oldNodeId: 'read.1',
+      newNodeId: 'fetch.1',
+      portMappings: [mapping('title', 'heading')]
+    });
+    next = followBusSwap(next, { oldNodeId: 'merge.1', newNodeId: 'join.1', portMappings: [] });
+    expect(bus(next).lines.title).toBe('fetch.1-output-heading');
+    expect(bus(next).plugs).toEqual(['join.1']);
+    expect(bus(next).pins.map((p) => p.for)).toEqual(['fetch.1-output-heading', 'join.1']);
+    expect(next.edges).toBe(start.edges);
+    expect(followBusSwap(next, { oldNodeId: 'x', newNodeId: 'y', portMappings: [] })).toBe(next);
+  });
+});
