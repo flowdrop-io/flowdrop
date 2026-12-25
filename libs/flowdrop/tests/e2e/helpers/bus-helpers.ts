@@ -35,14 +35,20 @@ export async function echoSaves(page: Page): Promise<void> {
   });
 }
 
-/** The next save, as the backend gets it, asked for by click or by `trigger`. */
+/**
+ * The next save, as the backend gets it, asked for by click or by `trigger`.
+ * Waits for the answer: a save asked for while one is running joins it and
+ * sends nothing.
+ */
 export async function save(page: Page, trigger?: () => Promise<void>): Promise<Saved> {
   const request = page.waitForRequest(
     (r) => /\/api\/flowdrop\/workflows/.test(r.url()) && ['POST', 'PUT'].includes(r.method())
   );
   await (trigger?.() ??
     page.locator('.flowdrop-navbar__primary-action', { hasText: 'Save' }).click());
-  return (await request).postDataJSON();
+  const sent = await request;
+  await (await sent.response())?.finished();
+  return sent.postDataJSON();
 }
 
 /** What matters of a save: the wires, the drawing and the node configs. */

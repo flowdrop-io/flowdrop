@@ -3,7 +3,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { gotoEditor } from './helpers/editor-helpers';
 import { echoSaves, PATH, save, savedDocument, sketch } from './helpers/bus-helpers';
@@ -20,9 +20,21 @@ const said = (page: Page) => page.locator('.fd-bus-said');
 const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z');
 const redo = (page: Page) => page.keyboard.press('ControlOrMeta+Shift+z');
 
+/**
+ * Focus by script, once it holds. After a change the canvas hides each card for
+ * a frame while it measures it again, and a hidden card does not take the focus.
+ * A card or port that has the focus keeps it; only a script is that quick.
+ */
+async function focus(target: Locator): Promise<void> {
+  await expect(async () => {
+    await target.focus();
+    await expect(target).toBeFocused({ timeout: 100 });
+  }).toPass();
+}
+
 const saveByKey = (page: Page) =>
   save(page, async () => {
-    await page.locator('.flowdrop-navbar__primary-action', { hasText: 'Save' }).focus();
+    await focus(page.locator('.flowdrop-navbar__primary-action', { hasText: 'Save' }));
     await page.keyboard.press('Enter');
   });
 
@@ -82,17 +94,17 @@ async function drawByKeys(page: Page): Promise<void> {
 /** Open the menu of a port: its node is selected first, which makes the pins tab stops. */
 async function portMenu(page: Page, id: string): Promise<void> {
   const nodeId = id.split('-')[0];
-  await node(page, nodeId).focus();
+  await focus(node(page, nodeId));
   await page.keyboard.press('Enter');
   const pin = page.locator(`.svelte-flow__handle[data-handleid="${id}"]`);
   await expect(pin).toHaveAttribute('tabindex', '0');
-  await pin.focus();
+  await focus(pin);
   await page.keyboard.press('Enter');
   await expect(menu(page)).toBeVisible();
 }
 
 async function nodeMenu(page: Page, id: string): Promise<void> {
-  await node(page, id).focus();
+  await focus(node(page, id));
   await page.keyboard.press('Shift+F10');
   await expect(menu(page)).toBeVisible();
 }
