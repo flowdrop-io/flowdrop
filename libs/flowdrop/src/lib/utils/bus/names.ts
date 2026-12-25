@@ -31,7 +31,7 @@ export const RESERVED_PORT_NAMES: readonly string[] = [
   'engine'
 ];
 
-function unique(base: string, taken: ReadonlySet<string>): string {
+export function unique(base: string, taken: ReadonlySet<string>): string {
   let name = base;
   for (let n = 2; taken.has(name); n++) name = `${base}_${n}`;
   return name;
@@ -56,6 +56,15 @@ export function busLineName(wanted: string, taken: Iterable<string> = []): strin
 export function busInputName(line: string, taken: Iterable<string> = []): string {
   const reserved = RESERVED_PORT_NAMES.includes(line) || line.startsWith('loop_back');
   return busLineName(reserved ? `line_${line}` : line, taken);
+}
+
+/**
+ * Whether a name can be the id of a drawing, which is a config key: a dot is
+ * refused there, a number would make PHP save the map as a list, and
+ * `__proto__` would be lost.
+ */
+export function isConfigKey(value: string): boolean {
+  return /^[A-Za-z][A-Za-z0-9_]*$/.test(value);
 }
 
 /**

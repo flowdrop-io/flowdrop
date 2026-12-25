@@ -4567,6 +4567,23 @@ components:
             - type: array
               maxItems: 0
               items: {}
+        swimlanes:
+          description: |
+            Sets of lanes drawn on the canvas, by id, for editors only. A lane is a
+            row that holds nodes. The set lists the nodes by their ids; nodes and
+            edges say nothing of it, so removing it changes nothing else. A server
+            stores this as sent.
+
+            An id is a letter, then letters, digits and underscores: never a dot.
+            The key is absent when there is no set. A backend that does not tell an
+            empty object from an empty list (PHP) may send `[]` for none.
+          anyOf:
+            - type: object
+              additionalProperties:
+                $ref: '#/components/schemas/WorkflowSwimlanes'
+            - type: array
+              maxItems: 0
+              items: {}
       required:
         - schemaVersion
         - createdAt
@@ -4684,6 +4701,65 @@ components:
         type: number
       minItems: 2
       maxItems: 2
+    WorkflowLane:
+      type: object
+      description: One row of a set of lanes.
+      properties:
+        id:
+          type: string
+          description: Unique within the set.
+          example: lane
+        label:
+          type: string
+          example: Talk to the visitor
+        size:
+          type: number
+          minimum: 0
+          description: Height in canvas pixels, above 0.
+        nodes:
+          type: array
+          items:
+            type: string
+          description: |
+            The ids of the nodes in the lane. A list, not a map, since node ids have
+            dots. A node is in one lane only.
+      required:
+        - id
+        - label
+        - size
+      additionalProperties: true
+    WorkflowSwimlanes:
+      type: object
+      description: |
+        A set of lanes drawn on the canvas (see `WorkflowMetadata.swimlanes`).
+        Members that a client does not know are kept as they are.
+      properties:
+        label:
+          type: string
+          example: Support chat
+        at:
+          type: array
+          items:
+            type: number
+          minItems: 2
+          maxItems: 2
+          description: The top left of the title bar, `[x, y]` in canvas pixels. The rows start below it.
+        length:
+          type: number
+          minimum: 0
+          description: Width in canvas pixels, above 0.
+        lanes:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkflowLane'
+          minItems: 1
+          description: The rows, in the order on screen.
+      required:
+        - label
+        - at
+        - length
+        - lanes
+      additionalProperties: true
     WorkflowInterfaceEntry:
       type: object
       description: |

@@ -61,6 +61,7 @@ export interface StandardWorkflow {
     tags?: string[];
     format?: WorkflowFormat;
     buses?: Workflow['metadata']['buses'];
+    swimlanes?: Workflow['metadata']['swimlanes'];
   };
 }
 

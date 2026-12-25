@@ -308,6 +308,10 @@ components:
       $ref: './components/schemas/workflow.yaml#/WorkflowBusPlug'
     WorkflowBusPoint:
       $ref: './components/schemas/workflow.yaml#/WorkflowBusPoint'
+    WorkflowLane:
+      $ref: './components/schemas/workflow.yaml#/WorkflowLane'
+    WorkflowSwimlanes:
+      $ref: './components/schemas/workflow.yaml#/WorkflowSwimlanes'
     WorkflowInterfaceEntry:
       $ref: './components/schemas/workflow.yaml#/WorkflowInterfaceEntry'
     WorkflowInterface:

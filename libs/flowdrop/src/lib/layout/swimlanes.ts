@@ -17,6 +17,12 @@
  * @module layout/swimlanes
  */
 
+import {
+  LANE_PADDING,
+  LANE_STRIP,
+  LANE_TITLE,
+  MIN_LANE_SIZE
+} from '../utils/swimlanes/geometry.js';
 import { arrangeGraph, boundsOf, boxOf, cardsOf, tidyGraph, wayOut, withLanes } from './arrange.js';
 import type { Box } from './arrange.js';
 import { columnRanks, propose, type LayoutProposal } from './primitives.js';
@@ -31,14 +37,6 @@ import {
   type LayoutOptions,
   type LayoutWire
 } from './types.js';
-
-/** The strip with the lane names, left of the cards. */
-export const LANE_STRIP = 120;
-/** The bar with the name of the set, above the lanes. */
-export const LANE_TITLE = 40;
-/** The air between the edge of a lane and its cards. */
-export const LANE_PADDING = 20;
-export const MIN_LANE_SIZE = 100;
 
 /** Rounds of arranging the lanes and ordering the ports, and of ordering the cards. */
 const MAX_ROUNDS = 4;

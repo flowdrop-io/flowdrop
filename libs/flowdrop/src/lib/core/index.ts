@@ -47,6 +47,8 @@ export type {
   WorkflowBusLine,
   WorkflowBusPin,
   WorkflowBusPlug,
+  WorkflowLane,
+  WorkflowSwimlanes,
   PlaygroundChatBinding,
   PlaygroundReplyPort,
   PlaygroundChatSource,

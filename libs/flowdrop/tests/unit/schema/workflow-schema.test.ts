@@ -271,6 +271,24 @@ describe('Workflow JSON Schema', () => {
     });
   });
 
+  describe('the drawn lanes', () => {
+    const { $defs } = schema;
+
+    it('describes what is saved, all of it in the metadata', () => {
+      // an empty map may come back from PHP as []
+      const [map, none] = $defs.WorkflowMetadata.properties.swimlanes.anyOf;
+      expect(map.additionalProperties.$ref).toBe('#/$defs/WorkflowSwimlanes');
+      expect(none).toMatchObject({ type: 'array', maxItems: 0 });
+      expect($defs.WorkflowSwimlanes.required).toEqual(['label', 'at', 'length', 'lanes']);
+      expect($defs.WorkflowSwimlanes.properties.lanes.items.$ref).toBe('#/$defs/WorkflowLane');
+      expect($defs.WorkflowSwimlanes.properties.lanes.minItems).toBe(1);
+      // a list that is empty may be left out on the way
+      expect($defs.WorkflowLane.required).toEqual(['id', 'label', 'size']);
+      expect($defs.WorkflowSwimlanes.additionalProperties).toBe(true);
+      expect($defs.WorkflowLane.additionalProperties).toBe(true);
+    });
+  });
+
   describe('no OpenAPI-only properties', () => {
     function findExamples(obj: unknown, path = '', inProperties = false): string[] {
       const found: string[] = [];

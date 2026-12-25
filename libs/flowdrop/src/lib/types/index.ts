@@ -1582,6 +1582,31 @@ export interface WorkflowBus {
   pins?: WorkflowBusPin[];
 }
 
+/** One row of a set of lanes. */
+export interface WorkflowLane {
+  id: string;
+  label: string;
+  /** Height in canvas pixels. */
+  size: number;
+  /** The ids of the nodes it holds. A list: a node id may hold a dot, which a config key may not. */
+  nodes: string[];
+}
+
+/**
+ * A set of lanes drawn on the canvas: rows that hold nodes. It is a drawing for
+ * editors and all of it is here: nodes and edges hold nothing about lanes, so
+ * removing it changes nothing else.
+ */
+export interface WorkflowSwimlanes {
+  label: string;
+  /** The top left of the title bar. The rows start below it. */
+  at: [x: number, y: number];
+  /** Width in canvas pixels. */
+  length: number;
+  /** One or more, in the order on screen. */
+  lanes: WorkflowLane[];
+}
+
 /**
  * A resolved pointer to one inner node port. Mirrors the handle-id triple in
  * `utils/handleIds.ts` without depending on its string encoding.
@@ -1807,6 +1832,8 @@ export interface Workflow {
     format?: WorkflowFormat;
     /** Drawn buses by id, for editors only. Ids never contain a dot. */
     buses?: Record<string, WorkflowBus>;
+    /** Drawn lane sets by id, for editors only. Ids never contain a dot. */
+    swimlanes?: Record<string, WorkflowSwimlanes>;
   };
   /** Custom workflow-level configuration values, populated via workflowSettingsSchema. */
   config?: Record<string, unknown>;

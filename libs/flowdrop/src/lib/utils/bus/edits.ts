@@ -20,7 +20,7 @@ import { buildHandleId } from '../handleIds.js';
 import type { PortMapping } from '../nodeSwap.js';
 import { isTriggerEventInput } from '../reservedPorts.js';
 import { closesLoop } from './loop.js';
-import { busInputName, busLineName } from './names.js';
+import { busInputName, busLineName, isConfigKey } from './names.js';
 import { nearestOnPath, tidyPath } from './path.js';
 import {
   busAttachments,
@@ -104,12 +104,7 @@ export function addBus(
   args: { busId: string; label: string; path: BusPoint[] }
 ): Workflow {
   const path = tidyPath(args.path);
-  // Ids are config keys: a dot is refused there, a number would make PHP save the
-  // map as a list, and `__proto__` would be lost.
-  if (
-    !/^[A-Za-z][A-Za-z0-9_]*$/.test(args.busId) ||
-    Object.hasOwn(storedBuses(workflow), args.busId)
-  ) {
+  if (!isConfigKey(args.busId) || Object.hasOwn(storedBuses(workflow), args.busId)) {
     return workflow;
   }
   if (!isBusPath(path)) return workflow;

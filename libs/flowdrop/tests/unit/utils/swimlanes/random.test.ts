@@ -1,0 +1,176 @@
+import { describe, expect, it } from 'vitest';
+import {
+  adoptPositions,
+  dropCards,
+  followSwimlaneSwap,
+  putInLane,
+  takeOutOfLanes
+} from '$lib/utils/swimlanes/cards.js';
+import type { SizeOf } from '$lib/utils/swimlanes/draft.js';
+import {
+  addLane,
+  addSwimlanes,
+  moveSwimlanes,
+  removeLane,
+  removeSwimlanes,
+  renameLane,
+  reorderLane,
+  resizeLane,
+  resizeSwimlanes
+} from '$lib/utils/swimlanes/edits.js';
+import { centreOf, laneAt, overlaps, swimlanesBox } from '$lib/utils/swimlanes/geometry.js';
+import { laneId, swimlanesId } from '$lib/utils/swimlanes/names.js';
+import { readSwimlanes } from '$lib/utils/swimlanes/read.js';
+import { reconcileSwimlanes } from '$lib/utils/swimlanes/reconcile.js';
+import type { Workflow } from '$lib/types/index.js';
+import { expectSafe, node, workflow } from './fixtures.js';
+
+/** Cards of different heights, by the number in their id. */
+const sizeOf: SizeOf = (id) => {
+  const n = Number(id.slice(1));
+  return { width: 160 + (n % 3) * 40, height: 70 + (n % 5) * 23 };
+};
+
+function seeded(seed: number) {
+  let state = seed;
+  const next = () => {
+    state = (state * 48271) % 2147483647;
+    return state / 2147483647;
+  };
+  const int = (below: number) => Math.floor(next() * below);
+  const pick = <T>(list: readonly T[]) => list[int(list.length)];
+  return { next, int, pick };
+}
+
+function cardBox(document: Workflow, id: string) {
+  const { x, y } = document.nodes.find((entry) => entry.id === id)!.position;
+  const { width, height } = sizeOf(id);
+  return { left: x, top: y, right: x + width, bottom: y + height };
+}
+
+/** What holds after every edit. */
+function check(document: Workflow): void {
+  const sets = readSwimlanes(document);
+  const listed = new Set<string>();
+  for (const [setId, one] of sets) {
+    for (const lane of one.lanes) {
+      for (const id of lane.nodes) {
+        expect(listed.has(id), `${id} is in one lane`).toBe(false);
+        listed.add(id);
+        const centre = centreOf(cardBox(document, id));
+        expect(laneAt(sets, centre), `${id} is in its lane`).toEqual({ setId, laneId: lane.id });
+      }
+    }
+    for (const [otherId, other] of sets) {
+      if (otherId === setId) continue;
+      expect(overlaps(swimlanesBox(one), swimlanesBox(other)), 'sets overlap').toBe(false);
+    }
+  }
+  for (const { id } of document.nodes) {
+    if (listed.has(id)) continue;
+    for (const one of sets.values()) {
+      expect(overlaps(cardBox(document, id), swimlanesBox(one)), `${id} is on a set`).toBe(false);
+    }
+  }
+  expect(reconcileSwimlanes(document)).toBe(document);
+  expect(adoptPositions(document, { sizeOf })).toBe(document);
+}
+
+/** One random edit; many of them are refused, which is part of it. */
+function step(document: Workflow, random: ReturnType<typeof seeded>): Workflow {
+  const { int, pick, next } = random;
+  const sets = [...readSwimlanes(document)];
+  const ids = document.nodes.map((entry) => entry.id);
+  const point = () => ({ x: int(100) * 20 - 200, y: int(80) * 20 - 200 });
+  const some = () => [...new Set([pick(ids), pick(ids), pick(ids)].slice(0, 1 + int(3)))];
+  const drop = () => {
+    const moved = some();
+    const to = point();
+    return dropCards(document, {
+      moves: moved.map((id, i) => ({ id, at: { x: to.x + i * 60, y: to.y + i * 90 } })),
+      leadId: moved[0],
+      sizeOf
+    });
+  };
+  const draw = () =>
+    addSwimlanes(document, {
+      setId: swimlanesId(sets.map(([id]) => id)),
+      label: 'Set',
+      lane: { id: 'lane', label: 'Lane' },
+      box: { ...point(), width: 100 + int(600), height: 60 + int(400) },
+      sizeOf
+    });
+  if (sets.length === 0) return next() < 0.7 ? draw() : drop();
+
+  const [setId, one] = pick(sets);
+  const lane = pick(one.lanes);
+  const at = { setId, laneId: lane.id, sizeOf };
+  const edits: (() => Workflow)[] = [
+    drop,
+    drop,
+    drop,
+    drop,
+    draw,
+    () =>
+      addLane(document, {
+        setId,
+        lane: { id: laneId(one.lanes.map((entry) => entry.id)), label: 'Lane' },
+        index: int(one.lanes.length + 1),
+        sizeOf
+      }),
+    () => (next() < 0.5 ? removeLane(document, at) : document),
+    () => (next() < 0.2 ? removeSwimlanes(document, at) : document),
+    () => renameLane(document, { ...at, label: `Lane ${int(9)}` }),
+    () => reorderLane(document, { ...at, index: int(one.lanes.length) }),
+    () =>
+      moveSwimlanes(document, {
+        setId,
+        by: { x: int(40) * 20 - 400, y: int(40) * 20 - 400 },
+        sizeOf
+      }),
+    () => resizeLane(document, { ...at, size: 40 + int(500) }),
+    () => resizeSwimlanes(document, { setId, length: 100 + int(1200), sizeOf }),
+    () => putInLane(document, { ...at, nodeIds: some() }),
+    () => takeOutOfLanes(document, { nodeIds: some(), sizeOf })
+  ];
+  return pick(edits)();
+}
+
+describe('random edits', () => {
+  it.each([1, 2, 3])(
+    'keeps cards, lanes and sets apart (seed %i)',
+    (seed) => {
+      const random = seeded(seed);
+      const names = Array.from({ length: 12 }, (_, i) => `n${i}`);
+      let document = workflow(
+        names.map((id, i) => node(id, (i % 4) * 300, Math.floor(i / 4) * 220))
+      );
+      for (let i = 0; i < 200; i++) {
+        const after = step(document, random);
+        expectSafe(document, after);
+        check(after);
+        document = after;
+      }
+      // A swapped node: the new one is as large, so it has the same number.
+      const listed = [...readSwimlanes(document).values()].flatMap((one) =>
+        one.lanes.flatMap((lane) => lane.nodes)
+      );
+      if (listed.length > 0) {
+        const from = listed[0];
+        const to = `m${from.slice(1)}`;
+        const swapped = followSwimlaneSwap(document, { from, to });
+        check({
+          ...swapped,
+          nodes: swapped.nodes.map((entry) => (entry.id === from ? { ...entry, id: to } : entry))
+        });
+      }
+      let bare = document;
+      for (const setId of readSwimlanes(document).keys()) {
+        bare = removeSwimlanes(bare, { setId });
+      }
+      expect(bare.metadata).not.toHaveProperty('swimlanes');
+      expect(bare.nodes).toBe(document.nodes);
+    },
+    5000
+  );
+});
