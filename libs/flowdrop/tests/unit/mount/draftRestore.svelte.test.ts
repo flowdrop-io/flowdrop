@@ -156,6 +156,22 @@ describe('mount: stored draft offer', () => {
     app.destroy();
   });
 
+  it('Restore brings back the drawn lanes of the draft', async () => {
+    const storage = memoryAdapter();
+    const draft = makeWorkflow(300);
+    const lanes = { id: 'lane', label: 'Lane', size: 200, nodes: ['a.1'] };
+    draft.metadata.swimlanes = {
+      lanes: { label: 'Lanes', at: [100, -60], length: 900, lanes: [lanes] }
+    };
+    saveDraft(draft, 'k-lanes', storage);
+    const app = await mountApp(storage, 'k-lanes');
+    await app.runCommand('list nodes');
+    await vi.waitFor(() => expect(shown).toHaveLength(1));
+    shown[0].actions[0].onClick();
+    expect(app.getWorkflow()?.metadata.swimlanes).toEqual(draft.metadata.swimlanes);
+    app.destroy();
+  });
+
   it('keeps the draft behind an open offer through later autosave ticks', async () => {
     const storage = memoryAdapter();
     saveDraft(makeWorkflow(300), 'k-held', storage);
