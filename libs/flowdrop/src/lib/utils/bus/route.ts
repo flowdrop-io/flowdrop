@@ -85,14 +85,6 @@ function crosses(points: BusPoint[], nodeId: string, obstacles: readonly BusObst
   });
 }
 
-function cost(points: BusPoint[], nodeId: string, obstacles: readonly BusObstacle[]): number {
-  return (
-    pathLength(points) +
-    BEND_COST * (points.length - 2) +
-    (crosses(points, nodeId, obstacles) ? CROSSING_COST : 0)
-  );
-}
-
 /** A route for every endpoint, by its key. `path` has two points or more. */
 export function routeBus(
   path: readonly BusPoint[],
@@ -127,10 +119,14 @@ export function routeBus(
             const value = clamp(straight + sign * k * BUS_GRID);
             const at: BusPoint = vertical ? [a[0], value] : [value, a[1]];
             const points = wire(at, vertical, end.port, out, lead);
-            const total =
-              cost(points, end.nodeId, obstacles) +
+            let total =
+              pathLength(points) +
+              BEND_COST * (points.length - 2) +
               k * 4 +
               (points.length > 2 && used.has(at.join()) ? SHARED_SPOT_COST : 0);
+            // The cards are only looked at for a route that could still win.
+            if (total >= best) continue;
+            if (crosses(points, end.nodeId, obstacles)) total += CROSSING_COST;
             if (total < best) {
               best = total;
               route = { at, points };

@@ -103,17 +103,24 @@ export interface LineWires {
 
 export function lineWires(workflow: Workflow, busId: string): LineWires[] {
   const buses = readBuses(workflow);
+  // One pass over the nodes and one over the edges: this runs after every edit.
+  const nodes = new Map(workflow.nodes.map((node) => [node.id, node]));
+  const targets = new Map<string, LineWires['targets']>();
+  for (const edge of workflow.edges) {
+    const on = edgeBus(edge, buses);
+    if (on?.bus !== busId) continue;
+    const node = nodes.get(edge.target);
+    if (!node) continue;
+    const port = extractPortId(edge.targetHandle ?? undefined) ?? on.line;
+    const taken = targets.get(on.line);
+    if (taken) taken.push({ node, port });
+    else targets.set(on.line, [{ node, port }]);
+  }
   return busLines(workflow, busId).map(({ line, source }) => ({
     line,
     source,
     port: extractPortId(buses.get(busId)?.lines[line]) ?? line,
-    targets: workflow.edges.flatMap((edge) => {
-      const on = edgeBus(edge, buses);
-      const node = workflow.nodes.find((candidate) => candidate.id === edge.target);
-      return on?.bus === busId && on.line === line && node
-        ? [{ node, port: extractPortId(edge.targetHandle ?? undefined) ?? line }]
-        : [];
-    })
+    targets: targets.get(line) ?? []
   }));
 }
 

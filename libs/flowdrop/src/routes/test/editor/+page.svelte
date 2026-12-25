@@ -1600,7 +1600,21 @@
     })),
     configSchema: {
       type: 'object',
-      properties: dynamic ? { dynamicInputs: { type: 'array', items: { type: 'object' } } } : {}
+      properties: dynamic
+        ? {
+            dynamicInputs: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  label: { type: 'string' },
+                  dataType: { type: 'string', default: 'string' }
+                }
+              }
+            }
+          }
+        : {}
     }
   });
   const busNode = (
@@ -1865,12 +1879,70 @@
       }
     };
   }
-  let perfBus = $derived($page.url.searchParams.get('bus') === '1');
+  // ?workflow=perf&bus=4 draws four busy buses there instead: twelve lines each,
+  // and a card that takes the first of them.
+  function withPerfBuses(workflow: Workflow): Workflow {
+    const step = (n: number) => `step-${n}`;
+    const port = (side: 'input' | 'output') =>
+      ({ id: 'value', name: 'value', type: side, dataType: 'string' }) as const;
+    const origin = workflow.nodes.find((node) => node.id === step(248));
+    if (!origin) return workflow;
+    const { x, y } = origin.position;
+    const buses = [0, 1, 2, 3].map((bus) => ({
+      id: `perf${bus}`,
+      sources: Array.from({ length: 12 }, (_, line) => step(200 + bus * 13 + line)),
+      taker: step(200 + bus * 13 + 12)
+    }));
+    const sources = new Set(buses.flatMap((bus) => bus.sources));
+    const takers = new Set(buses.map((bus) => bus.taker));
+    return {
+      ...workflow,
+      nodes: workflow.nodes.map((node) => {
+        const { metadata } = node.data;
+        const ports = sources.has(node.id)
+          ? { outputs: [...metadata.outputs, port('output')] }
+          : takers.has(node.id)
+            ? { inputs: [...metadata.inputs, port('input')] }
+            : null;
+        return ports
+          ? { ...node, data: { ...node.data, metadata: { ...metadata, ...ports } } }
+          : node;
+      }),
+      edges: [
+        ...workflow.edges,
+        ...buses.map((bus) => ({
+          ...busEdge(bus.sources[0], 'value', bus.taker, 'value'),
+          data: { bus: bus.id, line: 'l0' }
+        }))
+      ],
+      metadata: {
+        ...workflow.metadata!,
+        buses: Object.fromEntries(
+          buses.map((bus, i) => [
+            bus.id,
+            {
+              label: `Perf bus ${i + 1}`,
+              path: [
+                [x, y + 220 + i * 60],
+                [x + 1300, y + 220 + i * 60]
+              ] as Array<[number, number]>,
+              lines: Object.fromEntries(
+                bus.sources.map((source, line) => [`l${line}`, `${source}-output-value`])
+              )
+            }
+          ])
+        )
+      }
+    };
+  }
+  let perfBus = $derived($page.url.searchParams.get('bus'));
   let baseWorkflow = $derived(
     workflowVariant === 'perf'
-      ? perfBus
-        ? withPerfBus(createChainedTriggerWorkflow(perfCount, 'perf-chain'))
-        : createChainedTriggerWorkflow(perfCount, 'perf-chain')
+      ? (perfBus === '4'
+          ? withPerfBuses
+          : perfBus === '1'
+            ? withPerfBus
+            : (same: Workflow) => same)(createChainedTriggerWorkflow(perfCount, 'perf-chain'))
       : (workflows[workflowVariant] ?? simpleWorkflow)
   );
   // --- Playground settings, as a FlowDrop 2.7.0 backend sends them ---

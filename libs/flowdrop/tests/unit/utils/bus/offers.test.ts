@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { addBusLine, plugBus, takeBusLine } from '$lib/utils/bus/edits.js';
-import { busLines, busNear, lineTakers, plugOffers, plugReport } from '$lib/utils/bus/offers.js';
+import {
+  busLines,
+  busNear,
+  lineTakers,
+  lineWires,
+  plugOffers,
+  plugReport
+} from '$lib/utils/bus/offers.js';
 import { edge, node, workflow } from './fixtures.js';
 
 const nodes = () => [
@@ -108,5 +115,27 @@ describe('busNear', () => {
   it('finds the bus within reach, with the spot on it', () => {
     expect(busNear(start(), [20, 50], 26)).toEqual({ busId: 'bus', at: [0, 50] });
     expect(busNear(start(), [30, 50], 26)).toBeNull();
+  });
+});
+
+describe('lineWires', () => {
+  it('looks through the cards a few times, however many wires the bus has', () => {
+    const takers = Array.from({ length: 100 }, (_, i) => node(`m${i}`, { inputs: ['in'] }));
+    const document = workflow(
+      [...nodes(), ...takers],
+      takers.map((taker) => edge('read', 'title', taker.id, 'in', { bus: 'bus', line: 'title' })),
+      start().metadata!.buses
+    );
+    let reads = 0;
+    const cards = new Proxy(document.nodes, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
+        return Reflect.get(target, key, receiver);
+      }
+    });
+    const [title] = lineWires({ ...document, nodes: cards }, 'bus');
+    expect(title.targets).toHaveLength(100);
+    // Once for the map and once for each of the four lines' sources.
+    expect(reads).toBeLessThan(cards.length * 8);
   });
 });

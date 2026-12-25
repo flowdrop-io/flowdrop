@@ -15,4 +15,29 @@ describe('routeBus', () => {
     ).get('out')!;
     expect(Math.abs(route.at[1] - 40) - 40).toBeGreaterThanOrEqual(8);
   });
+
+  it('looks at the cards only for a route that could still be the shortest', () => {
+    let reads = 0;
+    const cards = Array.from({ length: 50 }, (_, i) => ({
+      nodeId: `c${i}`,
+      get x() {
+        reads++;
+        return 2000 + i * 300;
+      },
+      y: 2000,
+      width: 200,
+      height: 80
+    }));
+    routeBus(
+      [
+        [0, 0],
+        [400, 0],
+        [400, 400]
+      ],
+      [{ key: 'out', nodeId: 'c0', port: [100, 100], direction: 'output' }],
+      cards
+    );
+    // Two pieces of 17 candidates each would read every card 34 times.
+    expect(reads).toBeLessThan(cards.length * 10);
+  });
 });

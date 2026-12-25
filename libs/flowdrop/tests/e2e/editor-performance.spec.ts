@@ -151,4 +151,41 @@ test.describe('Editor Performance — large graph with a bus', () => {
     );
     expect(Math.max(unattachedMs, attachedMs)).toBeLessThan(MOUNT_BUDGET_MS);
   });
+
+  test('letting go of a card with four busy buses, against none and one', async ({ page }) => {
+    const times: Record<number, number> = {};
+    for (const buses of [0, 1, 4]) {
+      await page.goto(`/test/editor?workflow=perf&bus=${buses}&count=${NODE_COUNT}`);
+      await waitForEditor(page);
+      await expect
+        .poll(() => getNodeCount(page), { timeout: MOUNT_BUDGET_MS, intervals: [250] })
+        .toBe(NODE_COUNT);
+      await expect(page.getByTestId('bus-path')).toHaveCount(buses);
+
+      // A card on no bus, so only the store change itself costs.
+      const box = await page.locator('.svelte-flow__node[data-id="step-253"]').boundingBox();
+      if (!box) throw new Error('step-253 not found');
+      const [x, y] = [box.x + box.width / 2, box.y + 8];
+      const runs: number[] = [];
+      for (let run = 0; run < 3; run++) {
+        const from = y + run * 8;
+        await page.mouse.move(x, from);
+        await page.mouse.down();
+        await page.mouse.move(x, from + 8, { steps: 2 });
+        const start = Date.now();
+        await page.mouse.up();
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)))
+        );
+        runs.push(Date.now() - start);
+      }
+      times[buses] = runs.sort((a, b) => a - b)[1];
+    }
+
+    console.log(
+      `\n  let go of a card (${NODE_COUNT} nodes, median of 3): ${times[0]} ms no bus, ` +
+        `${times[1]} ms one bus, ${times[4]} ms four buses of 12 lines\n`
+    );
+    expect(times[4]).toBeLessThan(MOUNT_BUDGET_MS);
+  });
 });
