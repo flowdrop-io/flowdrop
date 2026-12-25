@@ -380,6 +380,8 @@ test('a read-only bus is still read out', async ({ page }) => {
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`axe finds nothing in what the bus adds, ${scheme}`, async ({ page }) => {
+    // Nine full scans: more than 30 s on a busy machine.
+    test.slow();
     await gotoEditor(page, 'bus');
     await page.evaluate((theme) => {
       for (const el of document.querySelectorAll('html, .flowdrop-root')) {
