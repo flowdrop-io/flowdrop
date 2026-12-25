@@ -20,6 +20,7 @@ beforeEach(() => {
       addEventListener() {},
       removeEventListener() {}
     }) as unknown as MediaQueryList) as typeof window.matchMedia;
+  vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network'));
   vi.spyOn(window, 'fetch').mockRejectedValue(new Error('no network'));
 });
 
