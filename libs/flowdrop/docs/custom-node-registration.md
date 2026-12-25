@@ -368,6 +368,14 @@ The `type` field in `NodeMetadata` is the key link — it must match the type st
 | `uiSchema`       | `UISchemaElement` | Layout hints for the config form                                  |
 | `config`         | `object`          | Default config values                                             |
 | `tags`           | `string[]`        | Searchable tags                                                   |
+| `extensions`     | `NodeExtensions`  | Extension data, see below                                         |
+
+A node type whose `configSchema` has a `dynamicInputs` property can have a drawn bus plugged into it, and
+then gets one input per line. `extensions.bus.config` names config values to set the first time:
+
+```json
+{ "extensions": { "bus": { "config": { "output_mode": "object" } } } }
+```
 
 ### NodePort fields
 

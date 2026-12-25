@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Drawn bus.** A path on the canvas that carries many wires. Drop an output on it to start a line, drop an
+  input on it to take a line, plug it into a node with dynamic inputs to give the node one input per line.
+  It is a drawing: the workflow holds only ordinary port-to-port edges, so nothing changes for an engine that
+  runs the workflow, and an editor that does not know buses shows plain wires.
+  - Ends and straight pieces can be moved, wire points pinned, the bus renamed or deleted (its wires stay).
+    Each action is one undo step.
+  - Everything works from the keyboard. With the Bus tool a cursor appears on the canvas: arrows move and
+    draw (Shift for bigger steps), Enter or Space places the start, Enter finishes, Esc cancels. A bus is one
+    tab stop whose description says which output goes to which input; Enter opens its menu, with "Reshape"
+    and "Wires". The port menu has "Put on bus" and "Take a line from bus", the node menu "Plug into bus".
+    Menu entries that are not available can be reached, so their reason is read out.
+- **Canvas toolbox** on the left edge of an editable canvas: Move view (the default, a plain drag pans and
+  Shift+drag selects, as before), Select area and Bus. New mount option and `<App>` prop `showToolbox`
+  (default `true`) hides it.
+- **`Workflow.metadata.buses`** and **`data.bus`** / **`data.line`** on edges, with the types `WorkflowBus`,
+  `WorkflowBusPin` and `BusPoint`.
+- **`NodeExtensions.bus.config`**: config values a node type wants set when a bus is first plugged into it
+  (for example an output mode that keeps the line names).
+
+  **Upgrading (hosts):** the toolbox appears by default. A backend that stores only the workflow members it
+  knows must also keep `metadata.buses`, and `data.bus` and `data.line` on edges. Bus and line ids contain no
+  dots, and `pins` is a list, so Drupal configuration storage takes the data as it is.
+
+### Fixed
+
+- **The save and export helpers keep workflow metadata.** `WorkflowOperationsHelper.saveWorkflow` and
+  `exportWorkflow` rebuilt `metadata` from the schema version and the two dates, dropping every other member.
+  `WorkflowAdapter` now also keeps `metadata.buses` and the bus members of edges.
+
 ## [2.20.0] - 2026-12-15
 
 ### Added

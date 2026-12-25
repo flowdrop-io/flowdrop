@@ -106,6 +106,18 @@ FlowDrop ships with 8 beautifully designed node types:
   <em>From simple triggers to complex branching logic, each node type is designed for specific workflow patterns.</em>
 </p>
 
+## Drawn bus
+
+A bus is a path drawn on the canvas that carries many wires, to keep a busy workflow readable. Pick **Bus**
+in the toolbox on the left edge, draw it, then drop ports on it or plug it into a node with dynamic inputs.
+The workflow still holds ordinary port-to-port edges; the drawing is saved in `metadata.buses`, and an edge
+on a bus says so with `data.bus` and `data.line`. A backend must keep these members.
+
+| Where                                       | What                                                            |
+| ------------------------------------------- | --------------------------------------------------------------- |
+| Mount option and `<App>` prop `showToolbox` | `false` hides the toolbox (default `true`)                      |
+| `NodeMetadata.extensions.bus.config`        | Config values set on a node when a bus is first plugged into it |
+
 ## Themes
 
 FlowDrop includes a theme system with built-in light/dark support:

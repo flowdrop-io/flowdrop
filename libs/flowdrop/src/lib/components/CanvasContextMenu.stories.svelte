@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
-  import CanvasContextMenu from './CanvasContextMenu.svelte';
+  import CanvasContextMenu, { type CanvasMenuEntry } from './CanvasContextMenu.svelte';
   import CanvasDecorator from '../stories/CanvasDecorator.svelte';
   import { chatWorkflow, nodeTypes } from '../stories/fixtures.js';
   import {
@@ -77,6 +77,20 @@
     ...nodeEntries,
     { id: 'separator-consumer', separator: true },
     { id: 'open-docs', label: 'Open documentation', icon: 'mdi:book-open-variant', run: noop }
+  ];
+
+  // What the editor's own menus may add: a heading, a second line, what choosing does.
+  const questionEntries: CanvasMenuEntry[] = [
+    { id: 'line-title', label: 'title', hint: 'from Read article', action: 'Add', run: noop },
+    { id: 'separator-other', separator: true, heading: 'Other types' },
+    { id: 'line-tags', label: 'tags', hint: 'from Find tags', dimmed: true, run: noop },
+    {
+      id: 'line-summary',
+      label: 'summary',
+      hint: 'Would loop: Summarise depends on this node',
+      disabled: true,
+      run: noop
+    }
   ];
 
   const disabledEntries: ContextMenuEntry[] = nodeEntries.map((entry) =>
@@ -183,5 +197,29 @@
 >
   <CanvasDecorator>
     <CanvasContextMenu entries={disabledEntries} x={40} y={40} onselect={noop} onclose={noop} />
+  </CanvasDecorator>
+</Story>
+
+<Story
+  name="Asking a question"
+  asChild
+  parameters={{
+    docs: {
+      description: {
+        story:
+          'A title, headings and a second line per entry. A disabled entry that says why can still be reached with the arrow keys, so the reason is read out.'
+      }
+    }
+  }}
+>
+  <CanvasDecorator>
+    <CanvasContextMenu
+      title="Take which line for subject?"
+      entries={questionEntries}
+      x={40}
+      y={40}
+      onselect={noop}
+      onclose={noop}
+    />
   </CanvasDecorator>
 </Story>
