@@ -16,6 +16,7 @@
 <script lang="ts">
   import Icon from '@iconify/svelte';
   import { useStore, useSvelteFlow, ViewportPortal, type OnConnectEnd } from '@xyflow/svelte';
+  import { focusCanvas, isCanvasKey } from '../helpers/busDom.js';
   import { m } from '../messages/index.js';
   import { showInfo, showSuccess } from '../services/toastService.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
@@ -28,7 +29,7 @@
   import { buildHandleId, extractPortId } from '../utils/handleIds.js';
   import { isTriggerEventInput } from '../utils/reservedPorts.js';
   import { nodeCanvasLabel } from '../utils/workflowInterface.js';
-  import CanvasContextMenu, { type CanvasMenuEntry } from './CanvasContextMenu.svelte';
+  import CanvasContextMenu, { runEntry, type CanvasMenuEntry } from './CanvasContextMenu.svelte';
   import IconButton from './primitives/IconButton.svelte';
 
   interface Props {
@@ -65,16 +66,18 @@
   } | null>(null);
   /** Where the pointer is while something is in hand. */
   let pointer = $state.raw<{ x: number; y: number } | null>(null);
-  let take = $state.raw<{
-    busId: string;
-    nodeId: string;
-    portId: string;
-    x: number;
-    y: number;
-  } | null>(null);
-  let list = $state.raw<{ busId: string; nodeId: string; x: number; y: number } | null>(null);
-  /** Asking which bus a plug goes to, when there are several. */
-  let pick = $state.raw<{ nodeId: string; x: number; y: number } | null>(null);
+  /**
+   * The open menu: which line an input takes, the lines of a plugged node, or
+   * which bus a plug goes to when there are several.
+   */
+  let menu = $state.raw<
+    | ({ nodeId: string; x: number; y: number } & (
+        | { kind: 'take'; busId: string; portId: string }
+        | { kind: 'list'; busId: string }
+        | { kind: 'pick' }
+      ))
+    | null
+  >(null);
 
   const buses = $derived(readBuses(workflow));
   const nodeOf = (id: string) => workflow.nodes.find((node) => node.id === id);
@@ -125,9 +128,8 @@
   }
 
   /** The menu opens with the focus on the canvas behind it, and gives it back there. */
-  function focusCanvas(): void {
-    if (flow.domNode?.contains(document.activeElement)) return;
-    flow.domNode?.closest<HTMLElement>('[tabindex]')?.focus({ preventScroll: true });
+  function keyboardToCanvas(): void {
+    if (!flow.domNode?.contains(document.activeElement)) focusCanvas(flow.domNode);
   }
 
   /** An output or an input was put on a bus. */
@@ -143,8 +145,8 @@
     if (!node) return;
     if (type === 'target') {
       if (isTriggerEventInput(node, portId)) return void showInfo(msg.eventInput);
-      focusCanvas();
-      take = { busId, nodeId: node.id, portId, x, y };
+      keyboardToCanvas();
+      menu = { kind: 'take', busId, nodeId: node.id, portId, x, y };
       return;
     }
     const put = { busId, nodeId: node.id, portId };
@@ -199,8 +201,8 @@
 
   /** The lines of a plugged node, at a screen point. */
   export function openLines(busId: string, nodeId: string, x: number, y: number): void {
-    focusCanvas();
-    list = { busId, nodeId, x, y };
+    keyboardToCanvas();
+    menu = { kind: 'list', busId, nodeId, x, y };
   }
 
   // Click to connect: the port or the plug first, then the bus. Captured, so that
@@ -215,7 +217,13 @@
       if ((event.target as Element).closest('.fd-bus-plug')) return;
       const bus = busAt(event.clientX, event.clientY);
       if (held) plugHeld = null;
-      if (!bus) return;
+      if (!bus) {
+        // Clicked elsewhere, and not on another port: the port is put down too.
+        if (from && !(event.target as Element).closest('.svelte-flow__handle')) {
+          flow.clickConnectStartHandle = null;
+        }
+        return;
+      }
       event.stopPropagation();
       if (held) return plug(bus.busId, held);
       flow.clickConnectStartHandle = null;
@@ -230,6 +238,9 @@
     // No pan, no card drag and no text selection starts here.
     event.preventDefault();
     event.stopPropagation();
+    // A field being typed in commits first: an open config form would otherwise
+    // write its old value over the inputs the plug adds.
+    (document.activeElement as HTMLElement | null)?.blur();
     const { pointerId: id, clientX: x, clientY: y } = event;
     flow.clickConnectStartHandle = null;
     plugHeld = { nodeId, press: { id, x, y, dragged: false } };
@@ -260,8 +271,8 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' || !holding()) return;
-    if ((event.target as Element).closest?.('[role="menu"]')) return;
+    if (event.key !== 'Escape' || !holding() || buses.size === 0) return;
+    if (!isCanvasKey(event.target, flow.domNode)) return;
     plugHeld = null;
     flow.clickConnectStartHandle = null;
     event.stopPropagation();
@@ -270,9 +281,7 @@
   $effect(() => {
     if (connectable) return;
     plugHeld = null;
-    take = null;
-    list = null;
-    pick = null;
+    menu = null;
   });
 
   /** xyflow's view of a node. Reading `flow.nodes` follows moves and measuring. */
@@ -285,16 +294,17 @@
     return plugPoint(x, y, height);
   }
 
-  /** The cards that can be plugged in and are not yet. */
-  const plugs = $derived.by(() => {
+  /**
+   * The cards that can be plugged in and are not yet, with their names. Of the
+   * workflow alone, so a drag works out nothing but where each grip is.
+   */
+  const pluggable = $derived.by(() => {
     if (!connectable || buses.size === 0) return [];
     const [busId] = buses.keys();
     const plugged = new Set([...buses.values()].flatMap((bus) => bus.plugs));
-    return workflow.nodes.flatMap((node) => {
-      if (plugged.has(node.id) || checkPlug(workflow, { busId, nodeId: node.id })) return [];
-      const at = placed(node);
-      return at ? [{ node, at }] : [];
-    });
+    return workflow.nodes
+      .filter((node) => !plugged.has(node.id) && !checkPlug(workflow, { busId, nodeId: node.id }))
+      .map((node) => ({ node, label: labelOf(node) }));
   });
 
   /** The wire from a dragged plug to the pointer, in flow coordinates. */
@@ -321,8 +331,7 @@
     return found?.name || portId;
   }
 
-  function takeEntries(at: NonNullable<typeof take>): CanvasMenuEntry[] {
-    const { busId, nodeId, portId } = at;
+  function takeEntries(busId: string, nodeId: string, portId: string): CanvasMenuEntry[] {
     const node = nodeOf(nodeId);
     const input = node && busPorts(node, 'input').find((candidate) => candidate.id === portId);
     if (!input) return [];
@@ -388,7 +397,7 @@
     say(msg.saidTaken({ node: labelOf(node), line }));
   }
 
-  function listEntries({ busId, nodeId }: NonNullable<typeof list>): CanvasMenuEntry[] {
+  function listEntries(busId: string, nodeId: string): CanvasMenuEntry[] {
     const { taken, others } = plugOffers(workflow, busId, nodeId);
     const pins = buses.get(busId)?.pins ?? [];
     return [
@@ -445,12 +454,21 @@
       }));
   }
 
-  function select(entry: CanvasMenuEntry): void {
-    take = null;
-    list = null;
-    pick = null;
-    if ('run' in entry) (entry.run as () => void)();
-  }
+  /** The title and entries of the open menu, while what it is about is there. */
+  const shown = $derived.by((): { title: string; entries: CanvasMenuEntry[] } | null => {
+    const node = menu && nodeOf(menu.nodeId);
+    if (!menu || !node) return null;
+    if (menu.kind === 'take') {
+      const title = msg.takeTitle({ port: portName(node.id, menu.portId) });
+      return { title, entries: takeEntries(menu.busId, node.id, menu.portId) };
+    }
+    if (menu.kind === 'pick') {
+      return { title: msg.whichBus({ node: labelOf(node) }), entries: pickEntries(node.id) };
+    }
+    if (!buses.get(menu.busId)?.plugs.includes(node.id)) return null;
+    const title = msg.listTitle({ node: labelOf(node) });
+    return { title, entries: listEntries(menu.busId, node.id) };
+  });
 </script>
 
 <svelte:window
@@ -471,81 +489,62 @@
       <path d={tether} />
     </svg>
   {/if}
-  {#each plugs as { node, at } (node.id)}
-    <div
-      class="fd-bus-plug nodrag nopan"
-      class:fd-bus-plug--held={plugHeld?.nodeId === node.id}
-      style:left="{at[0]}px"
-      style:top="{at[1]}px"
-    >
-      <IconButton
-        size="sm"
-        tabindex={-1}
-        variant="secondary"
-        ariaLabel={msg.plugLabel({ node: labelOf(node) })}
-        title={msg.plugTip}
-        active={plugHeld?.nodeId === node.id}
-        data-testid="bus-plug-grip"
-        data-node={node.id}
-        onpointerdown={(event) => onplugdown(event, node.id)}
-        onclick={(event) => {
-          // Not a pointer (a screen reader, say): there is nothing to drag.
-          if (event.detail !== 0) return;
-          const [busId] = buses.keys();
-          if (buses.size === 1) return plug(busId, node.id);
-          const box = (event.currentTarget as Element).getBoundingClientRect();
-          focusCanvas();
-          pick = { nodeId: node.id, x: box.left, y: box.bottom };
-        }}
+  {#each pluggable as { node, label } (node.id)}
+    {@const at = placed(node)}
+    {#if at}
+      <div
+        class="fd-bus-plug nodrag nopan"
+        class:fd-bus-plug--held={plugHeld?.nodeId === node.id}
+        style:left="{at[0]}px"
+        style:top="{at[1]}px"
       >
-        <Icon icon="mdi:power-plug-outline" aria-hidden="true" />
-      </IconButton>
-    </div>
+        <IconButton
+          size="sm"
+          tabindex={-1}
+          variant="secondary"
+          ariaLabel={msg.plugLabel({ node: label })}
+          title={msg.plugTip}
+          active={plugHeld?.nodeId === node.id}
+          data-testid="bus-plug-grip"
+          data-node={node.id}
+          onpointerdown={(event) => onplugdown(event, node.id)}
+          onclick={(event) => {
+            // Not a pointer (a screen reader, say): there is nothing to drag.
+            if (event.detail !== 0) return;
+            const [busId] = buses.keys();
+            if (buses.size === 1) return plug(busId, node.id);
+            const box = (event.currentTarget as Element).getBoundingClientRect();
+            keyboardToCanvas();
+            menu = { kind: 'pick', nodeId: node.id, x: box.left, y: box.bottom };
+          }}
+        >
+          <Icon icon="mdi:power-plug-outline" aria-hidden="true" />
+        </IconButton>
+      </div>
+    {/if}
   {/each}
 </ViewportPortal>
 
-{#if take}
-  <CanvasContextMenu
-    title={msg.takeTitle({ port: portName(take.nodeId, take.portId) })}
-    entries={takeEntries(take)}
-    x={take.x}
-    y={take.y}
-    onselect={select}
-    onclose={() => (take = null)}
-  />
-{/if}
-
-{#if pick}
-  {@const node = nodeOf(pick.nodeId)}
-  {#if node}
+{#if menu && shown}
+  {#key menu}
     <CanvasContextMenu
-      title={msg.whichBus({ node: labelOf(node) })}
-      entries={pickEntries(node.id)}
-      x={pick.x}
-      y={pick.y}
-      onselect={select}
-      onclose={() => (pick = null)}
+      {...shown}
+      x={menu.x}
+      y={menu.y}
+      onselect={(entry) => {
+        menu = null;
+        runEntry(entry);
+      }}
+      onclose={() => (menu = null)}
     />
-  {/if}
-{/if}
-
-{#if list}
-  {@const node = nodeOf(list.nodeId)}
-  {#if node && buses.get(list.busId)?.plugs.includes(node.id)}
-    <CanvasContextMenu
-      title={msg.listTitle({ node: labelOf(node) })}
-      entries={listEntries(list)}
-      x={list.x}
-      y={list.y}
-      onselect={select}
-      onclose={() => (list = null)}
-    />
-  {/if}
+  {/key}
 {/if}
 
 <style>
   .fd-bus-plug {
     position: absolute;
+    /* Over a selected card, which xyflow raises by 1000. */
+    z-index: 1001;
     transform: translate(-50%, -50%);
     pointer-events: auto;
     touch-action: none;

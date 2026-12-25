@@ -18,13 +18,14 @@
 <script lang="ts">
   import { useStore, useSvelteFlow, ViewportPortal } from '@xyflow/svelte';
   import { m } from '../messages/index.js';
+  import { isCanvasKey, keepInView } from '../helpers/busDom.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
   import { showInfo } from '../services/toastService.js';
   import type { BusPoint } from '../types/index.js';
-  import { arrowStep, viewShift } from '../utils/bus/keyboard.js';
+  import { arrowStep } from '../utils/bus/keyboard.js';
   import { drawBus, EMPTY_DRAWING, finishDrawing, type BusDrawing } from '../utils/bus/drawing.js';
   import { busLabel } from '../utils/bus/names.js';
-  import { BUS_GRID, snapPoint } from '../utils/bus/path.js';
+  import { BUS_GRID, pathLength, snapPoint } from '../utils/bus/path.js';
   import { readBuses } from '../utils/bus/read.js';
   import NodeTip from './nodes/NodeTip.svelte';
 
@@ -91,24 +92,23 @@
     return snapPoint([x, y]);
   }
 
-  function keepInView([x, y]: BusPoint): void {
-    const view = flow.viewport;
-    const box = flow.domNode!.getBoundingClientRect();
-    const shift = viewShift({ x: x * view.zoom + view.x, y: y * view.zoom + view.y }, box);
-    if (shift.x || shift.y) void setViewport({ ...view, x: view.x + shift.x, y: view.y + shift.y });
+  function show(spot: BusPoint): void {
+    keepInView(flow.domNode, flow.viewport, setViewport, spot);
   }
 
   /** An arrow moves the cursor, or draws once the start is placed. */
   function step(dx: number, dy: number): void {
+    const moved = { dx: dx * BUS_GRID, dy: dy * BUS_GRID };
     if (last) {
       cursor = last;
       pen = drawBus(pen, { type: 'step', dx, dy });
-      keepInView(pen.points[pen.points.length - 1]);
-      return;
+      show(pen.points[pen.points.length - 1]);
+      return say(msg.saidStep({ ...moved, length: pathLength(pen.points) }));
     }
-    const from = cursor ?? middle();
-    cursor = cursor ? [from[0] + dx * BUS_GRID, from[1] + dy * BUS_GRID] : from;
-    keepInView(cursor);
+    // The first arrow only shows the cursor, in the middle.
+    if (cursor) say(msg.saidStep(moved));
+    cursor = cursor ? [cursor[0] + moved.dx, cursor[1] + moved.dy] : middle();
+    show(cursor);
   }
 
   function onpointerdown(event: PointerEvent): void {
@@ -181,14 +181,19 @@
   /** Captured before the canvas's own shortcuts, which would act on Esc and undo. */
   function onkeydown(event: KeyboardEvent): void {
     const target = event.target as HTMLElement;
-    if (target.closest?.('input, textarea, select, [contenteditable], [role="menu"]')) return;
+    if (!isCanvasKey(target, flow.domNode)) return;
     const drawing = pen.points.length > 0;
     const undo = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key === 'z';
     // Arrows and Space belong to the drawing surface; elsewhere they are a button's.
     const here = target === surface || target === document.body;
     const arrow = here && !event.ctrlKey && !event.metaKey && !event.altKey;
     const move = arrow ? arrowStep(event.key, event.shiftKey) : null;
-    if (move) {
+    const held = event.repeat && (event.key === 'Enter' || event.key === ' ');
+    if (held && (here || drawing)) {
+      // One press: a held key must not place the start and finish at once.
+    } else if (event.key === 'Backspace' || event.key === 'Delete') {
+      // Not through: it would delete the card selected under the cover.
+    } else if (move) {
       step(...move);
     } else if (here && !drawing && cursor && (event.key === 'Enter' || event.key === ' ')) {
       pen = drawBus(pen, { type: 'click', at: cursor });
@@ -197,8 +202,10 @@
       // Nothing to do, and the page must not scroll.
     } else if (event.key === 'Escape' || (undo && drawing)) {
       press = null;
-      if (drawing) pen = EMPTY_DRAWING;
-      else ondone();
+      if (drawing) {
+        pen = EMPTY_DRAWING;
+        say(msg.saidDropped);
+      } else ondone();
     } else if (
       event.key === 'Enter' &&
       drawing &&

@@ -30,6 +30,7 @@
 <script lang="ts">
   import { useStore, useSvelteFlow, type OnConnectEnd } from '@xyflow/svelte';
   import { tick } from 'svelte';
+  import { focusCanvas, isCanvasItself, isCanvasKey, keepInView } from '../helpers/busDom.js';
   import { m } from '../messages/index.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
   import { getBehaviorSettings } from '../stores/settingsStore.svelte.js';
@@ -40,27 +41,29 @@
     cyclePart,
     reshapeParts,
     stepShape,
-    viewShift,
     type ReshapePart
   } from '../utils/bus/keyboard.js';
   import { lineTakers, lineWires } from '../utils/bus/offers.js';
+  import { BUS_GRID, pathLength } from '../utils/bus/path.js';
   import { busScenes, labelSpot, type BusEnd } from '../utils/bus/scene.js';
   import { extractPortId } from '../utils/handleIds.js';
   import { nodeCanvasLabel } from '../utils/workflowInterface.js';
   import BusConnect from './BusConnect.svelte';
   import BusDrawing, { type BusPressed } from './BusDrawing.svelte';
-  import CanvasContextMenu, { type CanvasMenuEntry } from './CanvasContextMenu.svelte';
+  import CanvasContextMenu, { runEntry, type CanvasMenuEntry } from './CanvasContextMenu.svelte';
   import NodeTip from './nodes/NodeTip.svelte';
 
   interface Props {
     workflow: Workflow;
     /** Whether the buses can be selected and reshaped. */
     editable?: boolean;
+    /** Whether the pointer has things to take hold of; the keys work without. */
+    grips?: boolean;
     /** Whether ports and nodes can be connected to the buses. */
     connectable?: boolean;
   }
 
-  const { workflow, editable = false, connectable = false }: Props = $props();
+  const { workflow, editable = false, grips = true, connectable = false }: Props = $props();
 
   const fd = getInstance();
   const flow = useStore();
@@ -85,16 +88,19 @@
   let press: Press | null = null;
   let preview = $state.raw<{ id: string; shape: BusShape } | null>(null);
   let selected = $state<string | null>(null);
-  let menu = $state.raw<{ id: string; x: number; y: number } | null>(null);
+  /** The open menu: of a bus, of the list of its wires, or of one wire. */
+  let menu = $state.raw<
+    | ({ id: string; x: number; y: number } & (
+        | { kind: 'bus' | 'wires' }
+        | { kind: 'wire'; key: string }
+      ))
+    | null
+  >(null);
   let renaming = $state.raw<{ id: string; value: string } | null>(null);
-  /** The menu of one wire of a bus. */
-  let wireMenu = $state.raw<{ busId: string; key: string; x: number; y: number } | null>(null);
   let connect: BusConnect | undefined = $state();
   const drawings: Record<string, BusDrawing | undefined> = $state({});
   /** "Reshape": the bus and the part the arrows move. Its shape is the preview. */
   let reshape = $state.raw<{ id: string; part: ReshapePart } | null>(null);
-  /** The list of a bus's wires, from its menu. */
-  let wireList = $state.raw<{ id: string; x: number; y: number } | null>(null);
   let said = $state('');
 
   /** Say something that happened to a screen reader. */
@@ -135,18 +141,8 @@
     connect?.openLines(busId, nodeId, x, y);
   }
 
-  /** Move the view so that a point of the canvas is on screen. */
-  function keepInView([x, y]: BusPoint): void {
-    const root = flow.domNode;
-    if (!root) return;
-    // Focusing something off screen scrolls xyflow's clipped box; undo that.
-    root.scrollLeft = root.scrollTop = 0;
-    const view = flow.viewport;
-    const shift = viewShift(
-      { x: x * view.zoom + view.x, y: y * view.zoom + view.y },
-      root.getBoundingClientRect()
-    );
-    if (shift.x || shift.y) void setViewport({ ...view, x: view.x + shift.x, y: view.y + shift.y });
+  function show(spot: BusPoint): void {
+    keepInView(flow.domNode, flow.viewport, setViewport, spot);
   }
 
   /** The canvas's `onconnectend`: a wire let go on a bus. */
@@ -175,13 +171,9 @@
     nameOf(busId)?.focus({ preventScroll: true });
   }
 
-  /** Where the menu of a bus was last opened, which is where its wires are listed. */
-  let menuAt = { x: 0, y: 0 };
-
   function openMenu(busId: string, x: number, y: number): void {
-    menuAt = { x, y };
     select(busId);
-    menu = { id: busId, x, y };
+    menu = { kind: 'bus', id: busId, x, y };
   }
 
   const endFor = (busId: string, port: string): BusEnd | undefined =>
@@ -193,7 +185,7 @@
     if (!end) return;
     menu = null;
     if (end.kind === 'plug') connect?.openLines(busId, end.nodeId, x + 8, y + 8);
-    else wireMenu = { busId, key: end.key, x: x + 8, y: y + 8 };
+    else menu = { kind: 'wire', id: busId, key: end.key, x: x + 8, y: y + 8 };
   }
 
   function onpress(event: PointerEvent, busId: string, grab: BusGrab, pressed: BusPressed): void {
@@ -206,8 +198,6 @@
     if (pressed !== 'wire') event.preventDefault();
     renaming = null;
     menu = null;
-    wireMenu = null;
-    wireList = null;
     release();
     const { pointerId, clientX: x, clientY: y } = event;
     press = { busId, grab, pressed, pointerId, x, y, from: at(event) };
@@ -247,6 +237,12 @@
     reshape = null;
   }
 
+  /** `release` for a press or a focus change elsewhere: a reshape says it was put back. */
+  function callOff(): void {
+    if (reshape) endReshape(false);
+    else release();
+  }
+
   function onpointerup(event: PointerEvent): void {
     if (!press || event.pointerId !== press.pointerId) return;
     const { busId, grab, pressed, drag } = press;
@@ -266,7 +262,6 @@
   }
 
   function unpin(busId: string, port?: string): void {
-    wireMenu = null;
     const pins = sceneOf(busId)?.pins ?? [];
     const left = port ? pins.filter((pin) => pin.for !== port) : [];
     if (fd.workflow.reshapeBus({ busId, pins: left })) say(msg.saidUnpinned);
@@ -283,7 +278,13 @@
   function remove(busId: string): void {
     const name = sceneOf(busId)?.label || msg.unnamed;
     if (getBehaviorSettings().confirmDelete && !window.confirm(msg.confirmDelete({ name }))) return;
-    if (fd.workflow.removeBus({ busId })) say(msg.saidDeleted);
+    if (fd.workflow.removeBus({ busId })) {
+      say(msg.saidDeleted);
+      // The name that had the focus goes with the bus.
+      void tick().then(() => {
+        if (document.activeElement === document.body) focusCanvas(flow.domNode);
+      });
+    }
     selected = null;
   }
 
@@ -419,7 +420,7 @@
 
   function showPart(busId: string, part: ReshapePart, shape: BusShape): void {
     const spot = partSpot(busId, part, shape);
-    if (spot) keepInView(spot);
+    if (spot) show(spot);
   }
 
   function startReshape(busId: string): void {
@@ -465,19 +466,26 @@
       reshape = { id, part: next.part };
       preview = { id, shape: next.shape };
       showPart(id, next.part, next.shape);
+      const [dx, dy] = [step[0] * BUS_GRID, step[1] * BUS_GRID];
+      say(
+        JSON.stringify(next.shape) === JSON.stringify(shape)
+          ? msg.saidNoStep
+          : msg.saidStep({ dx, dy, length: pathLength(next.shape.path) })
+      );
     } else if (event.key === 'Tab') {
       const next = cyclePart(partsOf(id, shape), part, event.shiftKey ? -1 : 1);
       reshape = { id, part: next };
       say(partName(id, next, shape));
       showPart(id, next, shape);
-    } else if (event.key === 'Enter') endReshape(true);
-    else if (event.key === 'Escape' || undo) endReshape(false);
+    } else if (event.key === 'Enter') {
+      if (!event.repeat) endReshape(true);
+    } else if (event.key === 'Escape' || undo) endReshape(false);
     // These would otherwise delete the bus or open its menu half-way through.
     else return ['Delete', 'Backspace', ' ', 'ContextMenu', 'F10'].includes(event.key);
     return true;
   }
 
-  function entries(busId: string): CanvasMenuEntry[] {
+  function busEntries(busId: string, x: number, y: number): CanvasMenuEntry[] {
     const pinned = !!sceneOf(busId)?.pins.length;
     return [
       {
@@ -498,10 +506,7 @@
               id: 'wires',
               icon: 'mdi:transit-connection-variant',
               label: msg.wires,
-              run: () => {
-                const at = menuAt;
-                wireList = { id: busId, ...at };
-              }
+              run: () => void (menu = { kind: 'wires', id: busId, x, y })
             }
           ]
         : []),
@@ -528,6 +533,20 @@
     ];
   }
 
+  /** The title and entries of the open menu. */
+  const shown = $derived.by((): { title?: string; entries: CanvasMenuEntry[] } | null => {
+    if (!menu) return null;
+    const { id, x, y } = menu;
+    if (menu.kind === 'wire') {
+      const { key } = menu;
+      const end = sceneOf(id)?.ends.find((candidate) => candidate.key === key);
+      return end ? { title: wireTitle(end), entries: wireEntries(id, end) } : null;
+    }
+    if (menu.kind === 'bus') return { entries: busEntries(id, x, y) };
+    const title = msg.wiresTitle({ name: sceneOf(id)?.label || msg.unnamed });
+    return { title, entries: wireListEntries(id, x, y) };
+  });
+
   function submitName(): void {
     if (!renaming || !renaming.value.trim()) return;
     const { id, value } = renaming;
@@ -547,21 +566,25 @@
     return name && flow.domNode?.contains(name) ? name.dataset.busName : undefined;
   }
 
-  /** Captured before the canvas's own shortcuts, which act on Esc, Delete and undo. */
+  /**
+   * Captured before the canvas's own shortcuts, which act on Esc, Delete and
+   * undo. The focused thing gets the key: the selected bus only when nothing
+   * else of the canvas has the focus.
+   */
   function onkeydown(event: KeyboardEvent): void {
     const target = event.target as HTMLElement;
     const undo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z';
     if (press?.drag) {
       if (event.key === 'Escape' || undo) release();
+    } else if (!isCanvasKey(target, flow.domNode)) {
+      return;
     } else if (reshape) {
       if (!reshapeKey(event)) return;
     } else {
       const focused = editable ? busOf(target) : undefined;
-      const bus = sceneOf(focused ?? selected);
-      const here = target === document.body || !!flow.domNode?.contains(target);
-      if (!bus || !here || target.closest('input, textarea, [contenteditable], [role="menu"]')) {
-        return;
-      }
+      const fallback = isCanvasItself(target, flow.domNode) ? selected : null;
+      const bus = sceneOf(focused ?? fallback);
+      if (!bus) return;
       const menuKey = event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
       const open = focused && (event.key === 'Enter' || event.key === ' ');
       if (event.key === 'Escape') {
@@ -570,20 +593,27 @@
       } else if (event.key === 'Delete' || event.key === 'Backspace') remove(bus.id);
       else if (menuKey || open) {
         const box = target.getBoundingClientRect();
-        openMenu(bus.id, box.left, box.bottom);
+        // A held key opens nothing, and so chooses nothing in what it opened.
+        if (!event.repeat) openMenu(bus.id, box.left, box.bottom);
       } else return;
     }
     event.preventDefault();
     event.stopPropagation();
   }
 
-  /** Focus moved: a bus reached by Tab comes on screen, and reshaping ends elsewhere. */
+  /**
+   * Focus moved: a bus reached by Tab comes on screen; anything else of the
+   * canvas lets go of the bus and ends reshaping.
+   */
   function onfocusin(event: FocusEvent): void {
-    const busId = busOf(event.target);
-    if (reshape && busId !== reshape.id) release();
-    const scene = sceneOf(busId ?? null);
     const target = event.target as Element;
-    if (scene && !press && target.matches(':focus-visible')) keepInView(labelSpot(scene.path));
+    const busId = busOf(target);
+    if (reshape && busId !== reshape.id) endReshape(false);
+    // The bus's own menu and name field are still the bus.
+    const own = busId || target.closest('[role="menu"], .fd-bus__name');
+    if (!own && flow.domNode?.contains(target)) selected = null;
+    const scene = sceneOf(busId ?? null);
+    if (scene && !press && target.matches(':focus-visible')) show(labelSpot(scene.path));
   }
 
   // A press on the empty canvas lets go of the bus, as it does of a card.
@@ -604,14 +634,13 @@
     }
   });
 
+  // A canvas that cannot be edited, or a tool that takes the drag, lets go.
   $effect(() => {
-    if (editable) return;
+    if (editable && grips) return;
     release();
     selected = null;
     menu = null;
     renaming = null;
-    wireMenu = null;
-    wireList = null;
   });
 </script>
 
@@ -621,10 +650,13 @@
   onpointercancel={release}
   onpointerdowncapture={(event) => {
     // A second finger calls a drag off: two fingers zoom.
-    if (reshape || (press && event.pointerId !== press.pointerId)) release();
+    if (reshape || (press && event.pointerId !== press.pointerId)) callOff();
   }}
-  oncontextmenucapture={release}
-  onblur={release}
+  oncontextmenucapture={callOff}
+  onblur={() => {
+    // A drag cannot go on in another window; reshaping by keys can.
+    if (press) release();
+  }}
   onkeydowncapture={onkeydown}
   onfocusincapture={onfocusin}
 />
@@ -639,6 +671,7 @@
     edit={editable
       ? {
           selected: selected === scene.id,
+          grips,
           name: renaming?.id === scene.id ? renaming.value : null,
           onpress: (event, grab, pressed) => onpress(event, scene.id, grab, pressed),
           onmenu: (event, grab) => {
@@ -669,53 +702,21 @@
   {/if}
 {/if}
 
-{#if wireList}
-  {@const list = wireList}
-  <CanvasContextMenu
-    title={msg.wiresTitle({ name: sceneOf(list.id)?.label || msg.unnamed })}
-    entries={wireListEntries(list.id, list.x, list.y)}
-    x={list.x}
-    y={list.y}
-    onselect={(entry) => {
-      // The wire's menu opens with the focus on the bus, and gives it back there.
-      nameOf(list.id)?.focus({ preventScroll: true });
-      wireList = null;
-      if ('run' in entry) (entry.run as () => void)();
-    }}
-    onclose={() => (wireList = null)}
-  />
-{/if}
-
-{#if wireMenu}
-  {@const busId = wireMenu.busId}
-  {@const end = sceneOf(busId)?.ends.find((candidate) => candidate.key === wireMenu?.key)}
-  {#if end}
+{#if menu && shown}
+  {#key menu}
     <CanvasContextMenu
-      title={wireTitle(end)}
-      entries={wireEntries(busId, end)}
-      x={wireMenu.x}
-      y={wireMenu.y}
+      {...shown}
+      x={menu.x}
+      y={menu.y}
       onselect={(entry) => {
-        wireMenu = null;
-        if ('run' in entry) (entry.run as () => void)();
+        // A wire's menu opens with the focus on the bus, and gives it back there.
+        if (menu?.kind === 'wires') nameOf(menu.id)?.focus({ preventScroll: true });
+        menu = null;
+        runEntry(entry);
       }}
-      onclose={() => (wireMenu = null)}
+      onclose={() => (menu = null)}
     />
-  {/if}
-{/if}
-
-{#if menu}
-  {@const busId = menu.id}
-  <CanvasContextMenu
-    entries={entries(busId)}
-    x={menu.x}
-    y={menu.y}
-    onselect={(entry) => {
-      menu = null;
-      if ('run' in entry) (entry.run as () => void)();
-    }}
-    onclose={() => (menu = null)}
-  />
+  {/key}
 {/if}
 
 <style>

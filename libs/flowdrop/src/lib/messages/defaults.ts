@@ -350,7 +350,7 @@ export const defaultMessages = {
     drawNext: 'Click the next corner',
     drawFinish: 'Click here to finish',
     tooShort: 'That was too short',
-    tooShortBody: 'Press and drag along the path you want.',
+    tooShortBody: 'Make it a little longer.',
     // Editing a bus: its menu, the name field and the points where wires meet it.
     rename: 'Rename',
     unpinAll: 'Unpin all wires',
@@ -441,6 +441,14 @@ export const defaultMessages = {
     partWire: (p: { wire: string }) => `Wire point: ${p.wire}`,
     // Said once, to a screen reader, after something happened.
     saidAdded: 'Bus added.',
+    // An arrow while drawing or reshaping: how far in px (one of dx, dy) and the bus's length.
+    saidStep: (p: { dx: number; dy: number; length?: number }) => {
+      const way = p.dx < 0 ? 'Left' : p.dx > 0 ? 'Right' : p.dy < 0 ? 'Up' : 'Down';
+      const moved = `${way} ${Math.abs(p.dx + p.dy)}.`;
+      return p.length ? `${moved} Bus ${p.length} long.` : moved;
+    },
+    saidNoStep: 'Cannot go further.',
+    saidDropped: 'Drawing dropped.',
     saidChanged: 'Bus changed.',
     saidPutBack: 'Bus put back.',
     saidRenamed: (p: { name: string }) => `Bus renamed to ${p.name}.`,

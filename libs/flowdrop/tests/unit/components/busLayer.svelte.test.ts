@@ -5,12 +5,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import { routeBus } from '$lib/utils/bus/route.js';
-import { addBus, addBusLine, takeBusLine } from '$lib/utils/bus/edits.js';
+import { addBus, addBusLine, checkPlug, takeBusLine } from '$lib/utils/bus/edits.js';
 import { buildHandleId } from '$lib/utils/handleIds.js';
 import { createFlowDropInstance } from '$lib/stores/instanceContainer.svelte.js';
 import { FLOWDROP_INSTANCE_KEY } from '$lib/stores/getInstance.svelte.js';
 import type { Workflow, WorkflowNode } from '$lib/types/index.js';
 import { node, workflow } from '../utils/bus/fixtures.js';
+
+vi.mock('$lib/utils/bus/edits.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('$lib/utils/bus/edits.js')>();
+  return { ...actual, checkPlug: vi.fn(actual.checkPlug) };
+});
 
 vi.mock('$lib/utils/bus/route.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('$lib/utils/bus/route.js')>();
@@ -190,5 +195,26 @@ describe('BusLayer', () => {
     expect(document.querySelectorAll('[data-bus-id="one"] [data-hot]')).toHaveLength(2);
     expect(document.querySelectorAll('[data-bus-id="two"] [data-hot]')).toHaveLength(0);
     expect(routeBus).not.toHaveBeenCalled();
+  });
+
+  it('works out which cards take a plug once, not on every frame of a drag', () => {
+    const merge = at(node('m', { dynamic: true }), 0, 300);
+    const document_ = twoBuses();
+    document_.nodes.push(merge);
+    unmount(layer!);
+    flow = new Flow(document_.nodes);
+    canvas.flow = flow;
+    layer = mount(BusLayer, {
+      target: document.body,
+      props: { workflow: document_, connectable: true },
+      context: new Map([[FLOWDROP_INSTANCE_KEY, fd]])
+    });
+    flushSync();
+    const grip = () => document.querySelector<HTMLElement>('.fd-bus-plug')!;
+    const before = grip().style.top;
+    vi.mocked(checkPlug).mockClear();
+    flow.drag('m', 0, 400);
+    expect(grip().style.top).not.toBe(before);
+    expect(checkPlug).not.toHaveBeenCalled();
   });
 });

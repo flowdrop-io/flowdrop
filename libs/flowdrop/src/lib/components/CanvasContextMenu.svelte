@@ -24,6 +24,11 @@
     /** Drawn quieter; still to be chosen. */
     dimmed?: boolean;
   };
+
+  /** Do what a chosen entry that carries its own `run` says. */
+  export function runEntry(entry: ContextMenuEntry): void {
+    if ('run' in entry) (entry.run as () => void)();
+  }
 </script>
 
 <script lang="ts">
@@ -138,6 +143,9 @@
   };
 
   function handleKeydown(event: KeyboardEvent): void {
+    // A key still held from opening the menu chooses nothing.
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+
     const list = items();
     const index = list.indexOf(document.activeElement as HTMLButtonElement);
 

@@ -21,6 +21,8 @@
 
   export interface BusEditing {
     selected: boolean;
+    /** Whether the pointer has things to take hold of. */
+    grips: boolean;
     /** The name being typed, while renaming. */
     name: string | null;
     onpress: (event: PointerEvent, grab: BusGrab, pressed: BusPressed) => void;
@@ -198,9 +200,12 @@
           hideTip();
           edit?.onpress(event as PointerEvent, grab(), pressed);
         }),
-        // One finger must not move the view; two go through, to zoom.
+        // One finger must not move the view; two go through, to zoom. A drag from
+        // a wire does move it.
         on(element, 'touchstart', (event) => {
-          if ((event as TouchEvent).touches.length === 1) event.stopPropagation();
+          if (pressed !== 'wire' && (event as TouchEvent).touches.length === 1) {
+            event.stopPropagation();
+          }
         }),
         on(element, 'contextmenu', (event) => {
           event.preventDefault();
@@ -294,7 +299,7 @@
             data-hot={wire.hot || undefined}
           />
         {/if}
-        {#if edit}
+        {#if edit?.grips}
           <path
             class="fd-bus__wire-hit"
             style:stroke-width="{reach(14)}px"
@@ -308,7 +313,7 @@
     {/each}
     <path class="fd-bus__band" d={drawn.d} data-testid="bus-path" />
     <path class="fd-bus__core" d={drawn.d} />
-    {#if edit}
+    {#if edit?.grips}
       {#each pieces as piece (piece.index)}
         <path
           class="fd-bus__hit"
@@ -343,7 +348,7 @@
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
       class="fd-bus__name"
-      class:fd-bus__name--button={edit}
+      class:fd-bus__name--button={edit?.grips}
       class:fd-bus__name--selected={edit?.selected}
       style:left="{drawn.spot[0]}px"
       style:top="{drawn.spot[1]}px"
@@ -436,7 +441,7 @@
         data-for={wire.end.for}
         data-pinned={wire.pinned || undefined}
       />
-      {#if edit}
+      {#if edit?.grips}
         <circle
           class="fd-bus__area fd-bus__area--point"
           cx={wire.at[0]}
@@ -465,7 +470,7 @@
       <path class="fd-bus__part" d={pieces[part.index].d} data-testid="bus-part" />
     {/if}
     <!-- Over the points: a wire that meets the bus at its end must not hide the grip. -->
-    {#if edit}
+    {#if edit?.grips}
       {#each tips as { end, at, arrow } (end)}
         <g class="fd-bus__end">
           <circle class="fd-bus__grip" cx={at[0]} cy={at[1]} r="10" />

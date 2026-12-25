@@ -2119,7 +2119,8 @@
               <BusLayer
                 bind:this={busLayer}
                 workflow={fd.workflow.current}
-                editable={canvasEditable && props.editorMode !== 'test' && tool === 'move'}
+                editable={canvasEditable && props.editorMode !== 'test' && tool !== 'bus'}
+                grips={tool === 'move'}
                 connectable={canvasEditable && props.editorMode !== 'test'}
               />
               {#if toolboxShown && tool === 'bus'}
