@@ -116,65 +116,70 @@ describe('layout auto with a bus', () => {
     expect(onBus(arrange(sample(), 'layout auto --direction vertical'))).toEqual([]);
   });
 
-  it('keeps the buses off the cards and off each other in seeded workflows', () => {
-    // mulberry32, so every run arranges the same graphs.
-    const random = (seed: number) => () => {
-      seed = (seed + 0x6d2b79f5) | 0;
-      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-    const bad: string[] = [];
-    for (let seed = 1; seed <= 40; seed++) {
-      const next = random(seed);
-      const int = (n: number) => Math.floor(next() * n);
-      const nodes: WorkflowNode[] = Array.from({ length: 5 + int(8) }, (_, i) => ({
-        ...node(`n${i}`, { inputs: ['a', 'b', 'c'], outputs: ['x', 'y'] }),
-        position: { x: int(60) * 20, y: int(40) * 20 }
-      }));
-      let w = workflow(nodes);
-      const buses = 1 + int(3);
-      for (let k = 0; k < buses; k++) w = addBus(w, { busId: `b${k}`, label: `B${k}`, path: PATH });
-      for (let i = 1; i < nodes.length; i++) {
-        const [from, out] = [`n${int(i)}`, next() < 0.5 ? 'x' : 'y'];
-        const input = ['a', 'b', 'c'][int(3)];
-        const busId = `b${int(buses)}`;
-        const wired = addBusLine(w, { busId, nodeId: from, portId: out });
-        const line = Object.entries(readBuses(wired).get(busId)!.lines).find(
-          ([, handle]) => handle === `${from}-output-${out}`
-        )?.[0];
-        w =
-          line && next() < 0.7
-            ? takeBusLine(wired, { busId, line, nodeId: `n${i}`, portId: input })
-            : { ...w, edges: [...w.edges, edge(from, out, `n${i}`, input)] };
+  // Ten at a time: all forty in one test come close to the time limit on a busy machine.
+  it.each([1, 11, 21, 31])(
+    'keeps the buses off the cards and off each other in seeded workflows from %i',
+    (first) => {
+      // mulberry32, so every run arranges the same graphs.
+      const random = (seed: number) => () => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const bad: string[] = [];
+      for (let seed = first; seed < first + 10; seed++) {
+        const next = random(seed);
+        const int = (n: number) => Math.floor(next() * n);
+        const nodes: WorkflowNode[] = Array.from({ length: 5 + int(8) }, (_, i) => ({
+          ...node(`n${i}`, { inputs: ['a', 'b', 'c'], outputs: ['x', 'y'] }),
+          position: { x: int(60) * 20, y: int(40) * 20 }
+        }));
+        let w = workflow(nodes);
+        const buses = 1 + int(3);
+        for (let k = 0; k < buses; k++)
+          w = addBus(w, { busId: `b${k}`, label: `B${k}`, path: PATH });
+        for (let i = 1; i < nodes.length; i++) {
+          const [from, out] = [`n${int(i)}`, next() < 0.5 ? 'x' : 'y'];
+          const input = ['a', 'b', 'c'][int(3)];
+          const busId = `b${int(buses)}`;
+          const wired = addBusLine(w, { busId, nodeId: from, portId: out });
+          const line = Object.entries(readBuses(wired).get(busId)!.lines).find(
+            ([, handle]) => handle === `${from}-output-${out}`
+          )?.[0];
+          w =
+            line && next() < 0.7
+              ? takeBusLine(wired, { busId, line, nodeId: `n${i}`, portId: input })
+              : { ...w, edges: [...w.edges, edge(from, out, `n${i}`, input)] };
+        }
+        const done = arrange(w);
+        if (onBus(done).length) bad.push(`${seed}: on ${onBus(done)}`);
+        // Two buses never share a stretch.
+        const all = paths(done);
+        const pieces = all.map((path) => path.slice(1).map((to, i) => [path[i], to] as const));
+        pieces.forEach((mine, a) =>
+          pieces.slice(a + 1).forEach((theirs) => {
+            for (const [p, q] of mine)
+              for (const [r, s] of theirs)
+                for (const axis of [0, 1]) {
+                  const along = 1 - axis;
+                  if (p[axis] !== q[axis] || r[axis] !== s[axis] || p[axis] !== r[axis]) continue;
+                  const low = Math.max(Math.min(p[along], q[along]), Math.min(r[along], s[along]));
+                  const high = Math.min(Math.max(p[along], q[along]), Math.max(r[along], s[along]));
+                  if (high > low) bad.push(`${seed}: shared`);
+                }
+          })
+        );
+        // The same cards get the same bus.
+        const twice = again();
+        const stayed = done.nodes.every(
+          (n) => at(twice, n.id).x === n.position.x && at(twice, n.id).y === n.position.y
+        );
+        if (stayed && JSON.stringify(paths(twice)) !== JSON.stringify(all))
+          bad.push(`${seed}: redrawn`);
+        fd.destroy();
       }
-      const done = arrange(w);
-      if (onBus(done).length) bad.push(`${seed}: on ${onBus(done)}`);
-      // Two buses never share a stretch.
-      const all = paths(done);
-      const pieces = all.map((path) => path.slice(1).map((to, i) => [path[i], to] as const));
-      pieces.forEach((mine, a) =>
-        pieces.slice(a + 1).forEach((theirs) => {
-          for (const [p, q] of mine)
-            for (const [r, s] of theirs)
-              for (const axis of [0, 1]) {
-                const along = 1 - axis;
-                if (p[axis] !== q[axis] || r[axis] !== s[axis] || p[axis] !== r[axis]) continue;
-                const low = Math.max(Math.min(p[along], q[along]), Math.min(r[along], s[along]));
-                const high = Math.min(Math.max(p[along], q[along]), Math.max(r[along], s[along]));
-                if (high > low) bad.push(`${seed}: shared`);
-              }
-        })
-      );
-      // The same cards get the same bus.
-      const twice = again();
-      const stayed = done.nodes.every(
-        (n) => at(twice, n.id).x === n.position.x && at(twice, n.id).y === n.position.y
-      );
-      if (stayed && JSON.stringify(paths(twice)) !== JSON.stringify(all))
-        bad.push(`${seed}: redrawn`);
-      fd.destroy();
+      expect(bad).toEqual([]);
     }
-    expect(bad).toEqual([]);
-  });
+  );
 });
