@@ -336,6 +336,91 @@ describe('plugs', () => {
   });
 });
 
+describe('plugging into a node that already has inputs for the lines', () => {
+  const args = { busId: 'bus', nodeId: 'merge.1' };
+  const names = (w: Workflow) => inputs(w, 'merge.1')!.map((i) => i.name);
+  const targets = (w: Workflow) => w.edges.map((e) => [e.targetHandle, e.data?.line]);
+  const ALL = [
+    ['merge.1-input-title', 'title'],
+    ['merge.1-input-body', 'body'],
+    ['merge.1-input-author', 'author']
+  ];
+
+  it('puts the wires of a deleted bus back on their inputs when it is drawn again', () => {
+    let next = removeBus(plugBus(withBus(), args), { busId: 'bus' });
+    next = addBus(next, { busId: 'bus', label: '', path: bus(withBus()).path });
+    for (const [nodeId, portId] of [
+      ['read.1', 'title'],
+      ['read.1', 'body'],
+      ['user.1', 'author']
+    ]) {
+      next = addLine(next, { busId: 'bus', nodeId, portId });
+    }
+    next = plugBus(next, args);
+    expect(names(next)).toEqual(['title', 'body', 'author']);
+    expect(targets(next)).toEqual(ALL);
+    expect(plugBus(next, args)).toBe(next);
+  });
+
+  it.each([
+    ['a plain one', { name: 'mine', dataType: 'string' }],
+    ['one labelled like the line', { name: 'mine', label: 'title', dataType: 'string' }]
+  ])('puts a hand-wired input on the bus, and keeps it afterwards: %s', (_name, port) => {
+    const start = withBus();
+    start.nodes[2].data.config.dynamicInputs = [port];
+    start.edges = [edge('read.1', 'title', 'merge.1', 'mine')];
+    const next = plugBus(start, { ...args, lines: ['title'] });
+    expect(inputs(next, 'merge.1')).toEqual([port]);
+    expect(next.edges).toHaveLength(1);
+    expect(next.edges[0]).toMatchObject({
+      id: start.edges[0].id,
+      data: { bus: 'bus', line: 'title' }
+    });
+    expect(bus(next).plugs).toEqual(['merge.1']);
+
+    const out = unplugBus(next, args);
+    expect(out.edges).toEqual([]);
+    expect(inputs(out, 'merge.1')).toEqual([port]);
+  });
+
+  it('wires the input left over from a source that was removed and added again', () => {
+    const plugged = plugBus(withBus(), args);
+    let next = reconcileBuses({
+      ...plugged,
+      nodes: plugged.nodes.filter((n) => n.id !== 'read.1'),
+      edges: plugged.edges.filter((e) => e.source !== 'read.1')
+    });
+    next = { ...next, nodes: [sketch().nodes[0], ...next.nodes] };
+    next = addLine(next, { busId: 'bus', nodeId: 'read.1', portId: 'title' });
+    next = plugBus(next, { ...args, lines: ['title'] });
+    expect(names(next)).toEqual(['title', 'body', 'author']);
+    expect(next.edges.at(-1)).toMatchObject({ targetHandle: 'merge.1-input-title' });
+  });
+
+  it('uses the unfed inputs of a copy of a plugged node', () => {
+    const plugged = plugBus(withBus(), args);
+    const copy = { ...structuredClone(plugged.nodes[2]), id: 'merge.2' };
+    const next = plugBus(
+      { ...plugged, nodes: [...plugged.nodes, copy] },
+      { busId: 'bus', nodeId: 'merge.2' }
+    );
+    expect(inputs(next, 'merge.2')!.map((i) => i.name)).toEqual(['title', 'body', 'author']);
+    expect(next.edges.slice(3).map((e) => e.targetHandle)).toEqual([
+      'merge.2-input-title',
+      'merge.2-input-body',
+      'merge.2-input-author'
+    ]);
+  });
+
+  it('does not take an unfed input of another data type', () => {
+    const start = withBus();
+    start.nodes[2].data.config.dynamicInputs = [
+      { name: 'title', label: 'title', dataType: 'number' }
+    ];
+    expect(names(plugBus(start, { ...args, lines: ['title'] }))).toEqual(['title', 'title_2']);
+  });
+});
+
 describe('following a node swap', () => {
   it('moves lines, plugs and pins with the port mappings', () => {
     let start = plugBus(withBus(), { busId: 'bus', nodeId: 'merge.1' });

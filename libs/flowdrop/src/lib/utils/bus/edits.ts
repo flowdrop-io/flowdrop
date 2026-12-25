@@ -248,13 +248,17 @@ export function takeLine(
 }
 
 /**
- * Whether an input is still exactly what {@link plugBus} writes for one of these
- * edges' lines. Anything else was made or changed by hand, and stays.
+ * Whether an input is still exactly what {@link plugBus} writes for a line: its
+ * members, the line as label, and a name made from the line. Anything else was
+ * made or changed by hand.
  */
-function madeFor(port: DynamicPort, edges: readonly WorkflowEdge[]): boolean {
+function madeFor(port: DynamicPort, line: string): boolean {
+  const base = busInputName(line);
   return (
     Object.keys(port).sort().join() === 'dataType,label,name' &&
-    edges.some((edge) => edge.data?.line === port.label)
+    port.label === line &&
+    (port.name === base ||
+      (port.name.startsWith(`${base}_`) && /^\d+$/.test(port.name.slice(base.length + 1))))
   );
 }
 
@@ -272,7 +276,7 @@ function dropCables(
     const kept = inputs.filter((port) => {
       const handle = buildHandleId(node.id, 'input', port.name);
       const fed = cables.filter((edge) => edge.targetHandle === handle);
-      return stillFed.has(handle) || !madeFor(port, fed);
+      return stillFed.has(handle) || !fed.some((edge) => madeFor(port, String(edge.data?.line)));
     });
     if (kept.length === inputs.length) return node;
     const config = { ...node.data.config, dynamicInputs: kept };
@@ -304,7 +308,9 @@ export function checkPlug(
 }
 
 /**
- * Plug the bus into a node that takes dynamic inputs: one input per line.
+ * Plug the bus into a node that takes dynamic inputs: one input per line. A
+ * plain wire from a line's source into a dynamic input joins the bus, and an
+ * unfed input made for the line earlier is wired again, before a new one is made.
  * Without `lines` every line goes in. Lines that would loop, and lines the node
  * already gets through its cable, are left out. The node's first plug, on any
  * bus, also applies its type's `extensions.bus.config`.
@@ -349,27 +355,50 @@ export function plugBus(
   /** What replaces a lost edge; null drops a second one of the same line. */
   const replaced = new Map<WorkflowEdge, WorkflowEdge | null>();
   const added: WorkflowEdge[] = [];
+  const handleOf = (port: DynamicPort) => buildHandleId(node.id, 'input', port.name);
+  const unfed = (port: DynamicPort) =>
+    !workflow.edges.some((edge) => edge.targetHandle === handleOf(port));
+  const wired = new Set(dynamicInputs(node).map(handleOf));
+  const everyBus = readBuses(workflow);
   for (const line of args.lines ?? Object.keys(bus.lines)) {
     if (!Object.hasOwn(bus.lines, line) || fed.has(line)) continue;
     const handle = bus.lines[line];
     const source = outputNode(workflow.nodes, handle);
     const port = outputPort(source, handle);
     if (!source || !port) continue;
-    const name = busInputName(line, taken);
+    const data = { bus: args.busId, line };
+    const wire = workflow.edges.find(
+      (edge) =>
+        edge.sourceHandle === handle &&
+        wired.has(edge.targetHandle ?? '') &&
+        !edgeBus(edge, everyBus)
+    );
+    if (wire) {
+      fed.add(line);
+      replaced.set(wire, { ...wire, data: { ...wire.data, ...data } });
+      continue;
+    }
+    const spareInput = dynamicInputs(node).find(
+      (input) => input.dataType === port.dataType && madeFor(input, line) && unfed(input)
+    );
+    const name = spareInput?.name ?? busInputName(line, taken);
     const targetHandle = buildHandleId(node.id, 'input', name);
     if (closesLoop(workflow.edges, source.id, node.id, targetHandle)) continue;
-    taken.push(name);
     fed.add(line);
-    inputs.push({ name, label: line, dataType: port.dataType });
+    if (!spareInput) {
+      taken.push(name);
+      inputs.push({ name, label: line, dataType: port.dataType });
+    }
     const [edge, ...rest] = lost.filter((candidate) => edgeBus(candidate, buses)?.line === line);
     if (!edge) {
-      added.push(busEdge(source, handle, target, targetHandle, { bus: args.busId, line }));
+      added.push(busEdge(source, handle, target, targetHandle, data));
       continue;
     }
     replaced.set(edge, { ...edge, targetHandle });
     for (const spare of rest) replaced.set(spare, null);
   }
-  if (inputs.length === dynamicInputs(node).length && (!first || fed.size === 0)) return workflow;
+  const unchanged = added.length === 0 && replaced.size === 0;
+  if (unchanged && (!first || fed.size === 0)) return workflow;
 
   config.dynamicInputs = inputs;
   const next = {
