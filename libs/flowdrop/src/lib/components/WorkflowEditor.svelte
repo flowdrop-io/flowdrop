@@ -1210,6 +1210,26 @@
     announceTidy(layoutData(result), from, getMsgs().tidy.alreadyTidy);
   }
 
+  /** Place every card and bus anew (`layout auto`): one undo step, and the view fits the result. */
+  async function autoLayout(): Promise<void> {
+    if (!canvasEditable) return;
+    const context = layoutContext();
+    if (!context || flowNodes.length === 0) return;
+    const msgs = getMsgs().tidy;
+    const result = executeCommand({ type: 'auto_layout' }, context);
+    if (!result.ok) {
+      showError({ title: msgs.auto, body: result.error });
+      return;
+    }
+    showSuccess({
+      title: msgs.autoDone,
+      action: { label: msgs.undo, onClick: () => fd.historyBindings.undo() }
+    });
+    // No slide: the cards can land far away, so the view goes there with them.
+    await tick();
+    canvasControllerRef?.canvasFitWhenMeasured();
+  }
+
   /**
    * Tidy these nodes one after another (`layout node beautify`). One node is one command; several
    * are one transaction, so one undo step, and none at all when nothing moved.
@@ -2202,6 +2222,7 @@
               {hasCycles}
               onfit={() => canvasControllerRef?.canvasFitView()}
               ontidy={canvasEditable ? tidyLayout : undefined}
+              onautolayout={canvasEditable ? autoLayout : undefined}
               {busesShown}
               onbuses={hasBuses ? () => (busesShown = !busesShown) : undefined}
             />

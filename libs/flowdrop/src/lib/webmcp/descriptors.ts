@@ -64,6 +64,12 @@ export const EXPOSED_COMMAND_TYPES = [
   'beautify_layout',
   'inspect_node_layout',
   'beautify_node',
+  'bus_create',
+  'bus_put',
+  'bus_take_off',
+  'bus_plug',
+  'bus_rename',
+  'bus_delete',
   'interface_expose',
   'interface_add',
   'interface_remove',
@@ -84,10 +90,11 @@ export { VIEW_COMMAND_TYPES };
 
 /**
  * The read commands folded into the single `inspect` tool (its `what`
- * argument): the interface, a node's ports, the workflow settings and the
+ * argument): the drawn buses, the interface, a node's ports, the workflow settings and the
  * Playground chat binding.
  */
 export const INSPECT_COMMAND_TYPES = [
+  'bus_list',
   'interface_list',
   'ports_list',
   'workflow_get',
@@ -124,7 +131,7 @@ export const EXCLUDED_COMMAND_TYPES = [
 
 /**
  * Extra tool verbs that are not one command type each, in the order they are
- * registered after the single tools: `inspect` (four reads), `interface_unbind`,
+ * registered after the single tools: `inspect` (five reads), `interface_unbind`,
  * the three `playground_*` chat tools, then `view` and `batch`.
  */
 export const COMPOSITE_VERBS = [
@@ -214,6 +221,16 @@ const gapArg = (between: string): ToolSchemaProperty => ({
 const sideArg: ToolSchemaProperty = { type: 'string', enum: ['input', 'output'] };
 
 const entryIdArg: ToolSchemaProperty = { type: 'string', description: 'Entry id.' };
+
+const busArg: ToolSchemaProperty = { type: 'string', description: 'Bus id or name.' };
+
+const wiresArg: ToolSchemaProperty = {
+  type: 'array',
+  description: '"node.1:out" (an output, all its wires) or "node.1:out>other.1:in" (one wire).',
+  items: { type: 'string' }
+};
+
+const sameWiresArg: ToolSchemaProperty = { ...wiresArg, description: 'As in bus_create.' };
 
 const INTERFACE_FIELDS = [
   'name',
@@ -575,6 +592,48 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
     summarize: (c) =>
       `${c.dryRun ? 'Preview beautify of' : 'Beautify'} ${c.nodeId}${c.strategy ? ` (${c.strategy})` : ''}`
   },
+  bus_create: {
+    description:
+      'Draw a bus: one path that carries many existing wires, to declutter. The editor finds the path; connections stay the same.',
+    inputSchema: object({ wires: wiresArg, name: { type: 'string' } }, ['wires']),
+    build: (a) => ({
+      type: 'bus_create',
+      wires: a.wires as string[],
+      ...(a.name !== undefined ? { name: a.name as string } : {})
+    }),
+    summarize: (c) => `Create bus${c.name ? ` ${q(c.name)}` : ''} with ${c.wires.join(', ')}`
+  },
+  bus_put: {
+    description: 'Put existing wires on a bus.',
+    inputSchema: object({ bus: busArg, wires: sameWiresArg }, ['bus', 'wires']),
+    build: (a) => ({ type: 'bus_put', bus: a.bus as string, wires: a.wires as string[] }),
+    summarize: (c) => `Put ${c.wires.join(', ')} on bus ${q(c.bus)}`
+  },
+  bus_take_off: {
+    description: 'Make wires on a bus plain wires again.',
+    inputSchema: object({ wires: sameWiresArg }, ['wires']),
+    build: (a) => ({ type: 'bus_take_off', wires: a.wires as string[] }),
+    summarize: (c) => `Take ${c.wires.join(', ')} off the bus`
+  },
+  bus_plug: {
+    description:
+      'Connect every output on a bus to a node that takes dynamic inputs, one new input each.',
+    inputSchema: object({ bus: busArg, nodeId: { type: 'string' } }, ['bus', 'nodeId']),
+    build: (a) => ({ type: 'bus_plug', bus: a.bus as string, nodeId: a.nodeId as string }),
+    summarize: (c) => `Plug bus ${q(c.bus)} into ${c.nodeId}`
+  },
+  bus_rename: {
+    description: 'Rename a bus.',
+    inputSchema: object({ bus: busArg, name: { type: 'string' } }, ['bus', 'name']),
+    build: (a) => ({ type: 'bus_rename', bus: a.bus as string, name: a.name as string }),
+    summarize: (c) => `Rename bus ${q(c.bus)} to ${q(c.name)}`
+  },
+  bus_delete: {
+    description: 'Remove a bus; its wires stay as plain wires.',
+    inputSchema: object({ bus: busArg }, ['bus']),
+    build: (a) => ({ type: 'bus_delete', bus: a.bus as string }),
+    summarize: (c) => `Delete bus ${q(c.bus)}`
+  },
   interface_expose: {
     description:
       'Publish a node port on the interface. Refuses an input with an incoming edge, a hidden port and control flow.',
@@ -766,7 +825,7 @@ interface CompositeRecord {
 }
 
 /**
- * `inspect` (four reads behind one `what`), `interface_unbind` and the
+ * `inspect` (five reads behind one `what`), `interface_unbind` and the
  * `playground_*` chat tools. Each has required arguments, so a missing one is
  * refused by the schema and never reads as "clear it".
  */
@@ -776,10 +835,10 @@ const COMPOSITES: Record<
 > = {
   inspect: {
     description:
-      'Read editor state: "interface" (entries, bindings), "ports" (of node nodeId), "workflow" (name, description, format) or "playground" (the chat binding).',
+      'Read editor state: "buses" (what is on each), "interface" (entries, bindings), "ports" (of node nodeId), "workflow" (name, description, format) or "playground" (the chat binding).',
     inputSchema: object(
       {
-        what: { type: 'string', enum: ['interface', 'ports', 'workflow', 'playground'] },
+        what: { type: 'string', enum: ['buses', 'interface', 'ports', 'workflow', 'playground'] },
         nodeId: nodeId('The node, for what "ports".')
       },
       ['what']
@@ -787,6 +846,8 @@ const COMPOSITES: Record<
     readOnly: true,
     build: (a) => {
       switch (a.what) {
+        case 'buses':
+          return { type: 'bus_list' };
         case 'interface':
           return { type: 'interface_list' };
         case 'workflow':
@@ -1127,6 +1188,7 @@ const OTHER_SUMMARIES: {
     command: Extract<Command, { type: K }>
   ) => string;
 } = {
+  bus_list: () => 'List the buses',
   interface_list: () => 'List the interface',
   ports_list: (c) => `List ports of ${c.nodeId}`,
   workflow_get: () => 'Read the workflow settings',

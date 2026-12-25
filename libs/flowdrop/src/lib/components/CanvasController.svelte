@@ -147,6 +147,19 @@
     canvasFitView(0);
   });
 
+  // Cards that were just placed anew are measured again first; until then they have no size to fit.
+  let fitWanted = $state(false);
+  $effect(() => {
+    if (!fitWanted || !nodesInitialized.current) return;
+    fitWanted = false;
+    canvasFitView();
+  });
+
+  /** Fit the graph as soon as every card has its size. */
+  export function canvasFitWhenMeasured(): void {
+    fitWanted = true;
+  }
+
   /**
    * Bring one node into view. Keeps the current zoom unless the node would be
    * tiny or cut off; asked for by a person (a message link), never by a run.

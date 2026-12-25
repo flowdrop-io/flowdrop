@@ -18,6 +18,7 @@ describe('isMutatingCommand', () => {
       'info',
       'get_config',
       'inspect_node_layout',
+      'bus_list',
       'interface_list',
       'ports_list',
       'workflow_get',
@@ -45,6 +46,12 @@ describe('isMutatingCommand', () => {
   });
 
   it.each([
+    'bus_create',
+    'bus_put',
+    'bus_take_off',
+    'bus_plug',
+    'bus_rename',
+    'bus_delete',
     'interface_expose',
     'interface_add',
     'interface_remove',

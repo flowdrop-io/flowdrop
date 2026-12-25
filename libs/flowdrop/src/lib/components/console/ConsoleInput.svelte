@@ -80,6 +80,7 @@
     'layout',
     'canvas',
     ...CONSOLE_VERBS,
+    'bus',
     'interface',
     'ports',
     'duplicate',

@@ -487,6 +487,10 @@ export const defaultMessages = {
   tidy: {
     // The canvas button's accessible name, tooltip and the canvas menu entry.
     button: 'Tidy up',
+    // The button beside it (`layout auto`): its accessible name, its tooltip and the toast afterwards.
+    auto: 'Auto layout',
+    autoTitle: 'Auto layout: place every node and bus anew',
+    autoDone: 'Laid out anew',
     // Toast after a tidy that changed something. The body lists what improved, joined with " · ".
     done: 'Tidied up',
     straightened: ({ n }: { n: number }) => `${n} wire${n !== 1 ? 's' : ''} straightened`,
@@ -858,6 +862,12 @@ export const defaultMessages = {
         connect: { running: 'Connecting', done: 'Connected' },
         disconnect_ports: { running: 'Disconnecting', done: 'Disconnected' },
         disconnect_node: { running: 'Disconnecting', done: 'Disconnected' },
+        bus_create: { running: 'Drawing bus', done: 'Drew bus' },
+        bus_put: { running: 'Putting on bus', done: 'Put on bus' },
+        bus_take_off: { running: 'Taking off bus', done: 'Took off bus' },
+        bus_plug: { running: 'Plugging in bus', done: 'Plugged in bus' },
+        bus_rename: { running: 'Renaming bus', done: 'Renamed bus' },
+        bus_delete: { running: 'Deleting bus', done: 'Deleted bus' },
         undo: { running: 'Undoing', done: 'Undid' },
         redo: { running: 'Redoing', done: 'Redid' },
         auto_layout: { running: 'Arranging layout', done: 'Arranged layout' },

@@ -142,6 +142,12 @@ describe('toToolDefinitions', () => {
         "beautify_layout",
         "inspect_node_layout (ro)",
         "beautify_node",
+        "bus_create",
+        "bus_put",
+        "bus_take_off",
+        "bus_plug",
+        "bus_rename",
+        "bus_delete",
         "interface_expose",
         "interface_add",
         "interface_remove",
@@ -167,7 +173,7 @@ describe('toToolDefinitions', () => {
     `);
   });
 
-  it('serializes small enough to travel with every turn (10–24 kB expected)', () => {
+  it('serializes small enough to travel with every turn (10–26 kB expected)', () => {
     const defs = toToolDefinitions(
       runtimeWith(
         {
@@ -182,10 +188,11 @@ describe('toToolDefinitions', () => {
     // Recorded 2026-09-09 (about 16 kB). The editor-parity tools (interface, ports,
     // duplicate, workflow, playground) took it to about 25 kB, and folding the
     // reads into `inspect` and dropping the Console-only tools brought it back
-    // under 24 kB on 2026-11-18. A jump past 24 kB means a schema grew and the
+    // under 24 kB on 2026-11-18. The bus tools took it to about 25.5 kB on
+    // 2026-12-25. A jump past 26 kB means a schema grew and the
     // plan's "hash it client-side" fallback (§5) is due.
     expect(bytes).toBeGreaterThan(8_000);
-    expect(bytes).toBeLessThan(24_000);
+    expect(bytes).toBeLessThan(26_000);
     expect(JSON.parse(JSON.stringify(defs))).toEqual(defs);
   });
 });

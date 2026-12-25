@@ -328,6 +328,57 @@ export interface PortsMoveCommand {
   position: number;
 }
 
+/** List the drawn buses: what is on each and what takes it. */
+export interface BusListCommand {
+  type: 'bus_list';
+}
+
+/**
+ * Draw a bus with these wires on it, on a path the editor finds. A wire is
+ * `node:port` (an output, with every wire it has) or `node:port>node:port`
+ * (one existing wire).
+ */
+export interface BusCreateCommand {
+  type: 'bus_create';
+  wires: string[];
+  /** Default: "Bus", then "Bus 2" and so on. */
+  name?: string;
+}
+
+/** Put wires on a bus. The connections stay the same. */
+export interface BusPutCommand {
+  type: 'bus_put';
+  /** A bus id or name. */
+  bus: string;
+  /** As for `bus_create`. An output without wires starts a line that nothing takes yet. */
+  wires: string[];
+}
+
+/** Make plain wires of them again. An output leaves the bus with all its wires. */
+export interface BusTakeOffCommand {
+  type: 'bus_take_off';
+  wires: string[];
+}
+
+/** Give a node with dynamic inputs one input per line of the bus. */
+export interface BusPlugCommand {
+  type: 'bus_plug';
+  bus: string;
+  nodeId: string;
+}
+
+export interface BusRenameCommand {
+  type: 'bus_rename';
+  bus: string;
+  name: string;
+}
+
+/** Remove a bus; its wires stay, as plain wires. */
+export interface BusDeleteCommand {
+  type: 'bus_delete';
+  bus: string;
+}
+
 export interface DuplicateNodeCommand {
   type: 'duplicate_node';
   nodeId: string;
@@ -414,6 +465,13 @@ export type Command =
   | PortsListCommand
   | PortsExposureCommand
   | PortsMoveCommand
+  | BusListCommand
+  | BusCreateCommand
+  | BusPutCommand
+  | BusTakeOffCommand
+  | BusPlugCommand
+  | BusRenameCommand
+  | BusDeleteCommand
   | DuplicateNodeCommand
   | WorkflowGetCommand
   | WorkflowSetCommand
@@ -496,6 +554,9 @@ export interface ListEdgesResultData {
     sourcePort: string;
     targetNodeId: string;
     targetPort: string;
+    /** The drawn bus the wire runs through, and its line there. */
+    bus?: string;
+    line?: string;
   }>;
 }
 
@@ -692,6 +753,26 @@ export interface PortsListResultData {
   ports: PortStateDescription[];
 }
 
+/** A drawn bus as the bus commands report it. */
+export interface BusDescription {
+  busId: string;
+  name: string;
+  /** One per output on the bus: `from` and `to` are `node:port`. */
+  lines: Array<{ line: string; from: string; to: string[] }>;
+  /** Nodes the bus is plugged into. */
+  plugged: string[];
+}
+
+/** Result data for bus_list */
+export interface BusListResultData {
+  buses: BusDescription[];
+}
+
+/** Result data for the bus commands that leave a bus behind */
+export interface BusResultData {
+  bus: BusDescription;
+}
+
 /** Result data for duplicate_node */
 export interface DuplicateNodeResultData {
   nodeId: string;
@@ -743,6 +824,8 @@ export type CommandResultData =
   | LayoutResultData
   | InterfaceListResultData
   | PortsListResultData
+  | BusListResultData
+  | BusResultData
   | DuplicateNodeResultData
   | WorkflowGetResultData
   | PlaygroundGetResultData;

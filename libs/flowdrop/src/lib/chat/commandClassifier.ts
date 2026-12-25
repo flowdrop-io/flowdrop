@@ -20,6 +20,7 @@ const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set<Command['type']>([
   'info',
   'get_config',
   'inspect_node_layout',
+  'bus_list',
   'interface_list',
   'ports_list',
   'workflow_get',
@@ -32,7 +33,7 @@ const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set<Command['type']>([
  *
  * The read-only set is the listing and inspecting commands: the node, edge
  * and type lists, `describe_type`, `search_types`, `info`, `get_config`,
- * `inspect_node_layout`, `interface_list`, `ports_list`, `workflow_get`,
+ * `inspect_node_layout`, `bus_list`, `interface_list`, `ports_list`, `workflow_get`,
  * `playground_get` and `help`. All other commands, including the view
  * commands, are considered mutating and return true.
  *

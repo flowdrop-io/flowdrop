@@ -16,7 +16,8 @@
       nodeCount: chatWorkflow.nodes.length,
       edgeCount: chatWorkflow.edges.length,
       onfit: fn(),
-      ontidy: fn()
+      ontidy: fn(),
+      onautolayout: fn()
     }
   });
 </script>
@@ -30,6 +31,7 @@
         hasCycles={args.hasCycles as boolean | undefined}
         onfit={args.onfit as (() => void) | undefined}
         ontidy={args.ontidy as (() => void) | undefined}
+        onautolayout={args.onautolayout as (() => void) | undefined}
         busesShown={args.busesShown as boolean | undefined}
         onbuses={args.onbuses as (() => void) | undefined}
       />
@@ -43,7 +45,7 @@
     docs: {
       description: {
         story:
-          'The bottom-left corner of an editable canvas: zoom in and out, fit, Tidy up, and how much is on the canvas. Hover the count for the number of connections.'
+          'The bottom-left corner of an editable canvas: zoom in and out, fit, Tidy up, Auto layout, and how much is on the canvas. Hover the count for the number of connections.'
       }
     }
   }}
@@ -75,12 +77,12 @@
 
 <Story
   name="Read-only canvas"
-  args={{ ontidy: undefined }}
+  args={{ ontidy: undefined, onautolayout: undefined }}
   parameters={{
     docs: {
       description: {
         story:
-          'A canvas that cannot be changed has no Tidy up button; the rest of the controls stay.'
+          'A canvas that cannot be changed has no layout buttons; the rest of the controls stay.'
       }
     }
   }}

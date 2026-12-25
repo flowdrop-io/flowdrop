@@ -29,7 +29,6 @@ import type {
   LayoutResultData
 } from './types.js';
 import {
-  fromWorkflow,
   inspect as inspectLayout,
   beautify as beautifyLayout,
   formatBeautify,
@@ -42,20 +41,8 @@ import {
   LAYOUT_GRID,
   MAX_SWEEP_CARDS
 } from '../layout/index.js';
-import type {
-  LayoutCard,
-  LayoutGraph,
-  LayoutMetrics,
-  LayoutOptions,
-  SweepResult
-} from '../layout/index.js';
-import type {
-  BusPoint,
-  ConfigProperty,
-  ConfigSchema,
-  Branch,
-  DynamicPort
-} from '../types/index.js';
+import type { LayoutCard, LayoutMetrics, LayoutOptions, SweepResult } from '../layout/index.js';
+import type { ConfigProperty, ConfigSchema, Branch, DynamicPort } from '../types/index.js';
 import type {
   NodeMetadata,
   NodePort,
@@ -74,10 +61,7 @@ import { applyConnectionStyling } from '../utils/edgeStyling.js';
 import { computeSwapPreview, executeSwap } from '../utils/nodeSwap.js';
 import { computeAutoLayout } from '../adapters/agentspec/autoLayout.js';
 import { interfaceTagReserve } from '../utils/interfaceTags.js';
-import { autoBusPath, parkedPath } from '../utils/bus/autoPath.js';
-import { reshapeBus } from '../utils/bus/edits.js';
 import { edgeBus, readBuses } from '../utils/bus/read.js';
-import { busGeometry, busScenes, type BusCard } from '../utils/bus/scene.js';
 import { normalizePlaygroundChat, withPlaygroundChat } from '../utils/playgroundChat.js';
 
 import {
@@ -105,6 +89,17 @@ import {
   executeInterfaceRename,
   executeInterfaceSet
 } from './interfaceCommands.js';
+import {
+  busOfOutput,
+  executeBusCreate,
+  executeBusDelete,
+  executeBusList,
+  executeBusPlug,
+  executeBusPut,
+  executeBusRename,
+  executeBusTakeOff
+} from './busCommands.js';
+import { layoutGraphOf, redrawBuses } from './busPaths.js';
 import { executePortsExposure, executePortsList, executePortsMove } from './portCommands.js';
 import {
   executeDuplicateNode,
@@ -784,9 +779,16 @@ function executeConnect(
   // Dispatch
   context.dispatch.addEdge(edge);
 
+  // The new wire stays off the bus: say that it could go on, never put it there unasked.
+  const bus = busOfOutput(workflow, sourceHandle);
+  const wire = `${toShortId(sourceNode.id)}:${command.sourcePort}>${toShortId(targetNode.id)}:${command.targetPort}`;
   return {
     ok: true,
-    message: `Connected ${toShortId(sourceNode.id)}:${command.sourcePort} → ${toShortId(targetNode.id)}:${command.targetPort}`
+    message:
+      `Connected ${toShortId(sourceNode.id)}:${command.sourcePort} → ${toShortId(targetNode.id)}:${command.targetPort}` +
+      (bus
+        ? `. This output is on bus '${bus.name}'; to put the new wire on it too: bus put ${wire} on ${bus.id}`
+        : '')
   };
 }
 
@@ -915,12 +917,14 @@ function executeListEdges(context: CommandContext): CommandResult {
     return { ok: false, error: 'No workflow loaded', code: 'NO_WORKFLOW' };
   }
 
+  const buses = readBuses(workflow);
   const edges = workflow.edges.map((e) => ({
     edgeId: e.id,
     sourceNodeId: toShortId(e.source),
     sourcePort: extractPortId(e.sourceHandle) ?? '',
     targetNodeId: toShortId(e.target),
-    targetPort: extractPortId(e.targetHandle) ?? ''
+    targetPort: extractPortId(e.targetHandle) ?? '',
+    ...edgeBus(e, buses)
   }));
 
   const resultData: ListEdgesResultData = { edges };
@@ -1130,6 +1134,38 @@ export const COMMAND_HELP: Array<{
     syntax: 'duplicate <nodeId>',
     description:
       'Copy a node with its config, offset by two grid cells; wires and interface bindings are not copied'
+  },
+  {
+    name: 'bus',
+    syntax: 'bus [list]',
+    description: 'List the drawn buses with the outputs on them and the inputs that take them'
+  },
+  {
+    name: 'bus',
+    syntax: 'bus create ["<name>"] with <wire>[, <wire>...]',
+    description:
+      'Draw a bus with these wires on it; the editor finds its path. A wire is <nodeId>:<port> (an output with all its wires) or <nodeId>:<port>><nodeId>:<port> (one wire)'
+  },
+  {
+    name: 'bus',
+    syntax: 'bus put <wire>[, <wire>...] on <bus>',
+    description: 'Put wires on a bus, given by id or name. The connections stay the same'
+  },
+  {
+    name: 'bus',
+    syntax: 'bus take <wire>[, <wire>...] off',
+    description: 'Make plain wires of them again'
+  },
+  {
+    name: 'bus',
+    syntax: 'bus plug <bus> into <nodeId>',
+    description: 'Give a node with dynamic inputs one input for each output on the bus'
+  },
+  { name: 'bus', syntax: 'bus rename <bus> to <name>', description: 'Rename a bus' },
+  {
+    name: 'bus',
+    syntax: 'bus delete <bus>',
+    description: 'Remove a bus; its wires stay as plain wires'
   },
   {
     name: 'interface',
@@ -1745,42 +1781,6 @@ function tidiedNodes(workflow: Workflow, context: CommandContext, gapX: number):
   return result.accepted ? sweptNodes(workflow.nodes, result) : workflow.nodes;
 }
 
-/** Every drawn bus on a new path that suits the cards, its pins gone. */
-function redrawBuses(workflow: Workflow, context: CommandContext): Workflow {
-  const scenes = busScenes(workflow);
-  if (scenes.length === 0) return workflow;
-  const cards = new Map(
-    layoutGraphOf(workflow, context).cards.map((card): [string, BusCard] => {
-      const { id, x, y, width, height } = card;
-      const ports = (side: 'input' | 'output', handles: typeof card.inputs) =>
-        handles.map(({ portId, dx, dy }) => ({
-          id: buildHandleId(id, side, portId),
-          at: [x + dx, y + dy] as BusPoint
-        }));
-      return [
-        id,
-        {
-          ...{ x, y, width, height },
-          inputs: ports('input', card.inputs),
-          outputs: ports('output', card.outputs)
-        }
-      ];
-    })
-  );
-  const card = (id: string) => cards.get(id);
-  const taken: BusPoint[][] = [];
-  let result = workflow;
-  // The busiest first: the others find their way around it.
-  for (const scene of [...scenes].sort((a, b) => b.ends.length - a.ends.length)) {
-    const { ends, obstacles } = busGeometry(scene, workflow.nodes, card, card);
-    // A bus with nothing on it has no place of its own: it goes under the cards.
-    const path = autoBusPath(ends, obstacles, taken) ?? parkedPath(scene.path, obstacles, taken);
-    taken.push(path);
-    result = reshapeBus(result, { busId: scene.id, path, pins: [] });
-  }
-  return result;
-}
-
 function executeBeautifyLayout(
   command: Extract<Command, { type: 'beautify_layout' }>,
   context: CommandContext
@@ -1813,28 +1813,6 @@ function shortenLayoutIds(lines: string[], nodes: WorkflowNode[]): string {
     'g'
   );
   return lines.join('\n').replace(pattern, (id) => toShortId(id));
-}
-
-/** The workflow's layout model, from the canvas measurement when the context has one. */
-function layoutGraphOf(workflow: Workflow, context: CommandContext): LayoutGraph {
-  const buses = readBuses(workflow);
-  const graph = fromWorkflow(workflow.nodes, workflow.edges, {
-    measured: context.measureNode,
-    visualType: context.visualType,
-    showDescriptions: context.showDescriptions,
-    // Interface tags sit beside their ports: cards keep clear of them like of the card itself.
-    tagReserve: interfaceTagReserve(workflow),
-    onBus: (edge) => !!edgeBus(edge, buses)
-  });
-  const bus = [...buses.values()].flatMap(({ path }) =>
-    path.slice(1).map((to, i) => ({
-      x: Math.min(path[i][0], to[0]),
-      y: Math.min(path[i][1], to[1]),
-      width: Math.abs(to[0] - path[i][0]),
-      height: Math.abs(to[1] - path[i][1])
-    }))
-  );
-  return bus.length ? { ...graph, bus } : graph;
 }
 
 /**
@@ -2141,6 +2119,20 @@ export function executeCommand(command: Command, context: CommandContext): Comma
       return executeCanvasPanTo(command, context);
     case 'canvas_reset_view':
       return executeCanvasResetView(context);
+    case 'bus_list':
+      return executeBusList(context);
+    case 'bus_create':
+      return executeBusCreate(command, context);
+    case 'bus_put':
+      return executeBusPut(command, context);
+    case 'bus_take_off':
+      return executeBusTakeOff(command, context);
+    case 'bus_plug':
+      return executeBusPlug(command, context);
+    case 'bus_rename':
+      return executeBusRename(command, context);
+    case 'bus_delete':
+      return executeBusDelete(command, context);
     case 'interface_list':
       return executeInterfaceList(context);
     case 'interface_expose':

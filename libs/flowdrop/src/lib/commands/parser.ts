@@ -82,6 +82,20 @@ const INTERFACE_FIELDS: Record<string, InterfaceField> = {
 };
 const FIELD_ALT = 'name|description|dataType|required|default|examples';
 
+/** A name as typed, without the quotes around it. */
+function unquote(raw: string): string {
+  const text = raw.trim();
+  return /^".*"$/.test(text) ? text.slice(1, -1) : text;
+}
+
+/** The wires of a bus command, separated by commas. */
+function wireList(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((wire) => wire.trim())
+    .filter(Boolean);
+}
+
 /** A free-text value: `"…"` is JSON-unquoted (so `""` is empty), anything else is verbatim. */
 function textValue(raw: string | undefined): string {
   const value = (raw ?? '').trim();
@@ -340,6 +354,45 @@ const rules: ParserRule[] = [
       ...(/--dry-run/i.test(m[1]) ? { dryRun: true } : {}),
       ...gapFlags(m[1])
     })
+  },
+  // bus [list]
+  {
+    pattern: /^bus(?:\s+list)?$/i,
+    parse: () => ({ type: 'bus_list' })
+  },
+  // bus create ["<name>"] with <wire>[, <wire>...]
+  {
+    pattern: /^bus\s+create(?:\s+(".*?"|\S.*?))??\s+with\s+(\S.*)$/i,
+    parse: (m) => ({
+      type: 'bus_create',
+      wires: wireList(m[2]),
+      ...(m[1] ? { name: unquote(m[1]) } : {})
+    })
+  },
+  // bus put <wire>[, <wire>...] on <bus>
+  {
+    pattern: /^bus\s+put\s+(\S.*?)\s+on\s+(\S.*)$/i,
+    parse: (m) => ({ type: 'bus_put', bus: unquote(m[2]), wires: wireList(m[1]) })
+  },
+  // bus take <wire>[, <wire>...] off
+  {
+    pattern: /^bus\s+take\s+(\S.*?)\s+off$/i,
+    parse: (m) => ({ type: 'bus_take_off', wires: wireList(m[1]) })
+  },
+  // bus plug <bus> into <nodeId>
+  {
+    pattern: /^bus\s+plug\s+(\S.*)\s+into\s+(\S+)$/i,
+    parse: (m) => ({ type: 'bus_plug', bus: unquote(m[1]), nodeId: m[2] })
+  },
+  // bus rename <bus> to <name>
+  {
+    pattern: /^bus\s+rename\s+(".*?"|\S.*?)\s+to\s+(\S.*)$/i,
+    parse: (m) => ({ type: 'bus_rename', bus: unquote(m[1]), name: unquote(m[2]) })
+  },
+  // bus delete <bus>
+  {
+    pattern: /^bus\s+delete\s+(\S.*)$/i,
+    parse: (m) => ({ type: 'bus_delete', bus: unquote(m[1]) })
   },
   // interface [list]
   {
@@ -687,6 +740,7 @@ export function parseCommand(input: string): ParseResult {
     'move',
     'layout',
     'canvas',
+    'bus',
     'interface',
     'ports',
     'duplicate',

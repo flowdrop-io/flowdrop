@@ -1,7 +1,7 @@
 <!--
   @component
-  The corner control of the canvas: zoom in, zoom out, fit the view, the "Tidy up" broom (when the canvas
-  offers it), the switch between buses and plain wires (when the workflow has a bus) and a read-only count of what is on the canvas ("6 nodes").
+  The corner control of the canvas: zoom in, zoom out, fit the view, the "Tidy up" broom and "Auto layout" (when the
+  canvas offers them), the switch between buses and plain wires (when the workflow has a bus) and a read-only count of what is on the canvas ("6 nodes").
 
   The full "6 nodes · 6 connections" is the count's title and accessible name. A cycle warning appears next to the
   count when the graph loops. When the WebMCP desktop bridge is installed and offers tools, its button is the
@@ -31,6 +31,8 @@
     onfit?: () => void;
     /** Tidy up the whole graph. No broom without it (read-only canvas). */
     ontidy?: () => void;
+    /** Lay out the whole graph anew. No button without it (read-only canvas). */
+    onautolayout?: () => void;
     /** Whether the buses are drawn, or plain wires in their place. */
     busesShown?: boolean;
     /** Switch between buses and plain wires. No button without it (no bus on the canvas). */
@@ -43,6 +45,7 @@
     hasCycles = false,
     onfit,
     ontidy,
+    onautolayout,
     busesShown = true,
     onbuses
   }: Props = $props();
@@ -81,6 +84,16 @@
           onclick={ontidy}
         >
           <Icon icon="mdi:broom" />
+        </ControlButton>
+      {/if}
+      {#if onautolayout}
+        <ControlButton
+          class="fd-auto-layout-button"
+          title={getMsgs().tidy.autoTitle}
+          aria-label={getMsgs().tidy.auto}
+          onclick={onautolayout}
+        >
+          <Icon icon="mdi:auto-fix" />
         </ControlButton>
       {/if}
       {#if onbuses}

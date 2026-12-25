@@ -47,6 +47,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     tab stop whose description says which output goes to which input; Enter opens its menu, with "Reshape"
     and "Wires". The port menu has "Put on bus" and "Take a line from bus", the node menu "Plug into bus".
     Menu entries that are not available can be reached, so their reason is read out.
+  - Buses in the Console, the AI Assistant and WebMCP: `bus list`, `bus create ["<name>"] with <wire>, …`,
+    `bus put … on <bus>`, `bus take … off`, `bus plug <bus> into <node>`, `bus rename` and `bus delete` (tools
+    `bus_create`, `bus_put`, `bus_take_off`, `bus_plug`, `bus_rename`, `bus_delete`, and `inspect` with
+    "buses"). A wire is an output with all its wires (`node.1:out`) or one of them (`node.1:out>other.1:in`).
+    The command says what goes on a new bus and the editor finds its path. `list edges` and the workflow
+    state sent to the Assistant say which bus a wire is on, and `connect` says when the output is on a bus;
+    it does not put the new wire there.
+- **Auto layout button** beside Tidy up: `layout auto`, then the view fits the result. One undo step.
 - **Canvas toolbox** on the left edge of an editable canvas: Move view (the default, a plain drag pans and
   Shift+drag selects, as before), Select area and Bus. The `showToolbox` option of `mountFlowDropApp` and
   `mountWorkflowEditor`, and the prop of the same name on `<App>` (default `true`), hides it.

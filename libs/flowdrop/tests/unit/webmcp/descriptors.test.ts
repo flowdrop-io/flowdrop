@@ -80,6 +80,13 @@ const ALL_COMMAND_TYPES: Record<Command['type'], true> = {
   ports_list: true,
   ports_exposure: true,
   ports_move: true,
+  bus_list: true,
+  bus_create: true,
+  bus_put: true,
+  bus_take_off: true,
+  bus_plug: true,
+  bus_rename: true,
+  bus_delete: true,
   duplicate_node: true,
   workflow_get: true,
   workflow_set: true,
@@ -115,8 +122,14 @@ describe('D8 coverage', () => {
       expect(EXCLUDED_COMMAND_TYPES as readonly string[]).toContain(type);
       expect(verbs).not.toContain(type);
     }
-    // The four reads are one tool.
-    for (const read of ['interface_list', 'ports_list', 'workflow_get', 'playground_get']) {
+    // The five reads are one tool.
+    for (const read of [
+      'bus_list',
+      'interface_list',
+      'ports_list',
+      'workflow_get',
+      'playground_get'
+    ]) {
       expect(verbs).not.toContain(read);
     }
     expect(verbs).toContain('inspect');
@@ -607,6 +620,38 @@ const PAIRS: Array<{ dsl: string; verb: string; args: Record<string, unknown> }>
     verb: 'beautify_node',
     args: { nodeId: 'compose.1', strategy: 'ports', dryRun: true }
   },
+  { dsl: 'bus', verb: 'inspect', args: { what: 'buses' } },
+  {
+    dsl: 'bus create "Shared data" with llm_node.1:text, llm_node.1:text>compose.1:in',
+    verb: 'bus_create',
+    args: { name: 'Shared data', wires: ['llm_node.1:text', 'llm_node.1:text>compose.1:in'] }
+  },
+  {
+    dsl: 'bus create with llm_node.1:text',
+    verb: 'bus_create',
+    args: { wires: ['llm_node.1:text'] }
+  },
+  {
+    dsl: 'bus put llm_node.1:text on "Shared data"',
+    verb: 'bus_put',
+    args: { bus: 'Shared data', wires: ['llm_node.1:text'] }
+  },
+  {
+    dsl: 'bus take llm_node.1:text off',
+    verb: 'bus_take_off',
+    args: { wires: ['llm_node.1:text'] }
+  },
+  {
+    dsl: 'bus plug Shared data into llm_node.1',
+    verb: 'bus_plug',
+    args: { bus: 'Shared data', nodeId: 'llm_node.1' }
+  },
+  {
+    dsl: 'bus rename bus to Shared data',
+    verb: 'bus_rename',
+    args: { bus: 'bus', name: 'Shared data' }
+  },
+  { dsl: 'bus delete bus', verb: 'bus_delete', args: { bus: 'bus' } },
   { dsl: 'interface list', verb: 'inspect', args: { what: 'interface' } },
   {
     dsl: 'interface expose llm_node.1:text as answer',
@@ -757,6 +802,12 @@ describe('describeCommand', () => {
         inspect_node_layout: { nodeId: 'a.1' },
         beautify_node: { nodeId: 'a.1', strategy: 'ports', dryRun: true, gapX: 120, gapY: 40 },
         view: { action: 'fit_view' },
+        bus_create: { wires: ['a.1:o'], name: 'x' },
+        bus_put: { bus: 'x', wires: ['a.1:o'] },
+        bus_take_off: { wires: ['a.1:o'] },
+        bus_plug: { bus: 'x', nodeId: 'a.1' },
+        bus_rename: { bus: 'x', name: 'y' },
+        bus_delete: { bus: 'x' },
         interface_expose: { nodeId: 'a.1', port: 'o' },
         interface_add: { side: 'input', id: 'q' },
         interface_remove: { side: 'input', id: 'q' },
@@ -784,6 +835,7 @@ describe('describeCommand for commands without a tool of their own', () => {
       { type: 'interface_pull', side: 'input', id: 'q' },
       { type: 'interface_move', side: 'input', id: 'q', position: 2 },
       { type: 'ports_move', nodeId: 'a.1', port: 'o', position: 1 },
+      { type: 'bus_list' },
       { type: 'interface_list' },
       { type: 'ports_list', nodeId: 'a.1' },
       { type: 'workflow_get' },

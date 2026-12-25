@@ -62,11 +62,18 @@ Every node has an ID in the format `<type>.<number>`, e.g., `my_node.1`, `my_nod
 
 ### Connections
 
-| Command        | Syntax                                            | Description                              |
-| -------------- | ------------------------------------------------- | ---------------------------------------- |
-| **connect**    | `connect <nodeId>:<port> to <nodeId>:<port>`      | Connect an output port to an input port. |
-| **disconnect** | `disconnect <nodeId>:<port> from <nodeId>:<port>` | Remove a specific connection.            |
-| **disconnect** | `disconnect <nodeId>`                             | Remove all connections from a node.      |
+| Command        | Syntax                                            | Description                                                                                                                                                                      |
+| -------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **connect**    | `connect <nodeId>:<port> to <nodeId>:<port>`      | Connect an output port to an input port.                                                                                                                                         |
+| **disconnect** | `disconnect <nodeId>:<port> from <nodeId>:<port>` | Remove a specific connection.                                                                                                                                                    |
+| **disconnect** | `disconnect <nodeId>`                             | Remove all connections from a node.                                                                                                                                              |
+| **bus**        | `bus`                                             | List the drawn buses and what is on them.                                                                                                                                        |
+| **bus create** | `bus create ["<name>"] with <wire>[, <wire>...]`  | Draw a bus that carries these existing wires; the editor finds its path. A wire is `<nodeId>:<port>` (an output, all its wires) or `<nodeId>:<port>><nodeId>:<port>` (one wire). |
+| **bus put**    | `bus put <wire>[, <wire>...] on <bus>`            | Put existing wires on a bus (its id or name).                                                                                                                                    |
+| **bus take**   | `bus take <wire>[, <wire>...] off`                | Make them plain wires again.                                                                                                                                                     |
+| **bus plug**   | `bus plug <bus> into <nodeId>`                    | Give a node with dynamic inputs one input per output on the bus.                                                                                                                 |
+| **bus rename** | `bus rename <bus> to <name>`                      | Rename a bus.                                                                                                                                                                    |
+| **bus delete** | `bus delete <bus>`                                | Remove a bus. Its wires stay.                                                                                                                                                    |
 
 ### Query
 

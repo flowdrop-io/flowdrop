@@ -13,6 +13,8 @@ type FieldKind =
   | 'string'
   | 'number'
   | 'boolean'
+  /** A non-empty list of strings. */
+  | 'strings'
   | 'point'
   /** A `{ nodeId, port }` object, or null. */
   | 'target'
@@ -124,6 +126,13 @@ const RULES: Record<Command['type'], FieldRules> = {
     required: { ...NODE_ID, port: 'string', position: 'number' },
     optional: { side: SIDE }
   },
+  bus_list: {},
+  bus_create: { required: { wires: 'strings' }, optional: { name: 'string' } },
+  bus_put: { required: { bus: 'string', wires: 'strings' } },
+  bus_take_off: { required: { wires: 'strings' } },
+  bus_plug: { required: { bus: 'string', ...NODE_ID } },
+  bus_rename: { required: { bus: 'string', name: 'string' } },
+  bus_delete: { required: { bus: 'string' } },
   duplicate_node: { required: NODE_ID },
   workflow_get: {},
   workflow_set: { required: { field: ['name', 'description', 'format'], value: 'string' } },
@@ -168,6 +177,10 @@ function matches(value: unknown, kind: FieldKind): boolean {
       return isFiniteNumber(value);
     case 'boolean':
       return typeof value === 'boolean';
+    case 'strings':
+      return (
+        Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === 'string')
+      );
     case 'target': {
       if (value === null) return true;
       const target = value as { nodeId?: unknown; port?: unknown } | undefined;
@@ -194,6 +207,7 @@ function matches(value: unknown, kind: FieldKind): boolean {
 
 function describe(kind: FieldKind): string {
   if (Array.isArray(kind)) return `one of ${kind.map((k) => `"${k}"`).join(', ')}`;
+  if (kind === 'strings') return 'a non-empty list of strings';
   if (kind === 'point') return 'an { x, y } object of numbers';
   if (kind === 'target') return 'a { nodeId, port } object or null';
   if (kind === 'chatEdit')
