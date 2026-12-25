@@ -19,11 +19,13 @@
     tagReserve?: () => ReadonlyMap<string, { left: number; right: number }>;
     /** How much of the canvas's right side an open sheet covers (px), read at fit time. */
     fitInset?: () => number;
+    /** Drawings a fit keeps in view beside the nodes: the bus paths, read at fit time. */
+    extraBounds?: () => ReadonlyArray<{ path: ReadonlyArray<[number, number]> }>;
     /** Fit once when the nodes are first measured (the `fitViewOnLoad` setting). */
     fitOnLoad?: boolean;
   }
 
-  let { tagReserve, fitInset, fitOnLoad = false }: Props = $props();
+  let { tagReserve, fitInset, extraBounds, fitOnLoad = false }: Props = $props();
 
   const nodesInitialized = useNodesInitialized();
   const flowStore = useStore();
@@ -110,6 +112,13 @@
         width,
         height
       });
+    }
+    for (const { path } of extraBounds?.() ?? []) {
+      const xs = path.map(([x]) => x);
+      const ys = path.map(([, y]) => y);
+      const x = Math.min(...xs);
+      const y = Math.min(...ys);
+      boxes.push({ id: '', x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y });
     }
     const bounds = boundsWithTags(boxes, tagReserve?.());
     if (!bounds) return;

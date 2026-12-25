@@ -85,6 +85,9 @@
   import { interfaceTagReserve } from '../utils/interfaceTags.js';
   import ZoomTier from './ZoomTier.svelte';
   import InterfaceTagLayer, { type InterfaceTagEdit } from './InterfaceTagLayer.svelte';
+  import BusLayer from './BusLayer.svelte';
+  import { hideBusEdges, unhideBusEdges } from '../utils/bus/canvas.js';
+  import { readBuses } from '../utils/bus/read.js';
   import type { InterfaceMenuActions, PortTarget } from '../editor/interfaceMenu.js';
   import { buildPortMenuEntries, type PortMenuActions } from '../editor/portMenu.js';
   import {
@@ -358,7 +361,7 @@
   } {
     const nodesWithCallbacks = workflow.nodes.map(withNodeCallbacks);
     const styledEdges = EdgeStylingHelper.updateEdgeStyles(workflow.edges, nodesWithCallbacks);
-    return { nodes: nodesWithCallbacks, edges: styledEdges };
+    return { nodes: nodesWithCallbacks, edges: hideBusEdges(styledEdges, workflow) };
   }
 
   // ---------------------------------------------------------------------------
@@ -371,7 +374,7 @@
     const updatedWorkflow = WorkflowOperationsHelper.updateWorkflow(
       storeValue,
       flowNodes,
-      flowEdges
+      unhideBusEdges(flowEdges, storeValue.edges)
     );
     fd.workflow.updateWorkflow(updatedWorkflow);
   }
@@ -608,8 +611,9 @@
     };
     if (!canvasEditable || !canvasControllerRef || dragged.length === 0) return none();
     const moving = new Set(dragged.map((n) => n.id));
+    // A wire that is not drawn (it runs through a bus) has nothing to straighten.
     const wires = canvasControllerRef.canvasWireEnds(
-      ProximityConnectHelper.removePreviewEdges(flowEdges)
+      ProximityConnectHelper.removePreviewEdges(flowEdges).filter((edge) => !edge.hidden)
     );
     const positions = new Map(flowNodes.map((n) => [n.id, n.position]));
     for (const n of dragged) positions.set(n.id, n.position);
@@ -2021,6 +2025,8 @@
                 fd.workflow.current
                   ? interfaceTagReserve(fd.workflow.current)
                   : new Map<string, { left: number; right: number }>()}
+              extraBounds={() =>
+                fd.workflow.current ? [...readBuses(fd.workflow.current).values()] : []}
             />
             <ZoomTier />
             <StraightGuides guides={straightGuides} />
@@ -2031,6 +2037,7 @@
               nodes={flowNodes}
             />
             {#if fd.workflow.current}
+              <BusLayer workflow={fd.workflow.current} />
               <InterfaceTagLayer
                 workflow={fd.workflow.current}
                 editable={canvasEditable}

@@ -1,0 +1,169 @@
+/**
+ * `BusLayer`: what it draws, when it routes again, and its run colours. xyflow
+ * is stood in for by a store of measured nodes, since jsdom has no layout.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { mount, unmount, flushSync } from 'svelte';
+import { routeBus } from '$lib/utils/bus/route.js';
+import { addBus, addLine, takeLine } from '$lib/utils/bus/edits.js';
+import { buildHandleId } from '$lib/utils/handleIds.js';
+import { createFlowDropInstance } from '$lib/stores/instanceContainer.svelte.js';
+import { FLOWDROP_INSTANCE_KEY } from '$lib/stores/getInstance.svelte.js';
+import type { Workflow, WorkflowNode } from '$lib/types/index.js';
+import { node, workflow } from '../utils/bus/fixtures.js';
+
+vi.mock('$lib/utils/bus/route.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('$lib/utils/bus/route.js')>();
+  return { ...actual, routeBus: vi.fn(actual.routeBus) };
+});
+
+const canvas = vi.hoisted(() => ({ flow: undefined as unknown }));
+
+vi.mock('@xyflow/svelte', () => ({
+  useStore: () => canvas.flow,
+  // A compiled component is a function of its anchor and props: render in place.
+  ViewportPortal: (anchor: unknown, props: { children: (anchor: unknown) => void }) =>
+    props.children(anchor)
+}));
+
+const { default: BusLayer } = await import('$lib/components/BusLayer.svelte');
+
+/** The part of xyflow's store the layer reads: moving a node makes a new list. */
+class Flow {
+  nodes = $state.raw<WorkflowNode[]>([]);
+  nodeLookup = new Map<string, unknown>();
+
+  constructor(nodes: WorkflowNode[]) {
+    for (const n of nodes) this.put(n, n.position);
+    this.nodes = [...nodes];
+  }
+
+  private put(n: WorkflowNode, position: { x: number; y: number }): void {
+    const handles = (side: 'input' | 'output') =>
+      n.data.metadata[`${side}s`].map((port) => ({
+        id: buildHandleId(n.id, side, port.id),
+        x: side === 'input' ? -5 : 95,
+        y: 35,
+        width: 10,
+        height: 10
+      }));
+    this.nodeLookup.set(n.id, {
+      measured: { width: 100, height: 80 },
+      internals: {
+        positionAbsolute: position,
+        handleBounds: { source: handles('output'), target: handles('input') }
+      }
+    });
+  }
+
+  drag(id: string, x: number, y: number): void {
+    this.put(this.nodes.find((n) => n.id === id)!, { x, y });
+    this.nodes = [...this.nodes];
+    flushSync();
+  }
+}
+
+const at = (n: WorkflowNode, x: number, y: number): WorkflowNode => ({ ...n, position: { x, y } });
+
+/** Two buses, each with a source card and a taking card, and one card on neither. */
+function twoBuses(): Workflow {
+  let result = workflow([
+    at(node('a', { outputs: ['value'] }), 0, 0),
+    at(node('b', { inputs: ['in'] }), 600, 0),
+    at(node('c', { outputs: ['other'] }), 0, 600),
+    at(node('d', { inputs: ['in'] }), 600, 600),
+    at(node('loose', {}), 1000, 0)
+  ]);
+  for (const [busId, source, output, target, y] of [
+    ['one', 'a', 'value', 'b', 200],
+    ['two', 'c', 'other', 'd', 800]
+  ] as const) {
+    result = addBus(result, {
+      busId,
+      label: busId,
+      path: [
+        [200, y],
+        [500, y]
+      ]
+    });
+    result = addLine(result, { busId, nodeId: source, portId: output });
+    result = takeLine(result, { busId, line: output, nodeId: target, portId: 'in' });
+  }
+  return result;
+}
+
+let layer: ReturnType<typeof mount> | null = null;
+let fd: ReturnType<typeof createFlowDropInstance>;
+let flow: Flow;
+
+beforeEach(() => {
+  const document_ = twoBuses();
+  fd = createFlowDropInstance({ id: 'bus-layer' });
+  flow = new Flow(document_.nodes);
+  canvas.flow = flow;
+  layer = mount(BusLayer, {
+    target: document.body,
+    props: { workflow: document_ },
+    context: new Map([[FLOWDROP_INSTANCE_KEY, fd]])
+  });
+  flushSync();
+  vi.mocked(routeBus).mockClear();
+});
+
+afterEach(() => {
+  if (layer) unmount(layer);
+  layer = null;
+  fd.destroy();
+  document.body.innerHTML = '';
+});
+
+const wires = (busId: string) =>
+  [...document.querySelectorAll(`[data-bus-id="${busId}"] [data-testid="bus-wire"]`)].map((path) =>
+    path.getAttribute('d')
+  );
+
+describe('BusLayer', () => {
+  it('draws each bus with its name and a wire for every source and tap', () => {
+    expect(document.querySelectorAll('[data-testid="bus"]')).toHaveLength(2);
+    expect(wires('one')).toHaveLength(2);
+    expect(
+      [...document.querySelectorAll('[data-testid="bus-name"]')].map((e) => e.textContent?.trim())
+    ).toEqual(['one', 'two']);
+    expect(document.querySelectorAll('[data-testid="bus-point"]')).toHaveLength(4);
+    // The line is not what the port is called, so it is named there.
+    expect(document.querySelector('[data-testid="bus-line-name"]')?.textContent?.trim()).toBe(
+      'value'
+    );
+  });
+
+  it('routes nothing while a card with no wire to a bus is dragged', () => {
+    const before = [...wires('one'), ...wires('two')];
+    flow.drag('loose', 250, 190);
+    flow.drag('loose', 300, 200);
+    expect(routeBus).not.toHaveBeenCalled();
+    expect([...wires('one'), ...wires('two')]).toEqual(before);
+  });
+
+  it('routes only the bus of a dragged card that has a wire', () => {
+    const before = wires('one');
+    const other = wires('two');
+    flow.drag('a', 0, 80);
+    expect(routeBus).toHaveBeenCalledTimes(1);
+    expect(wires('one')).not.toEqual(before);
+    expect(wires('two')).toEqual(other);
+  });
+
+  it('heats the wires of an edge the run passed, without routing again', () => {
+    fd.playground.setNodeStatuses(
+      {
+        a: { status: 'completed', executionCount: 1, isExecuting: false },
+        b: { status: 'running', executionCount: 1, isExecuting: true }
+      },
+      { workflowId: 'w', runId: 'r' } as never
+    );
+    flushSync();
+    expect(document.querySelectorAll('[data-bus-id="one"] [data-hot]')).toHaveLength(2);
+    expect(document.querySelectorAll('[data-bus-id="two"] [data-hot]')).toHaveLength(0);
+    expect(routeBus).not.toHaveBeenCalled();
+  });
+});

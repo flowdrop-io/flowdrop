@@ -340,6 +340,13 @@ export const defaultMessages = {
   },
 
   // "Tidy up": the layout sweep from the canvas button, the canvas menu and the node menu.
+  // The drawn bus on the canvas.
+  bus: {
+    name: (p: { name: string }) => `Bus ${p.name}`,
+    unnamed: 'Bus',
+    lines: (p: { count: number }) => (p.count === 1 ? '1 line' : `${p.count} lines`)
+  },
+
   tidy: {
     // The canvas button's accessible name, tooltip and the canvas menu entry.
     button: 'Tidy up',

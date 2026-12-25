@@ -109,3 +109,46 @@ test.describe('Editor Performance — large graph', () => {
     expect(await getNodeCount(page)).toBe(NODE_COUNT);
   });
 });
+
+test.describe('Editor Performance — large graph with a bus', () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name === 'Mobile Chrome', 'Editor requires desktop-width viewport');
+  });
+
+  test('dragging a card stays responsive, and only an attached one moves wires', async ({
+    page
+  }) => {
+    await page.goto(`/test/editor?workflow=perf&bus=1&count=${NODE_COUNT}`);
+    await waitForEditor(page);
+    await expect
+      .poll(() => getNodeCount(page), { timeout: MOUNT_BUDGET_MS, intervals: [250] })
+      .toBe(NODE_COUNT);
+    const wires = () =>
+      page.getByTestId('bus-wire').evaluateAll((paths) => paths.map((p) => p.getAttribute('d')));
+    await expect.poll(async () => (await wires()).length).toBe(3);
+
+    const timeDrag = async (id: string) => {
+      const box = await page.locator(`.svelte-flow__node[data-id="${id}"]`).boundingBox();
+      if (!box) throw new Error(`node ${id} not found`);
+      const [x, y] = [box.x + box.width / 2, box.y + 8];
+      const start = Date.now();
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      for (let i = 1; i <= 10; i++) await page.mouse.move(x, y + i * 4);
+      await page.mouse.up();
+      return Date.now() - start;
+    };
+
+    const before = await wires();
+    const unattachedMs = await timeDrag('step-252');
+    expect(await wires()).toEqual(before);
+    const attachedMs = await timeDrag('step-249');
+    await expect.poll(wires).not.toEqual(before);
+
+    console.log(
+      `\n  drag (${NODE_COUNT} nodes, 10 steps): ${unattachedMs} ms off the bus, ` +
+        `${attachedMs} ms on it\n`
+    );
+    expect(Math.max(unattachedMs, attachedMs)).toBeLessThan(MOUNT_BUDGET_MS);
+  });
+});

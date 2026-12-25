@@ -42,7 +42,8 @@ export async function gotoEditor(
     | 'disconnected'
     | 'uuid'
     | 'inspector'
-    | 'interface' = 'simple'
+    | 'interface'
+    | 'bus' = 'simple'
 ): Promise<void> {
   const url = variant === 'simple' ? '/test/editor' : `/test/editor?workflow=${variant}`;
   await page.goto(url);

@@ -16,6 +16,8 @@
                            Output-like node (loose controls, then General / Execution /
                            Ports groups, several ports), a node with no ports, and a
                            subworkflow executor with an external workflow link
+    - ?workflow=bus      -> a drawn bus: line sources, taps, a merge node plugged in by one
+                           cable and a result put back on the bus
     - ?workflow=config   -> the config-form shapes: a Switch-like gateway whose
                            `default_branch` carries `x-item-ref` (a row mark in the branch
                            list), a second one with `default_branch` wired to an input, one
@@ -1560,7 +1562,185 @@
     metadata: configMeta
   };
 
+  // Bus variant (?workflow=bus): a drawn bus with a line source on four cards, taps,
+  // a merge node plugged in by one cable, and a result put back on the bus.
+  const busNodeType = (
+    id: string,
+    name: string,
+    icon: string,
+    inputs: Array<[string, string]>,
+    outputs: Array<[string, string]>,
+    dynamic = false
+  ): NodeMetadata => ({
+    node_type_id: id,
+    name,
+    description: name,
+    category: 'processing',
+    version: '1.0.0',
+    type: 'default',
+    icon,
+    inputs: inputs.map(([port, label]) => ({
+      id: port,
+      name: label,
+      type: 'input',
+      dataType: 'string'
+    })),
+    outputs: outputs.map(([port, label]) => ({
+      id: port,
+      name: label,
+      type: 'output',
+      dataType: 'string'
+    })),
+    configSchema: {
+      type: 'object',
+      properties: dynamic ? { dynamicInputs: { type: 'array', items: { type: 'object' } } } : {}
+    }
+  });
+  const busNode = (
+    id: string,
+    position: [number, number],
+    metadata: NodeMetadata,
+    config: Record<string, unknown> = {}
+  ) => ({
+    id,
+    type: 'universalNode',
+    position: { x: position[0], y: position[1] },
+    data: { label: metadata.name, config, metadata }
+  });
+  const busEdge = (
+    source: string,
+    output: string,
+    target: string,
+    input: string,
+    line?: string
+  ) => ({
+    id: `${source}-${output}-${target}-${input}`,
+    source,
+    target,
+    sourceHandle: `${source}-output-${output}`,
+    targetHandle: `${target}-input-${input}`,
+    ...(line && { data: { bus: 'article', line } })
+  });
+  const busWorkflow: Workflow = {
+    id: 'test-workflow-bus',
+    name: 'Bus Test Workflow',
+    description: 'A drawn bus: line sources, taps, a plugged merge node and a result put back',
+    nodes: [
+      busNode(
+        'read.1',
+        [0, 0],
+        busNodeType(
+          'read',
+          'Read article',
+          'mdi:file-document-outline',
+          [],
+          [
+            ['title', 'title'],
+            ['body', 'body']
+          ]
+        )
+      ),
+      busNode(
+        'user.1',
+        [0, 200],
+        busNodeType('user', 'Load user', 'mdi:account', [], [['author', 'author']])
+      ),
+      busNode(
+        'tags.1',
+        [0, 400],
+        busNodeType('tags', 'Find tags', 'mdi:tag-multiple', [], [['tags', 'tags']])
+      ),
+      busNode(
+        'merge.1',
+        [600, -20],
+        busNodeType('merge', 'Merge', 'mdi:call-merge', [], [['merged', 'merged']], true),
+        {
+          dynamicInputs: ['title', 'body', 'author', 'tags'].map((name) => ({
+            name,
+            label: name,
+            dataType: 'string'
+          }))
+        }
+      ),
+      busNode(
+        'email.1',
+        [600, 340],
+        busNodeType(
+          'email',
+          'Send email',
+          'mdi:email-outline',
+          [
+            ['to', 'to'],
+            ['subject', 'subject']
+          ],
+          []
+        )
+      ),
+      busNode(
+        'sum.1',
+        [1040, -20],
+        busNodeType(
+          'sum',
+          'Summarise',
+          'mdi:text-short',
+          [['content', 'content']],
+          [['summary', 'summary']]
+        )
+      ),
+      busNode(
+        'save.1',
+        [1040, 340],
+        busNodeType(
+          'save',
+          'Save article',
+          'mdi:content-save-outline',
+          [
+            ['article', 'article'],
+            ['summary', 'summary']
+          ],
+          []
+        )
+      )
+    ],
+    edges: [
+      busEdge('user.1', 'author', 'email.1', 'to', 'author'),
+      busEdge('read.1', 'title', 'email.1', 'subject', 'title'),
+      busEdge('read.1', 'title', 'merge.1', 'title', 'title'),
+      busEdge('read.1', 'body', 'merge.1', 'body', 'body'),
+      busEdge('user.1', 'author', 'merge.1', 'author', 'author'),
+      busEdge('tags.1', 'tags', 'merge.1', 'tags', 'tags'),
+      busEdge('sum.1', 'summary', 'save.1', 'summary', 'summary'),
+      busEdge('merge.1', 'merged', 'sum.1', 'content'),
+      busEdge('merge.1', 'merged', 'save.1', 'article')
+    ],
+    metadata: {
+      schemaVersion: '1.0.0',
+      createdAt: '2024-01-01T00:00:00Z',
+      updatedAt: '2024-01-01T00:00:00Z',
+      buses: {
+        article: {
+          label: 'Article fields',
+          path: [
+            [420, -60],
+            [420, 620],
+            [960, 620],
+            [960, 40]
+          ],
+          lines: {
+            title: 'read.1-output-title',
+            body: 'read.1-output-body',
+            author: 'user.1-output-author',
+            tags: 'tags.1-output-tags',
+            summary: 'sum.1-output-summary'
+          },
+          plugs: ['merge.1']
+        }
+      }
+    }
+  };
+
   const workflows: Record<string, Workflow> = {
+    bus: busWorkflow,
     straight: straightWorkflow,
     tangled: tangledWorkflow,
     lanes: lanesWorkflow,
@@ -1583,9 +1763,57 @@
   let perfCount = $derived(
     Math.min(5000, Math.max(1, Number($page.url.searchParams.get('count')) || 500))
   );
+  // ?workflow=perf&bus=1 also draws a bus in the middle of the graph, where a
+  // fitted view shows it: two cards feed it a data line, a third takes one.
+  function withPerfBus(workflow: Workflow): Workflow {
+    const ports: Record<string, 'output' | 'input'> = {
+      'step-248': 'output',
+      'step-249': 'output',
+      'step-250': 'input'
+    };
+    const source = workflow.nodes.find((node) => node.id === 'step-248');
+    if (!source) return workflow;
+    const { x, y } = source.position;
+    return {
+      ...workflow,
+      nodes: workflow.nodes.map((node) => {
+        const side = ports[node.id];
+        if (!side) return node;
+        const metadata = node.data.metadata;
+        const port = { id: 'value', name: 'value', type: side, dataType: 'string' } as const;
+        return {
+          ...node,
+          data: {
+            ...node.data,
+            metadata:
+              side === 'input'
+                ? { ...metadata, inputs: [...metadata.inputs, port] }
+                : { ...metadata, outputs: [...metadata.outputs, port] }
+          }
+        };
+      }),
+      edges: [...workflow.edges, busEdge('step-248', 'value', 'step-250', 'value', 'first')],
+      metadata: {
+        ...workflow.metadata!,
+        buses: {
+          article: {
+            label: 'Perf bus',
+            path: [
+              [x, y + 220],
+              [x + 1300, y + 220]
+            ],
+            lines: { first: 'step-248-output-value', second: 'step-249-output-value' }
+          }
+        }
+      }
+    };
+  }
+  let perfBus = $derived($page.url.searchParams.get('bus') === '1');
   let baseWorkflow = $derived(
     workflowVariant === 'perf'
-      ? createChainedTriggerWorkflow(perfCount, 'perf-chain')
+      ? perfBus
+        ? withPerfBus(createChainedTriggerWorkflow(perfCount, 'perf-chain'))
+        : createChainedTriggerWorkflow(perfCount, 'perf-chain')
       : (workflows[workflowVariant] ?? simpleWorkflow)
   );
   // --- Playground settings, as a FlowDrop 2.7.0 backend sends them ---
