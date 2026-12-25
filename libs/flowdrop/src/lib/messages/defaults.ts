@@ -351,7 +351,17 @@ export const defaultMessages = {
     drawNext: 'Click the next corner',
     drawFinish: 'Click here to finish',
     tooShort: 'That was too short',
-    tooShortBody: 'Press and drag along the path you want.'
+    tooShortBody: 'Press and drag along the path you want.',
+    // Editing a bus: its menu, the name field and the points where wires meet it.
+    rename: 'Rename',
+    unpinAll: 'Unpin all wires',
+    delete: 'Delete bus',
+    nameLabel: 'Bus name',
+    nameEmpty: 'A bus needs a name',
+    confirmDelete: (p: { name: string }) => `Delete the bus “${p.name}”? Its wires stay.`,
+    endTip: 'Drag to make the bus longer or shorter',
+    pinTip: 'Drag to pin this wire in place',
+    pinnedTip: 'Pinned here. Double-click to unpin.'
   },
 
   // The toolbox on the left edge of the canvas. The names are also the tooltips.

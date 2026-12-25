@@ -21,6 +21,7 @@ const canvas = vi.hoisted(() => ({ flow: undefined as unknown }));
 
 vi.mock('@xyflow/svelte', () => ({
   useStore: () => canvas.flow,
+  useSvelteFlow: () => ({ screenToFlowPosition: (point: { x: number; y: number }) => point }),
   // A compiled component is a function of its anchor and props: render in place.
   ViewportPortal: (anchor: unknown, props: { children: (anchor: unknown) => void }) =>
     props.children(anchor)
@@ -32,6 +33,7 @@ const { default: BusLayer } = await import('$lib/components/BusLayer.svelte');
 class Flow {
   nodes = $state.raw<WorkflowNode[]>([]);
   nodeLookup = new Map<string, unknown>();
+  edges: Array<{ selected?: boolean }> = [];
 
   constructor(nodes: WorkflowNode[]) {
     for (const n of nodes) this.put(n, n.position);

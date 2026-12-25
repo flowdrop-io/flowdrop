@@ -2069,7 +2069,10 @@
               nodes={flowNodes}
             />
             {#if fd.workflow.current}
-              <BusLayer workflow={fd.workflow.current} />
+              <BusLayer
+                workflow={fd.workflow.current}
+                editable={canvasEditable && props.editorMode !== 'test' && tool === 'move'}
+              />
               {#if toolboxShown && tool === 'bus'}
                 <BusPen ondone={() => (tool = 'move')} />
               {/if}

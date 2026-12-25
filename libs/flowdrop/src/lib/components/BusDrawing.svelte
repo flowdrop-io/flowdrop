@@ -3,17 +3,41 @@
   One bus of `BusLayer`: its path, wires, cable, points and names. Wire ends
   come from xyflow's measured handles, the routes from `utils/bus/route.ts`,
   and they are only worked out again when something they depend on changes.
+  With `edit` it also has the things to take hold of: the two ends, the straight
+  pieces, the points and the name. It only reports them; `BusLayer` acts.
 
   **Use it for** nothing by itself; `BusLayer` renders one per bus.
-  **Not for** editing a bus: it is view only.
+  **Not for** keeping selection or saving: that is `BusLayer`.
 -->
+
+<script lang="ts" module>
+  import type { BusGrab } from '../utils/bus/gesture.js';
+
+  /** What was pressed: the name also opens the menu. */
+  export type BusPressed = 'bus' | 'name';
+
+  export interface BusEditing {
+    selected: boolean;
+    /** The name being typed, while renaming. */
+    name: string | null;
+    onpress: (event: PointerEvent, grab: BusGrab, pressed: BusPressed) => void;
+    onmenu: (event: MouseEvent) => void;
+    onunpin: (port: string) => void;
+    onname: (value: string) => void;
+    onsubmit: () => void;
+    oncancel: () => void;
+  }
+</script>
 
 <script lang="ts">
   import { useStore, ViewportPortal, type InternalNode } from '@xyflow/svelte';
+  import type { Attachment } from 'svelte/attachments';
+  import { on } from 'svelte/events';
   import { lanePath } from '../layout/lanePath.js';
   import { m } from '../messages/index.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
   import type { BusPoint, WorkflowNode } from '../types/index.js';
+  import { nearestOnPath } from '../utils/bus/path.js';
   import { routeBus } from '../utils/bus/route.js';
   import {
     busGeometry,
@@ -25,14 +49,17 @@
     type BusScene
   } from '../utils/bus/scene.js';
   import { isEdgeHot } from '../utils/runEdges.js';
+  import InterfaceNameInput from './InterfaceNameInput.svelte';
+  import NodeTip from './nodes/NodeTip.svelte';
 
   interface Props {
     scene: BusScene;
     /** The workflow's nodes: where the cards without a wire to this bus stand. */
     nodes: readonly WorkflowNode[];
+    edit?: BusEditing;
   }
 
-  const { scene, nodes }: Props = $props();
+  const { scene, nodes, edit }: Props = $props();
 
   const fd = getInstance();
   const flow = useStore();
@@ -74,7 +101,95 @@
     const routes = routeBus(path, ends, obstacles);
     const ports = new Map(ends.map((end) => [end.key, end]));
     const points = path.map((point) => point.join()).join(' L ');
-    return { d: `M ${points}`, spot: labelSpot(path), routes, ports };
+    return { path, d: `M ${points}`, spot: labelSpot(path), routes, ports };
+  });
+
+  const pieces = $derived(
+    drawn.path.slice(1).map((to, index) => {
+      const from = drawn.path[index];
+      return { index, d: `M ${from.join()} L ${to.join()}`, vertical: from[0] === to[0] };
+    })
+  );
+
+  /** The two ends, each with an arrow pointing the way it goes on. */
+  const tips = $derived(
+    ([0, 1] as const).map((end) => {
+      const [at, before] = end
+        ? [drawn.path[drawn.path.length - 1], drawn.path[drawn.path.length - 2]]
+        : [drawn.path[0], drawn.path[1]];
+      const [dx, dy] = [Math.sign(at[0] - before[0]), Math.sign(at[1] - before[1])];
+      const arrow = dx
+        ? `M ${at[0] - 2 * dx},${at[1] - 4} l ${4 * dx},4 l ${-4 * dx},4`
+        : `M ${at[0] - 4},${at[1] - 2 * dy} l 4,${4 * dy} l 4,${-4 * dy}`;
+      return { end, at, arrow };
+    })
+  );
+
+  /** The least a thing to take hold of measures on screen, however far out the view is. */
+  const reach = (size: number): number => Math.max(size, size / flow.viewport.zoom);
+
+  let tip = $state.raw<{ anchor: DOMRect; text: string } | null>(null);
+  let tipTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function hideTip(): void {
+    clearTimeout(tipTimer);
+    tip = null;
+  }
+
+  function showTip(element: Element, text: () => string): void {
+    hideTip();
+    tipTimer = setTimeout(
+      () => (tip = { anchor: element.getBoundingClientRect(), text: text() }),
+      400
+    );
+  }
+
+  $effect(() => () => clearTimeout(tipTimer));
+
+  /**
+   * Something of the bus to take hold of. Listeners on the element itself, so
+   * the canvas's own (pan, zoom on double-click, its menu) never hear of it.
+   */
+  function handle(
+    grab: () => BusGrab,
+    pressed: BusPressed = 'bus',
+    help?: () => string
+  ): Attachment<Element> {
+    return (element) => {
+      const offs = [
+        on(element, 'pointerenter', () => {
+          if (help) showTip(element, help);
+        }),
+        on(element, 'pointerleave', hideTip),
+        on(element, 'pointerdown', (event) => {
+          if ((event.target as Element).closest('input')) return;
+          hideTip();
+          edit?.onpress(event as PointerEvent, grab(), pressed);
+        }),
+        // One finger must not move the view; two go through, to zoom.
+        on(element, 'touchstart', (event) => {
+          if ((event as TouchEvent).touches.length === 1) event.stopPropagation();
+        }),
+        on(element, 'contextmenu', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          hideTip();
+          edit?.onmenu(event as MouseEvent);
+        }),
+        on(element, 'dblclick', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const held = grab();
+          if (held.kind === 'pin') edit?.onunpin(held.for);
+        })
+      ];
+      return () => offs.forEach((off) => off());
+    };
+  }
+
+  const nameGrab = (): BusGrab => ({
+    kind: 'piece',
+    index: nearestOnPath(drawn.path, drawn.spot).index
   });
 
   function isHot(end: BusEnd): boolean {
@@ -105,11 +220,16 @@
 <ViewportPortal target="back">
   <svg
     class="fd-bus"
+    class:fd-bus--selected={edit?.selected}
     role="img"
     aria-label={scene.label ? msg.name({ name: scene.label }) : msg.unnamed}
     data-testid="bus"
     data-bus-id={scene.id}
+    data-selected={edit?.selected || undefined}
   >
+    {#if edit?.selected}
+      <path class="fd-bus__halo" d={drawn.d} />
+    {/if}
     {#each wires as wire (wire.end.key)}
       {#if wire.end.kind === 'plug'}
         <g
@@ -136,9 +256,52 @@
     {/each}
     <path class="fd-bus__band" d={drawn.d} data-testid="bus-path" />
     <path class="fd-bus__core" d={drawn.d} />
+    {#if edit}
+      {#each pieces as piece (piece.index)}
+        <path
+          class="fd-bus__hit"
+          style:cursor={piece.vertical ? 'ew-resize' : 'ns-resize'}
+          style:stroke-width="{reach(22)}px"
+          d={piece.d}
+          data-testid="bus-piece"
+          {@attach handle(() => ({ kind: 'piece', index: piece.index }))}
+        />
+      {/each}
+    {/if}
   </svg>
 
-  {#if scene.label}
+  {#if edit && edit.name !== null}
+    <div
+      class="fd-bus__name fd-bus__name--editing"
+      style:left="{drawn.spot[0]}px"
+      style:top="{drawn.spot[1]}px"
+    >
+      <InterfaceNameInput
+        value={edit.name}
+        label={msg.nameLabel}
+        error={edit.name.trim() ? null : msg.nameEmpty}
+        onchange={edit.onname}
+        onsubmit={edit.onsubmit}
+        oncancel={edit.oncancel}
+        testId="bus-name-input"
+      />
+    </div>
+  {:else if edit}
+    <div
+      class="fd-bus__name fd-bus__name--button"
+      class:fd-bus__name--selected={edit.selected}
+      style:left="{drawn.spot[0]}px"
+      style:top="{drawn.spot[1]}px"
+      role="button"
+      tabindex="-1"
+      aria-label={scene.label ? msg.name({ name: scene.label }) : msg.unnamed}
+      data-testid="bus-name"
+      data-bus-name={scene.id}
+      {@attach handle(nameGrab, 'name')}
+    >
+      {scene.label || msg.unnamed}
+    </div>
+  {:else if scene.label}
     <div
       class="fd-bus__name"
       style:left="{drawn.spot[0]}px"
@@ -175,7 +338,7 @@
 </ViewportPortal>
 
 <ViewportPortal target="front">
-  <svg class="fd-bus" aria-hidden="true">
+  <svg class="fd-bus" class:fd-bus--selected={edit?.selected} aria-hidden="true">
     {#each wires as wire (wire.end.key)}
       {#if wire.end.kind === 'plug'}
         <rect
@@ -195,13 +358,55 @@
         class:fd-bus__point--pinned={wire.pinned}
         cx={wire.at[0]}
         cy={wire.at[1]}
-        r={wire.pinned ? 5.5 : 4}
+        r={wire.pinned ? 6.5 : 4}
         data-testid="bus-point"
         data-for={wire.end.for}
+        data-pinned={wire.pinned || undefined}
       />
+      {#if edit}
+        <circle
+          class="fd-bus__area fd-bus__area--point"
+          cx={wire.at[0]}
+          cy={wire.at[1]}
+          r={reach(9)}
+          data-testid="bus-point-area"
+          data-for={wire.end.for}
+          {@attach handle(
+            () => ({ kind: 'pin', for: wire.end.for }),
+            'bus',
+            () => (wire.pinned ? msg.pinnedTip : msg.pinTip)
+          )}
+        />
+      {/if}
     {/each}
+    <!-- Over the points: a wire that meets the bus at its end must not hide the grip. -->
+    {#if edit}
+      {#each tips as { end, at, arrow } (end)}
+        <g class="fd-bus__end">
+          <circle class="fd-bus__grip" cx={at[0]} cy={at[1]} r="10" />
+          <path class="fd-bus__arrow" d={arrow} />
+          <circle
+            class="fd-bus__area fd-bus__area--end"
+            cx={at[0]}
+            cy={at[1]}
+            r={reach(16)}
+            data-testid="bus-end"
+            data-end={end}
+            {@attach handle(
+              () => ({ kind: 'end', end }),
+              'bus',
+              () => msg.endTip
+            )}
+          />
+        </g>
+      {/each}
+    {/if}
   </svg>
 </ViewportPortal>
+
+{#if tip}
+  <NodeTip anchor={tip.anchor} title={tip.text} />
+{/if}
 
 <style>
   /* A dot at the flow origin that draws outside itself, in flow coordinates. */
@@ -274,13 +479,63 @@
     stroke: var(--fd-success);
   }
 
+  /* Placed by hand: filled and ringed, so it stands out from the band. */
   .fd-bus__point--pinned {
-    fill: var(--fd-edge-data);
+    fill: var(--fd-primary);
     stroke: var(--fd-card);
+    stroke-width: 2.5px;
   }
 
   .fd-bus__point--pinned.fd-bus__point--hot {
     fill: var(--fd-success);
+  }
+
+  .fd-bus__halo {
+    stroke: color-mix(in srgb, var(--fd-ring) 45%, transparent);
+    stroke-width: 24px;
+  }
+
+  .fd-bus--selected .fd-bus__band,
+  .fd-bus--selected .fd-bus__grip,
+  .fd-bus--selected .fd-bus__arrow {
+    stroke: var(--fd-edge-data-selected);
+  }
+
+  /* What takes the pointer, unseen. */
+  .fd-bus__hit {
+    stroke: transparent;
+    stroke-linecap: butt;
+    pointer-events: stroke;
+    touch-action: none;
+  }
+
+  .fd-bus__area {
+    fill: transparent;
+    pointer-events: all;
+    touch-action: none;
+  }
+
+  .fd-bus__area--end {
+    cursor: move;
+  }
+
+  .fd-bus__area--point {
+    cursor: grab;
+  }
+
+  .fd-bus__grip {
+    fill: var(--fd-card);
+    stroke: var(--fd-edge-data);
+    stroke-width: 2.5px;
+  }
+
+  .fd-bus__arrow {
+    stroke: var(--fd-edge-data);
+    stroke-width: 2px;
+  }
+
+  .fd-bus__end:hover .fd-bus__grip {
+    fill: var(--fd-muted);
   }
 
   .fd-bus__name,
@@ -321,6 +576,43 @@
   .fd-bus__count {
     transform: translate(calc(-100% - 8px), 8px);
     color: var(--fd-muted-foreground);
+  }
+
+  .fd-bus__name--button {
+    pointer-events: auto;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .fd-bus__name--selected {
+    border-color: var(--fd-edge-data-selected);
+    outline: 3px solid color-mix(in srgb, var(--fd-ring) 45%, transparent);
+  }
+
+  .fd-bus__name--editing {
+    pointer-events: auto;
+    border-color: var(--fd-ring);
+  }
+
+  /* The field takes the name's place and look. */
+  .fd-bus__name--editing :global(.fd-iface-name) {
+    height: 1lh;
+    font-family: var(--fd-font-sans);
+    font-size: inherit;
+    font-weight: inherit;
+    text-align: center;
+  }
+
+  /* The hint under it stays readable over the wires. */
+  .fd-bus__name--editing :global(.fd-iface-name__hint),
+  .fd-bus__name--editing :global(.fd-iface-name__error) {
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 1px var(--fd-space-3xs);
+    background-color: var(--fd-card);
+    border-radius: var(--fd-radius-sm);
+    font-weight: 400;
   }
 
   /* Zoom tiers, as the interface tags: outline drops the secondary text, glyph

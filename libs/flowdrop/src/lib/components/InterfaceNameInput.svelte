@@ -21,11 +21,13 @@
     onchange: (value: string) => void;
     onsubmit: () => void;
     oncancel: () => void;
+    /** Accessible name; the field names an interface entry unless told otherwise. */
+    label?: string;
     /** Test hook. */
     testId?: string;
   }
 
-  const { value, error = null, onchange, onsubmit, oncancel, testId }: Props = $props();
+  const { value, error = null, onchange, onsubmit, oncancel, label, testId }: Props = $props();
 
   const focusAndSelect: Attachment<HTMLInputElement> = (el) => {
     el.focus({ preventScroll: true });
@@ -53,7 +55,7 @@
   style:width="{Math.max(4, Array.from(value).length + 1)}ch"
   spellcheck="false"
   autocomplete="off"
-  aria-label={m().workflowInterface.tagNameLabel}
+  aria-label={label ?? m().workflowInterface.tagNameLabel}
   aria-invalid={error ? 'true' : undefined}
   aria-describedby={error ? 'fd-iface-name-error' : undefined}
   data-testid={testId ?? 'interface-name-input'}
