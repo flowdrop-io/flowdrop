@@ -235,6 +235,17 @@ describe('plugs', () => {
     expect(inputs(next, 'merge.1')![1]).toMatchObject({ name: 'title_2', label: 'title' });
   });
 
+  it('avoids the names of dynamic outputs and of config properties', () => {
+    const start = withBus();
+    start.nodes[2].data.config.dynamicOutputs = [{ name: 'title', dataType: 'string' }];
+    start.nodes[2].data.metadata.configSchema!.properties.body = { type: 'string' };
+    expect(inputs(plug(start), 'merge.1')!.map((i) => i.name)).toEqual([
+      'title_2',
+      'body_2',
+      'author'
+    ]);
+  });
+
   it('leaves out lines that would loop', () => {
     const start = addLine(withBus(), { busId: 'bus', nodeId: 'sum.1', portId: 'summary' });
     start.edges = [edge('merge.1', 'merged', 'sum.1', 'content')];

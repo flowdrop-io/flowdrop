@@ -302,7 +302,11 @@ export function plugBus(
   );
 
   const inputs = [...dynamicInputs(node)];
-  const taken = [...metadata.inputs.map((port) => port.id), ...inputs.map((port) => port.name)];
+  // Every port of the node, and its config properties, which win over a port of the same name.
+  const taken = [
+    ...[...busPorts(node, 'input'), ...busPorts(node, 'output')].map((port) => port.id),
+    ...Object.keys(metadata.configSchema?.properties ?? {})
+  ];
   const config = { ...node.data.config, ...(first ? metadata.extensions?.bus?.config : {}) };
   const target: WorkflowNode = { ...node, data: { ...node.data, config } };
   const added: WorkflowEdge[] = [];
