@@ -252,6 +252,17 @@
       ];
     })
   );
+
+  /** The line names beside the ports: one label per port, with every line it takes. */
+  const lineNames = $derived.by(() => {
+    const taps = wires.filter((wire) => wire.end.kind === 'tap');
+    return taps.flatMap((wire) => {
+      const same = taps.filter((other) => other.end.for === wire.end.for);
+      if (same[0] !== wire || (same.length === 1 && !showsLineName(wire.end))) return [];
+      const text = same.map((other) => other.end.line).join(', ');
+      return [{ for: wire.end.for, at: wire.port, text }];
+    });
+  });
 </script>
 
 <ViewportPortal target="back">
@@ -366,18 +377,20 @@
   {/if}
   <span id={describedBy} hidden>{description}</span>
 
+  {#each lineNames as name (name.for)}
+    <div
+      class="fd-bus__line-name"
+      style:left="{name.at[0]}px"
+      style:top="{name.at[1]}px"
+      data-testid="bus-line-name"
+      data-for={name.for}
+    >
+      {name.text}
+    </div>
+  {/each}
+
   {#each wires as wire (wire.end.key)}
-    {#if showsLineName(wire.end)}
-      <div
-        class="fd-bus__line-name"
-        style:left="{wire.port[0]}px"
-        style:top="{wire.port[1]}px"
-        data-testid="bus-line-name"
-        data-for={wire.end.for}
-      >
-        {wire.end.line}
-      </div>
-    {:else if wire.end.kind === 'plug' && onlines}
+    {#if wire.end.kind === 'plug' && onlines}
       <div class="fd-bus__lines" style:left="{wire.port[0]}px" style:top="{wire.port[1]}px">
         <Button
           size="sm"

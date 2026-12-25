@@ -372,3 +372,41 @@ for (const [name, query] of [
     await expect(menu(page)).toHaveCount(0);
   });
 }
+
+test('an input with two lines offers both of their wires', async ({ page }) => {
+  await gotoEditor(page, 'bus');
+  const port = 'email.1-input-subject';
+  await dropPort(page, port, [420, 300]);
+  await item(page, /^body /).click();
+  await expect(wire(page, port)).toHaveCount(2);
+  // One label for the two wires, which lie on each other.
+  await expect(page.locator(`[data-testid="bus-line-name"][data-for="${port}"]`)).toHaveText(
+    'title, body'
+  );
+
+  const point = page.locator(`[data-testid="bus-point-area"][data-for="${port}"]`).last();
+  const both = [item(page, /^title → Send email/), item(page, /^body → Send email/)];
+  await point.click({ button: 'right' });
+  for (const entry of both) await expect(entry).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toHaveCount(0);
+
+  // Either wire can be reached: the second here, the first below.
+  await point.click();
+  await both[1].click();
+  await item(page, 'Take off the bus').click();
+  await expect(wire(page, port)).toHaveCount(1);
+  let saved = document(await save(page)).edges;
+  expect(saved).toContain('read.1-output-title > email.1-input-subject (article.title)');
+  expect(saved).toContain('read.1-output-body > email.1-input-subject');
+
+  await undo(page);
+  await expect(wire(page, port)).toHaveCount(2);
+  await point.click();
+  await both[0].click();
+  await item(page, 'Take off the bus').click();
+  await expect(wire(page, port)).toHaveCount(1);
+  saved = document(await save(page)).edges;
+  expect(saved).toContain('read.1-output-title > email.1-input-subject');
+  expect(saved).toContain('read.1-output-body > email.1-input-subject (article.body)');
+});

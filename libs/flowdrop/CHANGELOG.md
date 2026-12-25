@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   input on it to take a line, plug it into a node with dynamic inputs to give the node one input per line.
   It is a drawing: the workflow holds only ordinary port-to-port edges, so nothing changes for an engine that
   runs the workflow, and an editor that does not know buses shows plain wires.
-  - Taking a line adds a wire and removes none, as a plain connection does.
+  - Taking a line adds a wire and removes none, as a plain connection does. The wires of an input that takes
+    two lines lie on each other: a click or right-click on them lists both.
   - Clicking a port and then the bus connects them too. While the workflow has a bus, a click on the empty
     canvas or a card puts the clicked port down.
   - Plugging in uses what the node already has: a wire from a line's output into a dynamic input joins the

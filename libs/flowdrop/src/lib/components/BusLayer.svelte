@@ -11,7 +11,7 @@
   piece to move it, and a wire's point to pin it (double-click unpins). A press
   selects the bus (Delete removes it, its wires stay); the name and a right-click
   open its menu, with its lines. A click on a wire or its point opens that
-  wire's menu. A drag is only shown until it ends, then saved as one edit.
+  wire's menu, or the list of both when an input takes two lines. A drag is only shown until it ends, then saved as one edit.
 
   From the keyboard the focused bus takes Enter or Space (its menu), Delete,
   Shift+F10 and Esc. "Reshape" in the menu moves its ends, pieces and wire
@@ -90,10 +90,14 @@
   let press: Press | null = null;
   let preview = $state.raw<{ id: string; shape: BusShape } | null>(null);
   let selected = $state<string | null>(null);
-  /** The open menu: of a bus, of the list of its wires, of one wire, or of canvas wires. */
+  /**
+   * The open menu: of a bus, of the list of its wires (or of those of one port),
+   * of one wire, or of canvas wires.
+   */
   let menu = $state.raw<
     | ({ id: string; x: number; y: number } & (
-        | { kind: 'bus' | 'wires' }
+        | { kind: 'bus' }
+        | { kind: 'wires'; port?: string }
         | { kind: 'wire'; key: string }
         | { kind: 'edges'; edgeIds: string[] }
       ))
@@ -199,8 +203,9 @@
     menu = { kind: 'bus', id: busId, x, y };
   }
 
-  const endFor = (busId: string, port: string): BusEnd | undefined =>
-    sceneOf(busId)?.ends.find((end) => end.for === port);
+  /** The wires of a port: an input that takes two lines has two. */
+  const endsAt = (busId: string, port: string): BusEnd[] =>
+    sceneOf(busId)?.ends.filter((end) => end.for === port) ?? [];
 
   /** The menu of a wire, a little aside, so a double-click still reaches its point. */
   function openWire(busId: string, end: BusEnd | undefined, x: number, y: number): void {
@@ -208,6 +213,13 @@
     menu = null;
     if (end.kind === 'plug') connect?.openLines(busId, end.nodeId, x + 8, y + 8);
     else menu = { kind: 'wire', id: busId, key: end.key, x: x + 8, y: y + 8 };
+  }
+
+  /** A press on a wire or its point. Wires of one port lie on each other, so both are listed. */
+  function openPort(busId: string, port: string, x: number, y: number): void {
+    const ends = endsAt(busId, port);
+    if (ends.length > 1) menu = { kind: 'wires', id: busId, port, x: x + 8, y: y + 8 };
+    else openWire(busId, ends[0], x, y);
   }
 
   function onpress(event: PointerEvent, busId: string, grab: BusGrab, pressed: BusPressed): void {
@@ -273,7 +285,7 @@
     if (!drag) {
       if (pressed === 'name') openMenu(busId, event.clientX, event.clientY);
       else if (grab.kind === 'pin') {
-        openWire(busId, endFor(busId, grab.for), event.clientX, event.clientY);
+        openPort(busId, grab.for, event.clientX, event.clientY);
       } else select(busId);
     } else if (shape) {
       // Pins follow a new path by themselves.
@@ -403,9 +415,10 @@
     return msg.wireTo({ line: end.line, node, port: extractPortId(end.for) ?? end.line });
   }
 
-  /** Every wire of a bus; choosing one opens its menu. */
-  function wireListEntries(busId: string, x: number, y: number): CanvasMenuEntry[] {
-    return (sceneOf(busId)?.ends ?? []).map((end) => ({
+  /** The wires of a bus, or of one of its ports; choosing one opens its menu. */
+  function wireListEntries(busId: string, x: number, y: number, port?: string): CanvasMenuEntry[] {
+    const ends = port ? endsAt(busId, port) : (sceneOf(busId)?.ends ?? []);
+    return ends.map((end) => ({
       id: `wire-${end.key}`,
       label: wireTitle(end),
       run: () => openWire(busId, end, x - 8, y - 8)
@@ -442,8 +455,8 @@
     if (part.kind === 'piece') {
       return msg.partPiece({ n: part.index + 1, count: shape.path.length - 1 });
     }
-    const end = endFor(busId, part.for);
-    return msg.partWire({ wire: end ? wireTitle(end) : part.for });
+    const wire = endsAt(busId, part.for).map(wireTitle).join(', ');
+    return msg.partWire({ wire: wire || part.for });
   }
 
   /** The spot of a part, to keep on screen. */
@@ -585,7 +598,7 @@
     }
     if (menu.kind === 'bus') return { entries: busEntries(id, x, y) };
     const title = msg.wiresTitle({ name: sceneOf(id)?.label || msg.unnamed });
-    return { title, entries: wireListEntries(id, x, y) };
+    return { title, entries: wireListEntries(id, x, y, menu.port) };
   });
 
   function submitName(): void {
@@ -717,7 +730,7 @@
           onpress: (event, grab, pressed) => onpress(event, scene.id, grab, pressed),
           onmenu: (event, grab) => {
             if (grab.kind === 'pin') {
-              openWire(scene.id, endFor(scene.id, grab.for), event.clientX, event.clientY);
+              openPort(scene.id, grab.for, event.clientX, event.clientY);
             } else openMenu(scene.id, event.clientX, event.clientY);
           },
           onunpin: (port) => unpin(scene.id, port),
@@ -751,8 +764,9 @@
       x={menu.x}
       y={menu.y}
       onselect={(entry) => {
-        // A wire's menu opens with the focus on the bus, and gives it back there.
-        if (menu?.kind === 'wires') nameOf(menu.id)?.focus({ preventScroll: true });
+        // From the bus's list, a wire's menu opens with the focus on the bus, and gives it
+        // back there.
+        if (menu?.kind === 'wires' && !menu.port) nameOf(menu.id)?.focus({ preventScroll: true });
         menu = null;
         runEntry(entry);
       }}
