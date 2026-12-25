@@ -20,13 +20,17 @@ export type ReshapePart =
   /** Where the wire of a port (or a node's cable) meets the bus. */
   | { kind: 'wire'; for: string };
 
-/** The parts in the order Tab goes through them. */
+/**
+ * The parts in the order Tab goes through them. `wires` are the ports (and
+ * nodes) with a wire to the bus; a port with two wires is one part, as its pin
+ * is.
+ */
 export function reshapeParts(path: readonly BusPoint[], wires: readonly string[]): ReshapePart[] {
   return [
     { kind: 'end', end: 0 },
     ...path.slice(1).map((_, index): ReshapePart => ({ kind: 'piece', index })),
     { kind: 'end', end: 1 },
-    ...wires.map((port): ReshapePart => ({ kind: 'wire', for: port }))
+    ...[...new Set(wires)].map((port): ReshapePart => ({ kind: 'wire', for: port }))
   ];
 }
 

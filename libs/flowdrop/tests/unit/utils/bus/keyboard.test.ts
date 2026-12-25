@@ -33,6 +33,17 @@ describe('reshape parts', () => {
     expect(cyclePart(parts, parts[0], -1)).toEqual(parts[4]);
   });
 
+  it('list a port once, however many wires it has, so Tab gets past it', () => {
+    const shared = reshapeParts(shape.path, ['wire', 'wire', 'cable']);
+    const seen = [shared[0]];
+    for (let i = 1; i < shared.length; i++) seen.push(cyclePart(shared, seen[i - 1], 1));
+    expect(seen.filter((part) => part.kind === 'wire').map((part) => part.for)).toEqual([
+      'wire',
+      'cable'
+    ]);
+    expect(cyclePart(shared, seen[seen.length - 1], 1)).toEqual(shared[0]);
+  });
+
   it('take arrows as grid steps, five with Shift', () => {
     expect(arrowStep('ArrowUp', false)).toEqual([0, -1]);
     expect(arrowStep('ArrowLeft', true)).toEqual([-5, 0]);
