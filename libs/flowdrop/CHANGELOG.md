@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   input on it to take a line, plug it into a node with dynamic inputs to give the node one input per line.
   It is a drawing: the workflow holds only ordinary port-to-port edges, so nothing changes for an engine that
   runs the workflow, and an editor that does not know buses shows plain wires.
+  - Taking a line adds a wire and removes none, as a plain connection does.
+  - Clicking a port and then the bus connects them too. While the workflow has a bus, a click on the empty
+    canvas or a card puts the clicked port down.
   - Plugging in uses what the node already has: a wire from a line's output into a dynamic input joins the
     bus, and an unused input made for the line is wired again, before a new input is added.
   - Drafts keep the buses, and comparing your version with the saved one after a save conflict shows when
@@ -20,8 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Tidy up leaves the bus where it is and moves cards off it, right and down. "Tidy node" keeps the
     card off the bus too.
   - Wires that are there already can go on too: right-click a wire (or press Shift+F10 on it) and choose
-    "Put on bus"; with several wires selected, all of them go. "Take off the bus", on the menu of a wire at
-    the bus or of a cable, makes plain wires of them again. It is the same edge throughout.
+    "Put on bus"; with several wires selected, all that can go on do, and the menu says how many stay and why.
+    "Take off the bus", on the menu of a wire at the bus or of a cable, makes plain wires of them again. It is
+    the same edge throughout.
   - Ends and straight pieces can be moved, wire points pinned, the bus renamed or deleted (its wires stay).
     Each action is one undo step.
   - Everything works from the keyboard. With the Bus tool a cursor appears on the canvas: arrows move and
@@ -48,7 +52,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The save and export helpers keep workflow metadata.** `WorkflowOperationsHelper.saveWorkflow` and
   `exportWorkflow` rebuilt `metadata` from the schema version and the two dates, dropping every other member.
   `WorkflowAdapter.importWorkflow` and the in-memory `updateWorkflow` of the storage service did the same
-  and now keep every member too. `WorkflowAdapter` also keeps the bus members of edges.
+  and now keep every member too. `updateWorkflow` takes a given `metadata` as the whole of it, so a removed
+  member stays removed; `author` and `tags` are kept when left out. `WorkflowAdapter` also keeps the bus
+  members of edges.
 - **A node with wired dynamic inputs or outputs can be swapped from the canvas.** Confirming the swap did
   nothing. The swap panel now lists the connections that cannot be kept, and says why when a swap is refused.
 - **Swapping from the canvas keeps what follows a port without a wire,** such as an interface binding, as
