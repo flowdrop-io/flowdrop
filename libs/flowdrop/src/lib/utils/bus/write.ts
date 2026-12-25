@@ -14,7 +14,10 @@ function isEmpty(value: unknown): boolean {
 }
 
 /** A stored bus entry with some members replaced; an empty member is removed. */
-export function patchBus(stored: unknown, patch: Partial<WorkflowBus>): Record<string, unknown> {
+export function patchBus(
+  stored: unknown,
+  patch: Partial<Record<keyof WorkflowBus, unknown>>
+): Record<string, unknown> {
   const next: Record<string, unknown> = { ...(isRecord(stored) ? stored : {}), ...patch };
   for (const key of Object.keys(patch)) {
     if (isEmpty(next[key])) delete next[key];

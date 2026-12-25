@@ -393,3 +393,108 @@ describe('names that mean something of their own', () => {
     expect(inputs(from('__meta'), 'merge.1')![0].name).toMatch(/^[A-Za-z]/);
   });
 });
+
+describe('what this version does not know', () => {
+  const later = { from: 'read.1-output-body' };
+  const plugEntry = { node: 'merge.1' };
+  const pinEntry = { for: 'x', spline: [1, 2] };
+  const pin = { for: 'read.1-output-title', at: [290, 100], colour: 'red' };
+
+  /** A bus with entries of a later shape in its lines, plugs and pins. */
+  function newer(): Workflow {
+    const start = plugBus(withBus(), { busId: 'bus', nodeId: 'merge.1' });
+    const stored = start.metadata.buses!.bus as unknown as Record<string, unknown>;
+    stored.lines = { ...(stored.lines as object), later };
+    stored.plugs = [...(stored.plugs as string[]), plugEntry];
+    stored.pins = [pin, pinEntry];
+    return start;
+  }
+
+  const swap = {
+    oldNodeId: 'read.1',
+    newNodeId: 'fetch.1',
+    portMappings: [
+      {
+        oldHandleId: '',
+        newHandleId: '',
+        oldPortId: 'title',
+        newPortId: 'title',
+        direction: 'output' as const
+      }
+    ]
+  };
+  const edits: [string, (w: Workflow) => Workflow][] = [
+    ['addLine', (w) => addLine(w, { busId: 'bus', nodeId: 'sum.1', portId: 'summary' })],
+    ['removeLine', (w) => removeLine(w, { busId: 'bus', line: 'body' })],
+    [
+      'reshapeBus path',
+      (w) =>
+        reshapeBus(w, {
+          busId: 'bus',
+          path: [
+            [350, 0],
+            [350, 450]
+          ]
+        })
+    ],
+    ['reshapeBus pins', (w) => reshapeBus(w, { busId: 'bus', pins: [] })],
+    ['renameBus', (w) => renameBus(w, { busId: 'bus', label: 'Other' })],
+    [
+      'plugBus',
+      (w) =>
+        plugBus(addLine(w, { busId: 'bus', nodeId: 'sum.1', portId: 'summary' }), {
+          busId: 'bus',
+          nodeId: 'merge.1'
+        })
+    ],
+    ['unplugBus', (w) => unplugBus(w, { busId: 'bus', nodeId: 'merge.1' })],
+    ['followBusSwap', (w) => followBusSwap(w, swap)],
+    [
+      'reconcileBuses',
+      (w) => reconcileBuses({ ...w, nodes: w.nodes.filter((n) => n.id !== 'user.1') })
+    ]
+  ];
+
+  it.each(edits)('%s keeps it', (name, edit) => {
+    const start = newer();
+    const next = edit(start);
+    expect(next).not.toBe(start);
+    const stored = next.metadata.buses!.bus as unknown as {
+      lines: Record<string, unknown>;
+      plugs: unknown[];
+      pins: unknown[];
+    };
+    expect(stored.lines.later).toEqual(later);
+    expect(stored.plugs).toContainEqual(plugEntry);
+    expect(stored.pins).toContainEqual(pinEntry);
+    if (name !== 'reshapeBus pins') {
+      expect(stored.pins).toContainEqual(expect.objectContaining({ colour: 'red' }));
+    }
+  });
+
+  it('keeps members of a pin that is moved onto the path or follows a swap', () => {
+    const moved = reshapeBus(newer(), {
+      busId: 'bus',
+      path: [
+        [350, 0],
+        [350, 450]
+      ]
+    });
+    expect(bus(moved).pins).toContainEqual({ ...pin, at: [350, 100] });
+    expect(bus(followBusSwap(newer(), swap)).pins).toContainEqual({
+      ...pin,
+      for: 'fetch.1-output-title'
+    });
+  });
+
+  it('gives a new line a name no stored entry has', () => {
+    const start = withBus();
+    const stored = start.metadata.buses!.bus as unknown as { lines: Record<string, unknown> };
+    stored.lines.summary = later;
+    const next = addLine(start, { busId: 'bus', nodeId: 'sum.1', portId: 'summary' });
+    expect(next.metadata.buses!.bus.lines).toMatchObject({
+      summary: later,
+      summary_2: 'sum.1-output-summary'
+    });
+  });
+});

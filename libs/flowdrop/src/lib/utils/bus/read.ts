@@ -52,7 +52,7 @@ export function isBusPath(value: unknown): value is BusPoint[] {
   );
 }
 
-function isPin(value: unknown): value is WorkflowBusPin {
+export function isPin(value: unknown): value is WorkflowBusPin {
   return isRecord(value) && typeof value.for === 'string' && isPoint(value.at);
 }
 
@@ -71,6 +71,23 @@ export function readBus(value: unknown): ReadBus | null {
       : [],
     pins: Array.isArray(value.pins) ? value.pins.filter(isPin) : []
   };
+}
+
+/*
+ * The stored members of one entry, unreadable parts included. An edit changes
+ * these, not what {@link readBus} returns, so that data from a later version
+ * survives it.
+ */
+
+/** The stored lines of a bus entry, by name. */
+export function storedLines(entry: unknown): Record<string, unknown> {
+  return isRecord(entry) && isRecord(entry.lines) ? entry.lines : {};
+}
+
+/** The stored `plugs` or `pins` of a bus entry. */
+export function storedList(entry: unknown, member: 'plugs' | 'pins'): unknown[] {
+  const value = isRecord(entry) ? entry[member] : undefined;
+  return Array.isArray(value) ? value : [];
 }
 
 /** The stored bus entries as they are, readable or not. */

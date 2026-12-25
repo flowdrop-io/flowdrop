@@ -10,9 +10,12 @@ import {
   busAttachments,
   busPorts,
   edgeBus,
+  isPin,
   outputNode,
   readBus,
   storedBuses,
+  storedLines,
+  storedList,
   type ReadBus
 } from './read.js';
 import { patchBus, putBus } from './write.js';
@@ -27,12 +30,28 @@ function lineAlive(workflow: Workflow, handle: string): boolean {
   );
 }
 
-function reconcileBus(workflow: Workflow, id: string, bus: ReadBus): Partial<ReadBus> | null {
-  const patch: Partial<ReadBus> = {};
-  const all = Object.entries(bus.lines);
-  const alive = all.filter(([, handle]) => lineAlive(workflow, handle));
-  const next: ReadBus = { ...bus, lines: Object.fromEntries(alive) };
-  if (alive.length < all.length) patch.lines = next.lines;
+/** The members of a stored entry to rewrite, with only what is gone taken out. */
+function reconcileBus(
+  workflow: Workflow,
+  id: string,
+  stored: unknown,
+  bus: ReadBus
+): Partial<Record<keyof ReadBus, unknown>> | null {
+  const patch: Partial<Record<keyof ReadBus, unknown>> = {};
+  const dead = new Set(
+    Object.entries(bus.lines)
+      .filter(([, handle]) => !lineAlive(workflow, handle))
+      .map(([line]) => line)
+  );
+  const next: ReadBus = {
+    ...bus,
+    lines: Object.fromEntries(Object.entries(bus.lines).filter(([line]) => !dead.has(line)))
+  };
+  if (dead.size > 0) {
+    patch.lines = Object.fromEntries(
+      Object.entries(storedLines(stored)).filter(([line]) => !dead.has(line))
+    );
+  }
 
   const buses = new Map([[id, next]]);
   const fed = new Set(
@@ -40,11 +59,17 @@ function reconcileBus(workflow: Workflow, id: string, bus: ReadBus): Partial<Rea
   );
   const nodeIds = new Set(workflow.nodes.map((node) => node.id));
   next.plugs = bus.plugs.filter((nodeId) => nodeIds.has(nodeId) && fed.has(nodeId));
-  if (next.plugs.length < bus.plugs.length) patch.plugs = next.plugs;
+  if (next.plugs.length < bus.plugs.length) {
+    patch.plugs = storedList(stored, 'plugs').filter(
+      (entry) => typeof entry !== 'string' || next.plugs.includes(entry)
+    );
+  }
 
   const attached = new Set(busAttachments(workflow, id, next).map((item) => item.for));
-  const pins = bus.pins.filter((pin) => attached.has(pin.for));
-  if (pins.length < bus.pins.length) patch.pins = pins;
+  const gone = (pin: unknown) => isPin(pin) && !attached.has(pin.for);
+  if (bus.pins.some(gone)) {
+    patch.pins = storedList(stored, 'pins').filter((pin) => !gone(pin));
+  }
 
   return Object.keys(patch).length > 0 ? patch : null;
 }
@@ -62,7 +87,7 @@ export function reconcileBuses(workflow: Workflow): Workflow {
   let result = workflow;
   for (const [id, stored] of Object.entries(storedBuses(workflow))) {
     const bus = readBus(stored);
-    const patch = bus && reconcileBus(workflow, id, bus);
+    const patch = bus && reconcileBus(workflow, id, stored, bus);
     if (patch) result = putBus(result, id, patchBus(stored, patch));
   }
   return result;

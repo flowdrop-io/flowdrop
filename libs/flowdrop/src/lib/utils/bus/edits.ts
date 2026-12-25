@@ -29,10 +29,13 @@ import {
   edgeBus,
   isBusPath,
   isCableEdge,
+  isPin,
   outputNode,
   readBus,
   readBuses,
   storedBuses,
+  storedLines,
+  storedList,
   type ReadBus
 } from './read.js';
 import { reconcileBuses } from './reconcile.js';
@@ -73,17 +76,21 @@ function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** Pins moved onto the path, keeping only those of wires that are drawn. */
+/**
+ * Stored pins, the readable ones moved onto the path and kept only for wires
+ * that are drawn. An entry that cannot be read stays as it is.
+ */
 function placedPins(
   workflow: Workflow,
   id: string,
   bus: ReadBus,
-  pins: readonly WorkflowBusPin[]
-): WorkflowBusPin[] {
+  pins: readonly unknown[]
+): unknown[] {
   const attached = new Set(busAttachments(workflow, id, bus).map((item) => item.for));
-  return pins
-    .filter((pin) => attached.has(pin.for))
-    .map((pin) => ({ for: pin.for, at: nearestOnPath(bus.path, pin.at).at }));
+  return pins.flatMap((pin) => {
+    if (!isPin(pin)) return [pin];
+    return attached.has(pin.for) ? [{ ...pin, at: nearestOnPath(bus.path, pin.at).at }] : [];
+  });
 }
 
 export function addBus(
@@ -109,8 +116,10 @@ export function reshapeBus(
   const path = args.path ? tidyPath(args.path) : found.bus.path;
   if (!isBusPath(path)) return workflow;
   const next = { ...found.bus, path };
-  const pins = placedPins(workflow, args.busId, next, args.pins ?? found.bus.pins);
-  if (same(path, found.bus.path) && same(pins, found.bus.pins)) return workflow;
+  const stored = storedList(found.stored, 'pins');
+  const given = args.pins && [...args.pins, ...stored.filter((pin) => !isPin(pin))];
+  const pins = placedPins(workflow, args.busId, next, given ?? stored);
+  if (same(path, found.bus.path) && same(pins, stored)) return workflow;
   return putBus(workflow, args.busId, patchBus(found.stored, { path, pins }));
 }
 
@@ -163,8 +172,9 @@ export function addLine(
   if (!found || checkLine(workflow, args)) return workflow;
   const handle = buildHandleId(args.nodeId, 'output', args.portId);
   if (Object.values(found.bus.lines).includes(handle)) return workflow;
-  const name = busLineName(args.portId, Object.keys(found.bus.lines));
-  const lines = { ...found.bus.lines, [name]: handle };
+  const stored = storedLines(found.stored);
+  const name = busLineName(args.portId, Object.keys(stored));
+  const lines = { ...stored, [name]: handle };
   return putBus(workflow, args.busId, patchBus(found.stored, { lines }));
 }
 
@@ -274,7 +284,7 @@ export function removeLine(workflow: Workflow, args: { busId: string; line: stri
   const buses = new Map([[args.busId, found.bus]]);
   const own = workflow.edges.filter((edge) => edgeBus(edge, buses)?.line === args.line);
   const cables = own.filter((edge) => isCableEdge(edge, found.bus, workflow.nodes));
-  const lines = { ...found.bus.lines };
+  const lines = { ...storedLines(found.stored) };
   delete lines[args.line];
   const next = dropCables(workflow, new Set(own), cables);
   return reconcileBuses(putBus(next, args.busId, patchBus(found.stored, { lines })));
@@ -347,7 +357,7 @@ export function plugBus(
     nodes: workflow.nodes.map((candidate) => (candidate === node ? target : candidate)),
     edges: [...workflow.edges, ...added]
   };
-  const plugs = first ? [...bus.plugs, node.id] : bus.plugs;
+  const plugs = first ? [...storedList(stored, 'plugs'), node.id] : storedList(stored, 'plugs');
   return putBus(next, args.busId, patchBus(stored, { plugs }));
 }
 
@@ -375,7 +385,7 @@ export function unplugBus(
   if (args.lines && pulled.length === 0) return workflow;
   let next = dropCables(workflow, new Set(pulled), pulled);
   if (pulled.length === cables.length) {
-    const plugs = bus.plugs.filter((id) => id !== args.nodeId);
+    const plugs = storedList(stored, 'plugs').filter((id) => id !== args.nodeId);
     next = putBus(next, args.busId, patchBus(stored, { plugs }));
   }
   return reconcileBuses(next);
@@ -398,20 +408,32 @@ export function followBusSwap(
   );
   const moved = (value: string) =>
     value === oldNodeId ? newNodeId : (handles.get(value) ?? value);
+  const line = (value: unknown) =>
+    typeof value === 'string' ? (handles.get(value) ?? value) : value;
 
   let result = workflow;
   for (const [id, stored] of Object.entries(storedBuses(workflow))) {
-    const bus = readBus(stored);
-    if (!bus) continue;
-    const next = {
-      lines: Object.fromEntries(
-        Object.entries(bus.lines).map(([line, handle]) => [line, handles.get(handle) ?? handle])
-      ),
-      plugs: bus.plugs.map((nodeId) => (nodeId === oldNodeId ? newNodeId : nodeId)),
-      pins: bus.pins.map((pin) => ({ ...pin, for: moved(pin.for) }))
+    if (!readBus(stored)) continue;
+    const before = {
+      lines: storedLines(stored),
+      plugs: storedList(stored, 'plugs'),
+      pins: storedList(stored, 'pins')
     };
-    if (same(next, { lines: bus.lines, plugs: bus.plugs, pins: bus.pins })) continue;
-    result = putBus(result, id, patchBus(stored, next));
+    const after = {
+      lines: Object.fromEntries(
+        Object.entries(before.lines).map(([name, value]) => [name, line(value)])
+      ),
+      plugs: before.plugs.map((nodeId) => (nodeId === oldNodeId ? newNodeId : nodeId)),
+      pins: before.pins.map((pin) => (isPin(pin) ? { ...pin, for: moved(pin.for) } : pin))
+    };
+    // Only what changed is written, so a member of another shape is left alone.
+    const patch = Object.fromEntries(
+      Object.entries(after).filter(
+        ([member, value]) => !same(value, before[member as keyof typeof before])
+      )
+    );
+    if (Object.keys(patch).length === 0) continue;
+    result = putBus(result, id, patchBus(stored, patch));
   }
   return result;
 }
