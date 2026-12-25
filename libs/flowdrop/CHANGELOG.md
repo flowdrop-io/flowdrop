@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   input on it to take a line, plug it into a node with dynamic inputs to give the node one input per line.
   It is a drawing: the workflow holds only ordinary port-to-port edges, so nothing changes for an engine that
   runs the workflow, and an editor that does not know buses shows plain wires.
+  - Plugging in uses what the node already has: a wire from a line's output into a dynamic input joins the
+    bus, and an unused input made for the line is wired again, before a new input is added.
+  - Drafts keep the buses, and comparing your version with the saved one after a save conflict shows when
+    they differ.
   - Ends and straight pieces can be moved, wire points pinned, the bus renamed or deleted (its wires stay).
     Each action is one undo step.
   - Everything works from the keyboard. With the Bus tool a cursor appears on the canvas: arrows move and
@@ -21,10 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     and "Wires". The port menu has "Put on bus" and "Take a line from bus", the node menu "Plug into bus".
     Menu entries that are not available can be reached, so their reason is read out.
 - **Canvas toolbox** on the left edge of an editable canvas: Move view (the default, a plain drag pans and
-  Shift+drag selects, as before), Select area and Bus. New mount option and `<App>` prop `showToolbox`
-  (default `true`) hides it.
+  Shift+drag selects, as before), Select area and Bus. The `showToolbox` option of `mountFlowDropApp` and
+  `mountWorkflowEditor`, and the prop of the same name on `<App>` (default `true`), hides it.
 - **`Workflow.metadata.buses`** and **`data.bus`** / **`data.line`** on edges, with the types `WorkflowBus`,
   `WorkflowBusPin` and `BusPoint`.
+- **Workflow store methods for buses:** `addBus`, `reshapeBus`, `renameBus`, `removeBus`, `addBusLine`,
+  `takeBusLine`, `removeBusLine`, `plugBus` and `unplugBus`.
 - **`NodeExtensions.bus.config`**: config values a node type wants set when a bus is first plugged into it
   (for example an output mode that keeps the line names).
 
@@ -36,7 +42,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The save and export helpers keep workflow metadata.** `WorkflowOperationsHelper.saveWorkflow` and
   `exportWorkflow` rebuilt `metadata` from the schema version and the two dates, dropping every other member.
-  `WorkflowAdapter` now also keeps `metadata.buses` and the bus members of edges.
+  `WorkflowAdapter.importWorkflow` and the in-memory `updateWorkflow` of the storage service did the same
+  and now keep every member too. `WorkflowAdapter` also keeps the bus members of edges.
+- **A node with wired dynamic inputs or outputs can be swapped from the canvas.** Confirming the swap did
+  nothing. The swap panel now lists the connections that cannot be kept, and says why when a swap is refused.
+- **Swapping from the canvas keeps what follows a port without a wire,** such as an interface binding, as
+  swapping from the console does.
 
 ## [2.20.0] - 2026-12-15
 
