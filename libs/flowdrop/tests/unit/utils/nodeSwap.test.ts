@@ -19,7 +19,7 @@ import {
   compareSemver,
   SwapValidationError
 } from '$lib/utils/nodeSwap.js';
-import type { SwapStrategy } from '$lib/utils/nodeSwap.js';
+import type { SwapPreview, SwapStrategy } from '$lib/utils/nodeSwap.js';
 import type { WorkflowNode, WorkflowEdge, NodeMetadata, ConfigSchema } from '$lib/types';
 import { PortCompatibilityChecker } from '$lib/utils/connections.js';
 import { DEFAULT_PORT_CONFIG } from '$lib/config/defaultPortConfig.js';
@@ -1702,5 +1702,40 @@ describe('droppedDynamicPortKeys', () => {
   it('does not list absent keys or an absent config', () => {
     expect(droppedDynamicPortKeys({ label: 'x' })).toEqual([]);
     expect(droppedDynamicPortKeys(undefined)).toEqual([]);
+  });
+});
+
+describe('the swap from the canvas and ports it has no row for', () => {
+  const calc = makeNode('calculator.1', calculatorNode);
+  const source = makeNode('src.1', textInputNode);
+  const nodes = [calc, source];
+  const ids = (preview: SwapPreview) =>
+    preview.portMappings.map((m) => `${m.direction}:${m.oldPortId}>${m.newPortId}`).sort();
+
+  it('maps them as the automatic preview does, under what the person chose', () => {
+    const edges = [makeEdge('e1', 'src.1', 'value', 'calculator.1', 'a')];
+    const state = computeInteractiveState(calc, advancedCalculatorNode, edges, nodes);
+    const auto = computeSwapPreview(calc, advancedCalculatorNode, edges, nodes);
+    expect(ids(buildSwapPreviewFromState(state, edges))).toEqual(ids(auto));
+
+    // The wired input moves to the port an unwired one would have had.
+    state.portMappings[0].selectedNewPortId = 'b';
+    expect(ids(buildSwapPreviewFromState(state, edges)).filter((id) => id.endsWith('>b'))).toEqual([
+      'input:a>b'
+    ]);
+
+    // Dropping it does not bring the automatic choice back.
+    state.portMappings[0].selectedNewPortId = null;
+    expect(ids(buildSwapPreviewFromState(state, edges)).join()).not.toContain('input:a>');
+  });
+
+  it('drops an edge into a port the old type does not state, so the swap goes through', () => {
+    const edges = [makeEdge('e1', 'src.1', 'value', 'calculator.1', 'added_by_config')];
+    const state = computeInteractiveState(calc, advancedCalculatorNode, edges, nodes);
+    expect(state.lostEdges).toEqual(edges);
+    const preview = buildSwapPreviewFromState(state, edges);
+    expect(preview.droppedEdges.map((d) => d.edge.id)).toEqual(['e1']);
+    const result = executeSwap(calc, advancedCalculatorNode, preview, nodes, edges);
+    expect(validateSwapResult(result).valid).toBe(true);
   });
 });

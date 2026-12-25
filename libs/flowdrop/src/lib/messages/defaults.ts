@@ -734,6 +734,9 @@ export const defaultMessages = {
     // Edit mode's left slot: Nodes | Assistant.
     nodesTab: 'Nodes',
     workflowCanvas: 'Workflow canvas',
+    // The swap panel: connections with no row to map, and a swap that did not go through.
+    swapLost: 'Connections that cannot be kept',
+    swapRefused: ({ error }: { error: string }) => `The step was not swapped. ${error}`,
     // The skip link at the start of the editor.
     skipToCanvas: 'Skip to the canvas',
     executionLogs: 'Execution logs sidebar',

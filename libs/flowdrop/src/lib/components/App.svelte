@@ -840,6 +840,7 @@
   // Node swap state
   let swapMode = $state<'idle' | 'picking' | 'mapping'>('idle');
   let swapInteractiveState = $state<InteractiveSwapState | null>(null);
+  let swapError = $state<string | null>(null);
 
   // Built-in workflow settings field names — consumer schemas must not reuse these.
   // 'interface' is reserved too: it names `Workflow.interface`'s own tab, not a
@@ -1255,6 +1256,7 @@
     });
 
     swapInteractiveState = interactive;
+    swapError = null;
     swapMode = 'mapping';
   }
 
@@ -1281,6 +1283,7 @@
     const validation = validateSwapResult(result);
     if (!validation.valid) {
       logger.error('Swap validation failed:', validation.error);
+      swapError = validation.error ?? '';
       return;
     }
 
@@ -2516,6 +2519,7 @@
       {#if swapMode === 'mapping' && swapInteractiveState && selectedNodeForConfig}
         <SwapMappingEditor
           interactiveState={swapInteractiveState}
+          error={swapError}
           onConfirm={executeNodeSwap}
           onCancel={cancelSwap}
           onBack={() => {

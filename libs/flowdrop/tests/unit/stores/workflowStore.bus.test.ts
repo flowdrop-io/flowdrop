@@ -12,7 +12,12 @@ import {
 } from '$lib/stores/instanceContainer.svelte.js';
 import { createStoreCommandContext } from '$lib/commands/storeIntegration.svelte.js';
 import { executeCommand } from '$lib/commands/executor.js';
-import { computeSwapPreview, executeSwap } from '$lib/utils/nodeSwap.js';
+import {
+  buildSwapPreviewFromState,
+  computeInteractiveState,
+  computeSwapPreview,
+  executeSwap
+} from '$lib/utils/nodeSwap.js';
 import type { Workflow } from '$lib/types/index.js';
 import { edge, node, sketch, withBus, workflow } from '../utils/bus/fixtures.js';
 
@@ -442,6 +447,32 @@ describe('WorkflowStore: drawn buses', () => {
       expect(entries()).toBe(3);
       fd.historyBindings.undo();
       expect(now()).toEqual(before);
+    });
+
+    it('swap from the canvas: a line nobody takes follows too', () => {
+      load(wired());
+      const { nodes, edges } = store().current!;
+      const reader = nodes[0];
+      const type = { ...reader.data.metadata, node_type_id: 'reader2' };
+      // Only title is taken, so body has no edge to be mapped by.
+      const without = edges.filter((e) => e.sourceHandle !== BODY);
+      const state = computeInteractiveState(reader, type, without, nodes);
+      const preview = buildSwapPreviewFromState(state, without);
+      const swapped = executeSwap(reader, type, preview, nodes, without);
+
+      store().swapNode({
+        nodes: swapped.updatedNodes,
+        edges: swapped.updatedEdges,
+        oldNodeId: reader.id,
+        newNodeId: preview.newNodeId,
+        portMappings: preview.portMappings
+      });
+
+      expect(store().current!.metadata.buses!.bus.lines).toEqual({
+        title: `${preview.newNodeId}-output-title`,
+        body: `${preview.newNodeId}-output-body`,
+        author: AUTHOR
+      });
     });
 
     it('import: loading reconciles and leaves the workflow clean', () => {

@@ -27,6 +27,8 @@ function stateFor(config: Record<string, unknown>): InteractiveSwapState {
     newMetadata: createTestNodeMetadata({ name: 'New' }),
     newNodeId: 'new',
     portMappings: [],
+    autoPortMappings: [],
+    lostEdges: [],
     configMappings: [],
     availableNewInputs: [],
     availableNewOutputs: []
@@ -54,5 +56,21 @@ describe('SwapMappingEditor dynamic port note', () => {
   it('shows no note for an old node without dynamic port config', () => {
     const target = mountEditor(stateFor({ label: 'x', branches: [] }));
     expect(target.textContent).not.toContain(NOTE);
+  });
+});
+
+describe('SwapMappingEditor: connections that have no row', () => {
+  it('lists them and counts them as lost', () => {
+    const lost = {
+      id: 'e1',
+      source: 'src',
+      target: 'old',
+      sourceHandle: 'src-output-value',
+      targetHandle: 'old-input-title'
+    };
+    const target = mountEditor({ ...stateFor({}), lostEdges: [lost] });
+    expect(target.textContent).toContain('title');
+    expect(target.textContent).toContain('1 connection will be lost');
+    expect(target.textContent).not.toContain('No connections or config to map.');
   });
 });

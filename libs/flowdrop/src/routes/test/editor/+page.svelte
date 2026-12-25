@@ -16,6 +16,7 @@
                            Output-like node (loose controls, then General / Execution /
                            Ports groups, several ports), a node with no ports, and a
                            subworkflow executor with an external workflow link
+    - ?dangling=1        -> adds a wire between two nodes that do not exist
     - ?workflow=bus      -> a drawn bus: line sources, taps, a merge node plugged in by one
                            cable and a result put back on the bus
     - ?workflow=bus-start -> the same cards with no bus yet, only the two wires out of the
@@ -1874,7 +1875,13 @@
   );
   // --- Playground settings, as a FlowDrop 2.7.0 backend sends them ---
   let playgroundVariant = $derived($page.url.searchParams.get('playground'));
+  // ?dangling=1: one more wire, to a node that is not there, as broken saved data has it.
   let selectedWorkflow = $derived.by((): Workflow => {
+    if ($page.url.searchParams.get('dangling') !== '1') return playgroundWorkflow;
+    const dangling = { id: 'dangling', source: 'gone.1', target: 'gone.2' };
+    return { ...playgroundWorkflow, edges: [...playgroundWorkflow.edges, dangling] };
+  });
+  let playgroundWorkflow = $derived.by((): Workflow => {
     if (
       playgroundVariant !== 'none' &&
       playgroundVariant !== 'turn' &&

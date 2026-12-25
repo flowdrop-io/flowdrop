@@ -5,7 +5,7 @@
  * selecting nodes, and deleting nodes.
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import {
   gotoEditor,
   getNodeCount,
@@ -151,5 +151,45 @@ test.describe('Node Operations', () => {
 
     // Should have 1 node and 0 edges
     await assertStatusBar(page, 1, 0);
+  });
+});
+
+test.describe('Swapping a node from the canvas', () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name === 'Mobile Chrome', 'Editor requires desktop-width viewport');
+  });
+
+  /** Swap the node for a Text Input, from its canvas menu. */
+  async function swapForTextInput(page: Page, nodeId: string) {
+    await page.locator(`.svelte-flow__node[data-id="${nodeId}"]`).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: /Swap node/ }).click();
+    const picker = page.locator('.swap-picker');
+    await picker.getByPlaceholder(/search/i).fill('Text Input');
+    await picker.getByRole('button', { name: /Text Input/ }).click();
+  }
+
+  test('a node with wired dynamic inputs is swapped, its lost wires counted', async ({ page }) => {
+    await gotoEditor(page, 'bus');
+    await swapForTextInput(page, 'merge.1');
+
+    const panel = page.locator('.swap-editor');
+    await expect(panel).toContainText('Connections that cannot be kept');
+    await expect(panel).toContainText('will be lost');
+    await panel.getByRole('button', { name: /Swap anyway/ }).click();
+
+    await expect(page.locator('.svelte-flow__node[data-id="merge.1"]')).toHaveCount(0);
+    await expect(page.locator('.svelte-flow__node[data-id="text_input.1"]')).toHaveCount(1);
+  });
+
+  test('a swap that is refused says why', async ({ page }) => {
+    await page.goto('/test/editor?workflow=bus&dangling=1');
+    await expect(page.locator('.svelte-flow__node[data-id="merge.1"]')).toBeVisible();
+    await swapForTextInput(page, 'merge.1');
+    await page.locator('.swap-editor__btn--confirm').click();
+
+    await expect(page.locator('.swap-editor').getByRole('alert').last()).toContainText(
+      'The step was not swapped.'
+    );
+    await expect(page.locator('.svelte-flow__node[data-id="merge.1"]')).toHaveCount(1);
   });
 });

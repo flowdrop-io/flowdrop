@@ -181,6 +181,13 @@ export interface InteractiveSwapState {
   configMappings: EditableConfigMapping[];
   availableNewInputs: NodePort[];
   availableNewOutputs: NodePort[];
+  /** What the automatic matching maps, ports without a connection included. */
+  autoPortMappings: PortMapping[];
+  /**
+   * Edges of the old node that get no row: their port is not one its type
+   * states (a dynamic port). The swap removes them.
+   */
+  lostEdges: WorkflowEdge[];
 }
 
 // =========================================================================
@@ -835,7 +842,9 @@ export function computeInteractiveState(
     portMappings,
     configMappings,
     availableNewInputs: [...newMetadata.inputs],
-    availableNewOutputs: [...newMetadata.outputs]
+    availableNewOutputs: [...newMetadata.outputs],
+    autoPortMappings: preview.portMappings,
+    lostEdges: connectedEdges.filter((edge) => !portMappings.some((m) => m.edge === edge))
   };
 }
 
@@ -852,7 +861,7 @@ function isPrimitive(value: unknown): boolean {
  */
 export function buildSwapPreviewFromState(
   state: InteractiveSwapState,
-  _allEdges: WorkflowEdge[]
+  allEdges: WorkflowEdge[]
 ): SwapPreview {
   const keptEdges: SwapPreview['keptEdges'] = [];
   const droppedEdges: SwapPreview['droppedEdges'] = [];
@@ -888,6 +897,14 @@ export function buildSwapPreviewFromState(
     keptEdges.push({ edge: mapping.edge, newEdge });
   }
 
+  const reviewed = new Set(state.portMappings.map((mapping) => mapping.edge.id));
+  for (const edge of allEdges) {
+    const connected = edge.source === state.oldNode.id || edge.target === state.oldNode.id;
+    if (connected && !reviewed.has(edge.id)) {
+      droppedEdges.push({ edge, reason: 'Port not found on original node' });
+    }
+  }
+
   // Build config lists from interactive state
   const configCarriedOver: string[] = [];
   const configReset: string[] = [];
@@ -902,11 +919,9 @@ export function buildSwapPreviewFromState(
     }
   }
 
-  // Port mappings for interface-binding rewrite. Unlike
-  // computeSwapPreviewWithOptions, this only covers ports the interactive
-  // editor surfaced — i.e. ports with a connected edge — since that is the
-  // full extent of what the user reviewed; an exposed-but-unconnected bound
-  // port isn't part of this state and its binding goes dangling on swap.
+  // Port mappings for what follows a port and not an edge (interface bindings,
+  // bus lines): the person's choice for the ports they saw, and the automatic
+  // one for the rest, where it does not take a port they gave to another.
   const portMappings: PortMapping[] = [];
   for (const mapping of state.portMappings) {
     if (!mapping.selectedNewPortId) continue;
@@ -917,6 +932,13 @@ export function buildSwapPreviewFromState(
       newPortId: mapping.selectedNewPortId,
       direction: mapping.direction
     });
+  }
+  const seen = new Set(state.portMappings.map((m) => `${m.direction}:${m.oldPort.id}`));
+  const claimed = new Set(portMappings.map((m) => `${m.direction}:${m.newPortId}`));
+  for (const mapping of state.autoPortMappings) {
+    if (seen.has(`${mapping.direction}:${mapping.oldPortId}`)) continue;
+    if (claimed.has(`${mapping.direction}:${mapping.newPortId}`)) continue;
+    portMappings.push(mapping);
   }
 
   return {

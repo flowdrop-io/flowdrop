@@ -8,6 +8,8 @@
 <script lang="ts">
   import type { InteractiveSwapState } from '../utils/nodeSwap.js';
   import { droppedDynamicPortKeys } from '../utils/nodeSwap.js';
+  import { extractPortId } from '../utils/handleIds.js';
+  import type { WorkflowEdge } from '../types/index.js';
   import Icon from '@iconify/svelte';
   import { getNodeIcon } from '../utils/icons.js';
   import { getCategoryColorToken } from '../utils/colors.js';
@@ -23,9 +25,11 @@
     onConfirm: (state: InteractiveSwapState) => void;
     onCancel: () => void;
     onBack: () => void;
+    /** Why the last confirm was refused. */
+    error?: string | null;
   }
 
-  const { interactiveState, onConfirm, onCancel, onBack }: Props = $props();
+  const { interactiveState, onConfirm, onCancel, onBack, error = null }: Props = $props();
 
   // Local editable copy of the interactive state.
   // JSON round-trip is intentional: structuredClone fails on Svelte 5 proxies.
@@ -37,7 +41,9 @@
   // Derived counts
   let inputMappings = $derived(localState.portMappings.filter((m) => m.direction === 'input'));
   let outputMappings = $derived(localState.portMappings.filter((m) => m.direction === 'output'));
-  let droppedCount = $derived(localState.portMappings.filter((m) => !m.selectedNewPortId).length);
+  let droppedCount = $derived(
+    localState.portMappings.filter((m) => !m.selectedNewPortId).length + localState.lostEdges.length
+  );
   let connectionCount = $derived(localState.portMappings.length);
   let hasDataLoss = $derived(droppedCount > 0);
 
@@ -68,7 +74,17 @@
   );
 
   // Trivial swap: no connections and no config
-  let isTrivial = $derived(connectionCount === 0 && localState.configMappings.length === 0);
+  let isTrivial = $derived(
+    connectionCount === 0 &&
+      localState.lostEdges.length === 0 &&
+      localState.configMappings.length === 0
+  );
+
+  /** The old node's port of an edge that has no row. */
+  function lostPort(edge: WorkflowEdge): string {
+    const own = edge.source === localState.oldNode.id ? edge.sourceHandle : edge.targetHandle;
+    return extractPortId(own) ?? '';
+  }
 
   function handlePortUpdate(index: number, newPortId: string | null): void {
     const mapping = localState.portMappings[index];
@@ -232,6 +248,13 @@
         {/if}
       {/if}
 
+      {#if localState.lostEdges.length > 0}
+        <div class="swap-editor__section-label">{m().layout.swapLost}</div>
+        {#each localState.lostEdges as edge (edge.id)}
+          <div class="swap-editor__info-row">{lostPort(edge)}</div>
+        {/each}
+      {/if}
+
       <!-- Config section -->
       {#if localState.configMappings.length > 0}
         <div
@@ -260,6 +283,13 @@
     <div class="swap-editor__warning" role="alert">
       <Icon icon="heroicons:exclamation-triangle" />
       <span>{droppedCount} connection{droppedCount !== 1 ? 's' : ''} will be lost</span>
+    </div>
+  {/if}
+
+  {#if error}
+    <div class="swap-editor__warning" role="alert">
+      <Icon icon="heroicons:exclamation-triangle" />
+      <span>{m().layout.swapRefused({ error })}</span>
     </div>
   {/if}
 
