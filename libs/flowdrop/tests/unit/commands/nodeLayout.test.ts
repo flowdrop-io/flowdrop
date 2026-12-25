@@ -887,4 +887,32 @@ describe('tidying around a drawn bus', () => {
     const after = run(withBus(path), 'layout node beautify lookup').workflow;
     expect(onBus(after, path)).not.toContain('lookup');
   });
+
+  it('does not level cards for a wire that runs through the bus', () => {
+    // Far enough apart that nothing else wants to move them.
+    const path: [number, number][] = [
+      [500, -40],
+      [500, 900]
+    ];
+    const start = (onBus: boolean) =>
+      ({
+        id: 'w',
+        name: 'w',
+        nodes: [node('from', 0, 0, ['a'], ['x']), node('to', 800, 60, ['a'], ['x'])],
+        edges: [
+          {
+            ...edge('from', 'x', 'to', 'a'),
+            ...(onBus && { data: { bus: 'b', line: 'x' } })
+          }
+        ],
+        metadata: {
+          buses: {
+            b: { label: 'B', path, lines: onBus ? { x: 'from-output-x' } : {}, plugs: [], pins: [] }
+          }
+        }
+      }) as unknown as Workflow;
+    const gap = (workflow: Workflow) => workflow.nodes[1].position.y - workflow.nodes[0].position.y;
+    expect(gap(run(start(false), 'layout beautify').workflow)).toBe(0);
+    expect(gap(run(start(true), 'layout beautify').workflow)).toBe(60);
+  });
 });

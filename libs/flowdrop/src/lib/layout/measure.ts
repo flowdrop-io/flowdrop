@@ -298,7 +298,9 @@ function wireCrossing(a: WirePath, b: WirePath): XY | null {
 export function measure(graph: LayoutGraph, options: LayoutOptions): LayoutMetrics {
   const wires = wirePaths(graph, options);
   const resolved = new Set(wires.map((path) => path.wire.id));
-  const unresolved = graph.wires.filter((wire) => !resolved.has(wire.id)).map((wire) => wire.id);
+  const unresolved = graph.wires
+    .filter((wire) => !wire.onBus && !resolved.has(wire.id))
+    .map((wire) => wire.id);
 
   let straight = 0;
   let total = 0;

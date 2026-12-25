@@ -76,6 +76,11 @@ export interface LayoutWire {
   targetPort: string;
   /** Targets a `loop_back` port: not counted as straight or backward. */
   loopback: boolean;
+  /**
+   * Runs through a drawn bus, so nobody sees it go from card to card. It still says which card
+   * comes first, but it has no path to straighten or cross.
+   */
+  onBus?: boolean;
 }
 
 export interface LayoutGraph {

@@ -270,7 +270,7 @@ function sortedHandles(
   const keyOf = (portId: string): number | null => {
     const ys: number[] = [];
     for (const wire of graph.wires) {
-      if (wire.loopback || wire.source === wire.target) continue;
+      if (wire.loopback || wire.onBus || wire.source === wire.target) continue;
       const mine =
         direction === 'inputs'
           ? wire.target === card.id && wire.targetPort === portId
@@ -357,7 +357,7 @@ function proposeAlign(
   const cards = cardIndex(graph);
   const dys: number[] = [];
   for (const wire of graph.wires) {
-    if (wire.loopback || wire.source === wire.target) continue;
+    if (wire.loopback || wire.onBus || wire.source === wire.target) continue;
     const ends = wireEnds(wire, cards);
     if (!ends) continue;
     if (wire.target === card.id) dys.push(ends.sy - ends.ty);

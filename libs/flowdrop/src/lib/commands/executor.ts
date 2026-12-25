@@ -61,7 +61,7 @@ import { applyConnectionStyling } from '../utils/edgeStyling.js';
 import { computeSwapPreview, executeSwap } from '../utils/nodeSwap.js';
 import { computeAutoLayout } from '../adapters/agentspec/autoLayout.js';
 import { interfaceTagReserve } from '../utils/interfaceTags.js';
-import { readBuses } from '../utils/bus/read.js';
+import { edgeBus, readBuses } from '../utils/bus/read.js';
 import { normalizePlaygroundChat, withPlaygroundChat } from '../utils/playgroundChat.js';
 
 import {
@@ -1724,14 +1724,16 @@ function shortenLayoutIds(lines: string[], nodes: WorkflowNode[]): string {
 
 /** The workflow's layout model, from the canvas measurement when the context has one. */
 function layoutGraphOf(workflow: Workflow, context: CommandContext): LayoutGraph {
+  const buses = readBuses(workflow);
   const graph = fromWorkflow(workflow.nodes, workflow.edges, {
     measured: context.measureNode,
     visualType: context.visualType,
     showDescriptions: context.showDescriptions,
     // Interface tags sit beside their ports: cards keep clear of them like of the card itself.
-    tagReserve: interfaceTagReserve(workflow)
+    tagReserve: interfaceTagReserve(workflow),
+    onBus: (edge) => !!edgeBus(edge, buses)
   });
-  const bus = [...readBuses(workflow).values()].flatMap(({ path }) =>
+  const bus = [...buses.values()].flatMap(({ path }) =>
     path.slice(1).map((to, i) => ({
       x: Math.min(path[i][0], to[0]),
       y: Math.min(path[i][1], to[1]),

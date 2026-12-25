@@ -303,7 +303,7 @@ export function loopbackLanes(
 }
 
 /**
- * Every wire whose ends are known, with its path. With `only`, just the wires it picks (a return
+ * Every wire whose ends are known, with its path; wires on a drawn bus have none. With `only`, just the wires it picks (a return
  * lane still sees the whole graph: its track depends on the other loopbacks).
  */
 export function wirePaths(
@@ -314,7 +314,7 @@ export function wirePaths(
   known?: ReadonlyMap<string, LoopbackLane>
 ): WirePath[] {
   const cards = cardIndex(graph);
-  const picked = only ? graph.wires.filter(only) : graph.wires;
+  const picked = graph.wires.filter((wire) => !wire.onBus && (!only || only(wire)));
   const lanes =
     known ??
     (options.loopbacks === 'lane' && picked.some((wire) => wire.loopback)

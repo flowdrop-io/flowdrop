@@ -50,6 +50,8 @@ export interface FromWorkflowOptions {
   showDescriptions?: boolean;
   /** Room each node's interface tags take beside it (`interfaceTagReserve`). */
   tagReserve?: ReadonlyMap<string, { left: number; right: number }>;
+  /** Whether an edge runs through a drawn bus instead of being drawn itself. */
+  onBus?: (edge: WorkflowEdge) => boolean;
 }
 
 /** Size assumed for an annotation that has not been measured. */
@@ -201,7 +203,8 @@ export function fromWorkflow(
       sourcePort,
       target: edge.target,
       targetPort,
-      loopback: isLoopbackEdge(edge) || targetPort === LOOPBACK_PORT_NAME
+      loopback: isLoopbackEdge(edge) || targetPort === LOOPBACK_PORT_NAME,
+      ...(options.onBus?.(edge) && { onBus: true })
     });
   }
   return { cards, wires };
