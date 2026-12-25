@@ -283,6 +283,20 @@
   let tool = $state<CanvasTool>('move');
   let toolboxRef: CanvasToolbox | undefined = $state();
   let busLayer: BusLayer | undefined = $state();
+  /**
+   * Whether buses are drawn, or the plain wires they stand for. How this canvas
+   * is looked at, and never part of the workflow.
+   */
+  let busesShown = $state(true);
+  const hasBuses = $derived(!!fd.workflow.current && readBuses(fd.workflow.current).size > 0);
+  const busesDrawn = $derived(busesShown || !hasBuses);
+
+  function selectTool(next: CanvasTool): void {
+    tool = next;
+    // A bus is drawn among the others.
+    if (next === 'bus') busesShown = true;
+  }
+
   /** The Bus tool is done: back to Move view, and on to the new bus. */
   function finishBus(busId?: string): void {
     tool = 'move';
@@ -402,7 +416,10 @@
   } {
     const nodesWithCallbacks = workflow.nodes.map(withNodeCallbacks);
     const styledEdges = EdgeStylingHelper.updateEdgeStyles(workflow.edges, nodesWithCallbacks);
-    return { nodes: nodesWithCallbacks, edges: hideBusEdges(styledEdges, workflow) };
+    return {
+      nodes: nodesWithCallbacks,
+      edges: busesDrawn ? hideBusEdges(styledEdges, workflow) : styledEdges
+    };
   }
 
   // ---------------------------------------------------------------------------
@@ -1405,7 +1422,7 @@
   /** A bus is connected only on a canvas that can be edited, outside Test mode. */
   function busEntries(nodeId: string, x: number, y: number) {
     const workflow = fd.workflow.current;
-    if (!workflow || props.editorMode === 'test') return [];
+    if (!workflow || !busesDrawn || props.editorMode === 'test') return [];
     return buildNodeBusEntries(
       workflow,
       nodeId,
@@ -1603,7 +1620,7 @@
     const node = flowNodes.find((n) => n.id === target.nodeId);
     if (!workflow || !node || !canvasControllerRef) return false;
     const entries = buildPortMenuEntries(workflow, target, portMenuActions, getMsgs().contextMenu);
-    if (props.editorMode !== 'test') {
+    if (busesDrawn && props.editorMode !== 'test') {
       const onBus = buildPortBusEntries(
         workflow,
         target,
@@ -2132,7 +2149,9 @@
                   ? interfaceTagReserve(fd.workflow.current)
                   : new Map<string, { left: number; right: number }>()}
               extraBounds={() =>
-                fd.workflow.current ? [...readBuses(fd.workflow.current).values()] : []}
+                fd.workflow.current && busesDrawn
+                  ? [...readBuses(fd.workflow.current).values()]
+                  : []}
             />
             <ZoomTier />
             <StraightGuides guides={straightGuides} />
@@ -2143,13 +2162,15 @@
               nodes={flowNodes}
             />
             {#if fd.workflow.current}
-              <BusLayer
-                bind:this={busLayer}
-                workflow={fd.workflow.current}
-                editable={canvasEditable && props.editorMode !== 'test' && tool !== 'bus'}
-                grips={tool === 'move'}
-                connectable={canvasEditable && props.editorMode !== 'test'}
-              />
+              {#if busesDrawn}
+                <BusLayer
+                  bind:this={busLayer}
+                  workflow={fd.workflow.current}
+                  editable={canvasEditable && props.editorMode !== 'test' && tool !== 'bus'}
+                  grips={tool === 'move'}
+                  connectable={canvasEditable && props.editorMode !== 'test'}
+                />
+              {/if}
               {#if toolboxShown && tool === 'bus'}
                 <BusPen ondone={finishBus} say={(text) => busLayer?.say(text)} />
               {/if}
@@ -2180,6 +2201,8 @@
               {hasCycles}
               onfit={() => canvasControllerRef?.canvasFitView()}
               ontidy={canvasEditable ? tidyLayout : undefined}
+              {busesShown}
+              onbuses={hasBuses ? () => (busesShown = !busesShown) : undefined}
             />
             <!-- Always render Background for consistent bg color in dark/light mode -->
             <Background
@@ -2244,7 +2267,7 @@
       {/if}
 
       {#if toolboxShown}
-        <CanvasToolbox bind:this={toolboxRef} {tool} onselect={(next) => (tool = next)} />
+        <CanvasToolbox bind:this={toolboxRef} {tool} onselect={selectTool} />
       {/if}
 
       {#if openMenu}

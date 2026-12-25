@@ -1,7 +1,7 @@
 <!--
   @component
   The corner control of the canvas: zoom in, zoom out, fit the view, the "Tidy up" broom (when the canvas
-  offers it) and a read-only count of what is on the canvas ("6 nodes").
+  offers it), the switch between buses and plain wires (when the workflow has a bus) and a read-only count of what is on the canvas ("6 nodes").
 
   The full "6 nodes · 6 connections" is the count's title and accessible name. A cycle warning appears next to the
   count when the graph loops. When the WebMCP desktop bridge is installed and offers tools, its button is the
@@ -31,9 +31,21 @@
     onfit?: () => void;
     /** Tidy up the whole graph. No broom without it (read-only canvas). */
     ontidy?: () => void;
+    /** Whether the buses are drawn, or plain wires in their place. */
+    busesShown?: boolean;
+    /** Switch between buses and plain wires. No button without it (no bus on the canvas). */
+    onbuses?: () => void;
   }
 
-  let { nodeCount, edgeCount, hasCycles = false, onfit, ontidy }: Props = $props();
+  let {
+    nodeCount,
+    edgeCount,
+    hasCycles = false,
+    onfit,
+    ontidy,
+    busesShown = true,
+    onbuses
+  }: Props = $props();
 
   // Capture phase: take the fit button's click before xyflow's own handler runs.
   function takeFitClick(event: MouseEvent): void {
@@ -46,6 +58,7 @@
   const msg = $derived(getMsgs().canvasStatus);
   const tidyLabel = $derived(getMsgs().tidy.button);
   const tidyTitle = $derived(`${tidyLabel} (${getMsgs().contextMenu.shortcutTidyLayout})`);
+  const busesLabel = $derived(busesShown ? getMsgs().bus.showWires : getMsgs().bus.showBuses);
   const flowStore = useStore();
   const zoomPercent = $derived(Math.round(flowStore.viewport.zoom * 100));
   const summary = $derived(msg.summary({ nodes: nodeCount, edges: edgeCount }));
@@ -68,6 +81,17 @@
           onclick={ontidy}
         >
           <Icon icon="mdi:broom" />
+        </ControlButton>
+      {/if}
+      {#if onbuses}
+        <ControlButton
+          class="fd-buses-button"
+          title={busesLabel}
+          aria-label={busesLabel}
+          data-testid="bus-view"
+          onclick={onbuses}
+        >
+          <Icon icon={busesShown ? 'mdi:vector-curve' : 'mdi:vector-polyline'} />
         </ControlButton>
       {/if}
       <div class="fd-zoom-status">

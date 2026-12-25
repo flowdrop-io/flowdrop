@@ -344,6 +344,9 @@ export const defaultMessages = {
     name: (p: { name: string }) => `Bus ${p.name}`,
     unnamed: 'Bus',
     lines: (p: { count: number }) => (p.count === 1 ? '1 line' : `${p.count} lines`),
+    // The switch beside the zoom buttons.
+    showWires: 'Show plain wires',
+    showBuses: 'Show buses',
     // Hints near the pointer while drawing a bus, and the toast for a bus too short to keep.
     drawStart: 'Press and drag to draw the bus',
     drawRelease: 'Let go to finish',

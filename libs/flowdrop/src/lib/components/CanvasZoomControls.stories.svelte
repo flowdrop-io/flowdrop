@@ -30,6 +30,8 @@
         hasCycles={args.hasCycles as boolean | undefined}
         onfit={args.onfit as (() => void) | undefined}
         ontidy={args.ontidy as (() => void) | undefined}
+        busesShown={args.busesShown as boolean | undefined}
+        onbuses={args.onbuses as (() => void) | undefined}
       />
     </FlowFrame>
   </InstanceDecorator>
@@ -54,6 +56,18 @@
     docs: {
       description: {
         story: 'When the graph loops back on itself, a cycle warning appears next to the count.'
+      }
+    }
+  }}
+/>
+
+<Story
+  name="Workflow with a bus"
+  args={{ onbuses: fn() }}
+  parameters={{
+    docs: {
+      description: {
+        story: 'With a bus on the canvas, one more button switches to plain wires and back.'
       }
     }
   }}
