@@ -83,13 +83,15 @@ const DEFAULT_CONFIG: AutoLayoutConfig = {
  * @param config - Optional layout configuration
  * @param nodeDimensions - Optional map of node name to measured {width, height}
  * @param tagReserve - Optional room each node needs beside it for interface tags
+ * @param alsoStart - Optional further nodes to start from, for a flow that begins in several places
  * @returns Map of node name to {x, y} position
  */
 export function computeAutoLayout(
   flow: AgentSpecFlow,
   config: Partial<AutoLayoutConfig> = {},
   nodeDimensions?: Map<string, NodeDimensions>,
-  tagReserve?: TagReserve
+  tagReserve?: TagReserve,
+  alsoStart: string[] = []
 ): Map<string, { x: number; y: number }> {
   const cfg = { ...DEFAULT_CONFIG, ...config };
   const positions = new Map<string, { x: number; y: number }>();
@@ -126,7 +128,7 @@ export function computeAutoLayout(
   }
 
   // Assign layers using longest path from start node (BFS with level tracking)
-  const layers = assignLayers(flow.start_node, adjacency, flow.nodes.length);
+  const layers = assignLayers([flow.start_node, ...alsoStart], adjacency, flow.nodes.length);
 
   // Group nodes by layer
   const layerGroups = new Map<number, string[]>();
@@ -243,22 +245,21 @@ export function computeAutoLayout(
 // ============================================================================
 
 /**
- * Assign layers using longest path from the start node (modified BFS).
+ * Assign layers using longest path from the start nodes (modified BFS).
  * This ensures branching nodes fan out properly and convergence points
  * are placed at the correct depth.
  */
 function assignLayers(
-  startNode: string,
+  startNodes: string[],
   adjacency: Map<string, string[]>,
   nodeCount: number
 ): Map<string, number> {
-  const layers = new Map<string, number>();
-  layers.set(startNode, 0);
+  const layers = new Map(startNodes.map((name) => [name, 0]));
 
   // Longest-path BFS: re-queue neighbors whenever their layer increases.
   // This ensures convergence nodes (reached via multiple branches) are
   // placed at the depth of the longest path, not the shortest.
-  const queue: string[] = [startNode];
+  const queue: string[] = [...startNodes];
   let iterations = 0;
   const maxIterations = nodeCount * nodeCount + 100; // Safety limit for cycles
 

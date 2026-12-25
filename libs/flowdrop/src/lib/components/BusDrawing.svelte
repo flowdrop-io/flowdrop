@@ -139,8 +139,12 @@
     const { path, ends, obstacles } = JSON.parse(geometry) as BusGeometry;
     const routes = routeBus(path, ends, obstacles);
     const ports = new Map(ends.map((end) => [end.key, end]));
+    const spot = labelSpot(
+      path,
+      [...routes.values()].map(({ at }) => at)
+    );
     const points = path.map((point) => point.join()).join(' L ');
-    return { path, d: `M ${points}`, spot: labelSpot(path), routes, ports };
+    return { path, d: `M ${points}`, spot, routes, ports };
   });
 
   const pieces = $derived(
@@ -167,6 +171,11 @@
   /** Where the wire of a port (or a node's cable) meets the bus now. */
   export function meets(port: string): BusPoint | undefined {
     return wires.find((wire) => wire.end.for === port)?.at;
+  }
+
+  /** Where the name is. */
+  export function nameSpot(): BusPoint {
+    return drawn.spot;
   }
 
   /** "Bus Article fields", without saying "Bus Bus 2" for a bus that has no name of its own. */

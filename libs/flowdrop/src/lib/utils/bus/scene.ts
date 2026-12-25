@@ -163,18 +163,30 @@ export function busGeometry(
   return { path: scene.path, ends, obstacles };
 }
 
-/** Where the name of a bus goes: the middle of its longest piece, a level one preferred. */
-export function labelSpot(path: readonly BusPoint[]): BusPoint {
+/**
+ * Where the name of a bus goes: the middle of its longest stretch without a
+ * joint, a level one preferred.
+ */
+export function labelSpot(path: readonly BusPoint[], joints: readonly BusPoint[] = []): BusPoint {
   let best = 0;
   let spot: BusPoint = path[0];
   for (let i = 1; i < path.length; i++) {
     const [a, b] = [path[i - 1], path[i]];
-    const length = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
-    // A name is wider than tall, so a level piece holds it three times better.
-    const room = a[1] === b[1] ? length * 3 : length;
-    if (room > best) {
-      best = room;
-      spot = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const [axis, across] = a[1] === b[1] ? [0, 1] : [1, 0];
+    const on = joints
+      .filter((joint) => joint[across] === a[across])
+      .map((joint) => joint[axis])
+      .filter((at) => at > Math.min(a[axis], b[axis]) && at < Math.max(a[axis], b[axis]));
+    const stops = [a[axis], ...on, b[axis]].sort((x, y) => x - y);
+    for (let k = 1; k < stops.length; k++) {
+      const length = stops[k] - stops[k - 1];
+      // A name is wider than tall, so a level piece holds it three times better.
+      const room = axis === 0 ? length * 3 : length;
+      if (room > best) {
+        best = room;
+        spot = [a[0], a[1]];
+        spot[axis] = (stops[k] + stops[k - 1]) / 2;
+      }
     }
   }
   return spot;

@@ -498,7 +498,8 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
     summarize: () => 'Redo'
   },
   auto_layout: {
-    description: 'Re-arrange all nodes automatically. Moves existing nodes.',
+    description:
+      'Re-arrange all nodes from scratch and redraw the buses. To keep the layout, use beautify_layout.',
     inputSchema: object({
       direction: {
         type: 'string',

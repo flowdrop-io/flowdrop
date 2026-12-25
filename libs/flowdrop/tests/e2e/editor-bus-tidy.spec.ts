@@ -97,4 +97,26 @@ test.describe('Tidy up around a drawn bus', () => {
     await expect(page.getByTestId('bus')).toHaveCount(1);
     await tidyTwice(page);
   });
+
+  test('layout auto draws the bus anew around the cards, and one undo brings all back', async ({
+    page
+  }) => {
+    await gotoEditor(page, 'bus');
+    const path = () => page.getByTestId('bus-path').getAttribute('d');
+    const before = { cards: await positions(page), path: await path() };
+    await page.getByRole('button', { name: 'Console' }).click();
+    const input = page.locator('.console-input__field');
+    await input.fill('layout auto');
+    await input.press('Enter');
+    await expect.poll(path).not.toBe(before.path);
+    await settled(page);
+    await expect.poll(() => cardsOnBus(page)).toEqual([]);
+    // Every line is still on the bus.
+    await expect(page.getByTestId('bus-wire')).toHaveCount(8);
+
+    await input.blur();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(path).toBe(before.path);
+    expect(await settled(page)).toEqual(before.cards);
+  });
 });

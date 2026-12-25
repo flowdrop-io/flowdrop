@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Tidy up leaves the bus where it is and moves cards off it, right and down. "Tidy node" keeps the
     card off the bus too. A wire that runs through the bus still says which card comes first, but cards are
     not lined up for it.
+  - `layout auto` draws every bus anew around the cards it placed: up and down between the columns, level over or
+    under the rows, whichever gives the shortest and clearest wires. Pins go with the old path. It is one undo step.
   - Pointing at a wire of a bus follows its line: the output, its part of the bus and every input that takes it
     stay lit and the rest fades. A click keeps it until Esc or a click on the empty canvas. It works on a
     read-only canvas too.
@@ -61,6 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `layout auto` puts every node that only feeds others on the left. It started from one of them and moved the
+  others past the last column, so their wires ran backwards. A horizontal layout is also tidied before it is
+  shown: rows line up, and ports are reordered where that cuts crossings.
 - **The save and export helpers keep workflow metadata.** `WorkflowOperationsHelper.saveWorkflow` and
   `exportWorkflow` rebuilt `metadata` from the schema version and the two dates, dropping every other member.
   `WorkflowAdapter.importWorkflow` and the in-memory `updateWorkflow` of the storage service did the same

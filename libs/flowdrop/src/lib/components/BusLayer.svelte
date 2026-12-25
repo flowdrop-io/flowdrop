@@ -711,7 +711,9 @@
     const own = busId || target.closest('[role="menu"], .fd-bus__name');
     if (!own && flow.domNode?.contains(target)) selected = null;
     const scene = sceneOf(busId ?? null);
-    if (scene && !press && target.matches(':focus-visible')) show(labelSpot(scene.path));
+    if (scene && !press && target.matches(':focus-visible')) {
+      show(drawings[scene.id]?.nameSpot() ?? labelSpot(scene.path));
+    }
   }
 
   // A press on the empty canvas lets go of the bus, as it does of a card.

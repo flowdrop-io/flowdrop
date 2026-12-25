@@ -97,6 +97,18 @@ function slanted(points: BusPoint[], joint: BusPoint): BusPoint[] {
   return [...points.slice(0, -1), turn, joint];
 }
 
+/** The box around a wire: left, top, right, bottom. */
+function boxOf(points: readonly BusPoint[]): [number, number, number, number] {
+  const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, y] of points) {
+    if (x < box[0]) box[0] = x;
+    if (y < box[1]) box[1] = y;
+    if (x > box[2]) box[2] = x;
+    if (y > box[3]) box[3] = y;
+  }
+  return box;
+}
+
 /** What it costs to run where another wire already runs. */
 function clash(points: BusPoint[], other: BusPoint[], gap: number): number {
   let cost = 0;
@@ -186,8 +198,18 @@ export function routeBus(
   endpoints: readonly BusEndpoint[],
   obstacles: readonly BusObstacle[] = []
 ): Map<string, BusRoute> {
+  return busRoutes(path, endpoints, obstacles).routes;
+}
+
+/** `routeBus`, with what the routes cost together: lower is shorter, straighter and clearer. */
+export function busRoutes(
+  path: readonly BusPoint[],
+  endpoints: readonly BusEndpoint[],
+  obstacles: readonly BusObstacle[] = []
+): { routes: Map<string, BusRoute>; cost: number } {
   const routes = new Map<string, BusRoute>();
-  const costs = new Map<string, number>();
+  /** Of each route: all of it, and the part for running into other wires. */
+  const costs = new Map<string, { total: number; clash: number }>();
   const lean = leans(path, endpoints);
 
   function place(end: BusEndpoint): void {
@@ -196,7 +218,13 @@ export function routeBus(
       const route = other === end ? undefined : routes.get(other.key);
       // Two lines into one input lie on each other all the way.
       if (!route || (other.port[0] === end.port[0] && other.port[1] === end.port[1])) return [];
-      return [{ points: route.points, gap: other.cable || end.cable ? CABLE_GAP : WIRE_GAP }];
+      return [
+        {
+          points: route.points,
+          box: boxOf(route.points),
+          gap: other.cable || end.cable ? CABLE_GAP : WIRE_GAP
+        }
+      ];
     });
     const steps = SEARCH_STEPS + placed.length;
     const columns = Math.min(MAX_COLUMNS, placed.length + 1);
@@ -211,7 +239,14 @@ export function routeBus(
         if (total < best) {
           const points = slanted(square, joint);
           let clashes = 0;
-          for (const other of placed) clashes += clash(points, other.points, other.gap);
+          const [left, top, right, bottom] = boxOf(points);
+          for (const { points: theirs, box, gap } of placed) {
+            // Most wires are nowhere near each other.
+            if (box[0] - gap > right || box[2] + gap < left) continue;
+            if (box[1] - gap > bottom || box[3] + gap < top) continue;
+            clashes += clash(points, theirs, gap);
+            if (total + clashes >= best) break;
+          }
           total += clashes;
           if (total < best && crosses(square, end.nodeId, obstacles)) total += CARD_COST;
           if (total < best) {
@@ -248,11 +283,14 @@ export function routeBus(
         if (k * 4 >= best) break;
         for (const sign of k ? [1, -1] : [1]) {
           const foot = clamp(straight + sign * k * BUS_GRID);
-          attempt(on(foot), on(clamp(foot + step)), vertical, k * 4);
+          const spot = on(foot);
+          // No way there is shorter than this.
+          const least = Math.abs(spot[0] - end.port[0]) + Math.abs(spot[1] - end.port[1]) + k * 4;
+          if (least < best) attempt(spot, on(clamp(foot + step)), vertical, k * 4);
         }
       }
     }
-    costs.set(end.key, bestClash);
+    costs.set(end.key, { total: best, clash: bestClash });
   }
 
   // Pinned wires cannot give way, so they go first; then the ports nearest to the bus.
@@ -262,6 +300,6 @@ export function routeBus(
     .map(({ end }) => end);
   for (const end of order) place(end);
   // A wire that clashes may have a better way now that all the others are known.
-  for (const end of order) if (costs.get(end.key)) place(end);
-  return routes;
+  for (const end of order) if (costs.get(end.key)?.clash) place(end);
+  return { routes, cost: [...costs.values()].reduce((sum, { total }) => sum + total, 0) };
 }
