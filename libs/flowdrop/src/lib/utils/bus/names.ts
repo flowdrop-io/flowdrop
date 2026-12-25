@@ -60,3 +60,11 @@ export function busInputName(line: string, taken: Iterable<string> = []): string
 export function busId(taken: Iterable<string>): string {
   return unique('bus', new Set(taken));
 }
+
+/** The name a new bus gets: `base`, then "`base` 2", "`base` 3", the first one free. */
+export function busLabel(base: string, taken: Iterable<string>): string {
+  const used = new Set(taken);
+  let label = base;
+  for (let n = 2; used.has(label); n++) label = `${base} ${n}`;
+  return label;
+}

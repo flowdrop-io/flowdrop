@@ -86,6 +86,9 @@
   import ZoomTier from './ZoomTier.svelte';
   import InterfaceTagLayer, { type InterfaceTagEdit } from './InterfaceTagLayer.svelte';
   import BusLayer from './BusLayer.svelte';
+  import BusPen from './BusPen.svelte';
+  import CanvasToolbox, { type CanvasTool } from './CanvasToolbox.svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { hideBusEdges, unhideBusEdges } from '../utils/bus/canvas.js';
   import { readBuses } from '../utils/bus/read.js';
   import type { InterfaceMenuActions, PortTarget } from '../editor/interfaceMenu.js';
@@ -200,6 +203,12 @@
      */
     showRunBar?: boolean;
     /**
+     * Show the toolbox on the left edge of the canvas (Move view, Select area,
+     * Bus). It appears only for an editable canvas, and not in Test mode.
+     * @default true
+     */
+    showToolbox?: boolean;
+    /**
      * Take the person to the run in Test mode: the run pill's Open button, shown
      * while a run waits for them. Without it the button is not shown.
      */
@@ -268,6 +277,25 @@
   // never runs. Read-only and locked canvases zoom with the controls instead.
   // For the same reason the corner control has no lock (`showLock`): it made
   // nodes undraggable behind our props.
+
+  // The canvas tool. 'move' is the canvas as it is without a toolbox.
+  let tool = $state<CanvasTool>('move');
+  let toolboxRef: CanvasToolbox | undefined = $state();
+  const toolboxShown = $derived(
+    (props.showToolbox ?? true) &&
+      canvasEditable &&
+      props.editorMode !== 'test' &&
+      !!fd.workflow.current
+  );
+  $effect(() => {
+    if (!toolboxShown) tool = 'move';
+  });
+  // A finger cannot use the middle button, so on touch Select area has no panning at all.
+  const coarsePointer = new MediaQuery('(pointer: coarse)');
+  /** Which buttons pan: any (as ever), or only the middle one while the left draws or selects. */
+  const panOnDrag = $derived(
+    tool === 'move' ? true : tool === 'select' && coarsePointer.current ? false : [1]
+  );
 
   // Canvas grid pattern, supplied by the active theme's config.canvas.grid
   // (App passes it down). BackgroundVariant's enum values are the same strings
@@ -1628,6 +1656,7 @@
   });
   $effect(() => {
     void svelteFlowKey;
+    tool = 'move';
     openMenu = null;
     connectPicker = null;
     pendingNewIds.clear();
@@ -2006,7 +2035,9 @@
             colorMode={getResolvedTheme() as ColorMode}
             fitViewOptions={{ padding: CANVAS_FIT_PADDING }}
             nodesDraggable={canvasEditable}
-            zoomOnDoubleClick={canvasEditable}
+            zoomOnDoubleClick={canvasEditable && tool !== 'bus'}
+            {panOnDrag}
+            selectionOnDrag={tool === 'select' ? true : undefined}
             nodesConnectable={canvasEditable}
             elementsSelectable={canvasEditable || fd.lock.isLocked}
             deleteKey={canvasEditable ? undefined : null}
@@ -2021,6 +2052,7 @@
               bind:this={canvasControllerRef}
               fitOnLoad={getEditorSettings().fitViewOnLoad}
               fitInset={props.fitInset}
+              leftInset={() => toolboxRef?.clearance() ?? 0}
               tagReserve={() =>
                 fd.workflow.current
                   ? interfaceTagReserve(fd.workflow.current)
@@ -2038,6 +2070,9 @@
             />
             {#if fd.workflow.current}
               <BusLayer workflow={fd.workflow.current} />
+              {#if toolboxShown && tool === 'bus'}
+                <BusPen ondone={() => (tool = 'move')} />
+              {/if}
               <InterfaceTagLayer
                 workflow={fd.workflow.current}
                 editable={canvasEditable}
@@ -2126,6 +2161,10 @@
           showRuns={props.showRuns}
           adminLinks={props.adminLinks}
         />
+      {/if}
+
+      {#if toolboxShown}
+        <CanvasToolbox bind:this={toolboxRef} {tool} onselect={(next) => (tool = next)} />
       {/if}
 
       {#if openMenu}

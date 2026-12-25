@@ -54,16 +54,29 @@ export function boundsWithTags(
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
+/** Breathing room between the toolbox and the fitted graph, in px. */
+export const FIT_TOOLBOX_GAP = 12;
+
 /**
- * Fit padding that also keeps clear of an open sheet on the right edge.
- * `rightInset` is how much of the canvas's right side the sheet covers (px);
- * with none the padding is the plain `CANVAS_FIT_PADDING`.
+ * Fit padding that also keeps clear of what covers the canvas's sides.
+ * `rightInset` is how much of the right side an open sheet covers (px),
+ * `leftInset` how far the toolbox reaches in from the left edge (px) on a
+ * canvas `width` px wide. With neither, the plain `CANVAS_FIT_PADDING`.
  */
-export function fitPadding(rightInset = 0): NonNullable<FitViewOptions['padding']> {
-  if (!Number.isFinite(rightInset) || rightInset <= 0) return CANVAS_FIT_PADDING;
+export function fitPadding(
+  rightInset = 0,
+  leftInset = 0,
+  width = 0
+): NonNullable<FitViewOptions['padding']> {
+  const right = Number.isFinite(rightInset) && rightInset > 0;
+  const left = Number.isFinite(leftInset) && leftInset > 0;
+  if (!right && !left) return CANVAS_FIT_PADDING;
+  // What xyflow makes of the side padding `x: 0.1`, so a wide canvas fits as before.
+  const usual = Math.floor((width - width / 1.1) / 2);
   return {
     ...(CANVAS_FIT_PADDING as object),
-    right: `${Math.round(rightInset + FIT_SHEET_GAP)}px`
+    ...(right && { right: `${Math.round(rightInset + FIT_SHEET_GAP)}px` }),
+    ...(left && { left: `${Math.max(usual, Math.round(leftInset + FIT_TOOLBOX_GAP))}px` })
   };
 }
 

@@ -19,13 +19,15 @@
     tagReserve?: () => ReadonlyMap<string, { left: number; right: number }>;
     /** How much of the canvas's right side an open sheet covers (px), read at fit time. */
     fitInset?: () => number;
+    /** How far the toolbox reaches in from the canvas's left edge (px), read at fit time. */
+    leftInset?: () => number;
     /** Drawings a fit keeps in view beside the nodes: the bus paths, read at fit time. */
     extraBounds?: () => ReadonlyArray<{ path: ReadonlyArray<[number, number]> }>;
     /** Fit once when the nodes are first measured (the `fitViewOnLoad` setting). */
     fitOnLoad?: boolean;
   }
 
-  let { tagReserve, fitInset, extraBounds, fitOnLoad = false }: Props = $props();
+  let { tagReserve, fitInset, leftInset, extraBounds, fitOnLoad = false }: Props = $props();
 
   const nodesInitialized = useNodesInitialized();
   const flowStore = useStore();
@@ -124,7 +126,11 @@
     if (!bounds) return;
     // xyflow types `fitBounds` padding as a number, but it parses the same
     // padding object `fitView` takes (px, % and per-side values).
-    const padding = fitPadding(fitInset?.() ?? 0) as unknown as number;
+    const padding = fitPadding(
+      fitInset?.() ?? 0,
+      leftInset?.() ?? 0,
+      (flowStore as { width?: number }).width
+    ) as unknown as number;
     // A call that sets the position replaces a pan still waiting for an earlier fit or focus.
     clearTimeout(panTimer);
     panTimer = undefined;

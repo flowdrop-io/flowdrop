@@ -115,6 +115,11 @@ export interface FlowDropMountOptions {
   /** Disable the node sidebar */
   disableSidebar?: boolean;
   /**
+   * Show the toolbox on the left edge of the canvas (Move view, Select area,
+   * Bus). Only an editable canvas in Edit mode has it. @default true
+   */
+  showToolbox?: boolean;
+  /**
    * Default host for the config panel: `sidebar` (default), `modal`, or
    * `below`. Seeds the user setting on first load; a later user change wins.
    */
@@ -812,6 +817,7 @@ export async function mountFlowDropApp(
     width = '100%',
     showNavbar = false,
     disableSidebar,
+    showToolbox,
     configPlacement,
     consolePlacement,
     mode,
@@ -949,6 +955,7 @@ export async function mountFlowDropApp(
       width,
       showNavbar,
       disableSidebar,
+      showToolbox,
       configPlacement,
       consolePlacement,
       mode,

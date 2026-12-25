@@ -42,6 +42,7 @@
                            offers the caption node type
     - ?caption=1         -> offer the caption node type (the pane menu then has
                            "Add caption"); without it the type list has none
+    - ?toolbox=0         -> pass `showToolbox={false}` (no tools on the canvas's left edge)
     - ?contextMenu=extra -> pass a `contextMenu.items` that appends a
       "Test extra entry" item; running it sets window.__contextMenuExtraRan
     - ?sessions=1        -> the endpoint config carries the `sessions` group
@@ -174,6 +175,9 @@
   let editorTestMode = $derived(
     $page.url.searchParams.get('editorMode') === 'test' ? ('test' as const) : undefined
   );
+
+  // --- The canvas toolbox (?toolbox=0 hides it) ---
+  let showToolbox = $derived($page.url.searchParams.get('toolbox') !== '0');
 
   // --- Consumer context-menu entry (?contextMenu=extra) ---
   let contextMenu = $derived<ContextMenuOptions | undefined>(
@@ -1928,6 +1932,7 @@
     {onLockAction}
     {endpointConfig}
     {features}
+    {showToolbox}
     {contextMenu}
     {branding}
     {navbarActions}

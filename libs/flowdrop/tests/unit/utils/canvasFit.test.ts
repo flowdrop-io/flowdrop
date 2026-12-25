@@ -94,3 +94,17 @@ describe('motionDuration', () => {
     expect(motionDuration(300)).toBe(300);
   });
 });
+
+describe('fitPadding with the toolbox', () => {
+  it('keeps the left side clear of it on a narrow canvas', () => {
+    expect(fitPadding(0, 56, 800)).toEqual({ ...(CANVAS_FIT_PADDING as object), left: '68px' });
+  });
+
+  it('keeps the usual side room where that is already more', () => {
+    expect(fitPadding(0, 56, 2200)).toEqual({ ...(CANVAS_FIT_PADDING as object), left: '100px' });
+  });
+
+  it('clears a sheet and the toolbox together', () => {
+    expect(fitPadding(428, 56, 800)).toMatchObject({ left: '68px', right: '444px' });
+  });
+});

@@ -344,7 +344,23 @@ export const defaultMessages = {
   bus: {
     name: (p: { name: string }) => `Bus ${p.name}`,
     unnamed: 'Bus',
-    lines: (p: { count: number }) => (p.count === 1 ? '1 line' : `${p.count} lines`)
+    lines: (p: { count: number }) => (p.count === 1 ? '1 line' : `${p.count} lines`),
+    // Hints near the pointer while drawing a bus, and the toast for a bus too short to keep.
+    drawStart: 'Press and drag to draw the bus',
+    drawRelease: 'Let go to finish',
+    drawNext: 'Click the next corner',
+    drawFinish: 'Click here to finish',
+    tooShort: 'That was too short',
+    tooShortBody: 'Press and drag along the path you want.'
+  },
+
+  // The toolbox on the left edge of the canvas. The names are also the tooltips.
+  toolbox: {
+    label: 'Tools',
+    move: 'Move view',
+    select: 'Select area',
+    bus: 'Bus',
+    more: 'More'
   },
 
   tidy: {

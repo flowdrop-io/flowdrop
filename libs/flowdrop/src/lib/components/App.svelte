@@ -141,6 +141,11 @@
     /** Disable the node sidebar */
     disableSidebar?: boolean;
     /**
+     * Show the toolbox on the left edge of the canvas (Move view, Select area,
+     * Bus). Only an editable canvas in Edit mode has it. @default true
+     */
+    showToolbox?: boolean;
+    /**
      * Default host for the node/workflow configuration panel: `sidebar` (right
      * rail), `modal` (centered overlay), or `below` (bottom panel). Seeds the
      * user setting on first load — a value the user later changes wins.
@@ -327,6 +332,7 @@
     width = '100%',
     showNavbar = false,
     disableSidebar = false,
+    showToolbox = true,
     configPlacement: configPlacementProp,
     consolePlacement: consolePlacementProp,
     mode = 'edit',
@@ -2732,6 +2738,7 @@
         {pipelineId}
         {refreshTrigger}
         builtinEditors={features.builtinEditors}
+        {showToolbox}
         {contextMenu}
         gridVariant={themeConfig?.canvas?.grid ?? 'dots'}
         editorMode={effectiveEditorMode}
