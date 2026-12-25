@@ -47,7 +47,6 @@
   import { routeBus } from '../utils/bus/route.js';
   import {
     busGeometry,
-    feedWires,
     labelSpot,
     showsLineName,
     type BusCard,
@@ -114,11 +113,11 @@
   // below only run again when this bus's geometry differs.
   const geometry = $derived(JSON.stringify(busGeometry(scene, nodes, card, size)));
   const drawn = $derived.by(() => {
-    const { path, ends, obstacles, feeds } = JSON.parse(geometry) as BusGeometry;
+    const { path, ends, obstacles } = JSON.parse(geometry) as BusGeometry;
     const routes = routeBus(path, ends, obstacles);
     const ports = new Map(ends.map((end) => [end.key, end]));
     const points = path.map((point) => point.join()).join(' L ');
-    return { path, d: `M ${points}`, spot: labelSpot(path), routes, ports, feeds };
+    return { path, d: `M ${points}`, spot: labelSpot(path), routes, ports };
   });
 
   const pieces = $derived(
@@ -248,11 +247,7 @@
           port: port.port,
           pinned: !!port.pin,
           hot: isHot(end),
-          d: lanePath(route.points, CORNER, 0).d,
-          // A cable ends at the card's header: from there to each input it feeds.
-          feeds: feedWires(port.port, drawn.feeds[end.key] ?? [])
-            .map((points) => lanePath(points, CORNER, 0).d)
-            .join(' ')
+          d: lanePath(route.points, CORNER, 0).d
         }
       ];
     })
@@ -301,15 +296,6 @@
             data-node={wire.end.nodeId}
             data-hot={wire.hot || undefined}
           >
-            {#if wire.feeds}
-              <path
-                class="fd-bus__wire"
-                class:fd-bus__wire--hot={wire.hot}
-                d={wire.feeds}
-                data-testid="bus-feeds"
-                data-node={wire.end.nodeId}
-              />
-            {/if}
             <path class="fd-bus__cable-body" d={wire.d} />
             <path class="fd-bus__cable-hollow" d={wire.d} />
           </g>
@@ -328,7 +314,7 @@
           <path
             class="fd-bus__wire-hit"
             style:stroke-width="{reach(14)}px"
-            d="{wire.d} {wire.feeds}"
+            d={wire.d}
             data-testid="bus-wire-hit"
             data-for={wire.end.for}
             {@attach handle(() => ({ kind: 'pin', for: wire.end.for }), 'wire')}
@@ -405,12 +391,7 @@
 
   {#each wires as wire (wire.end.key)}
     {#if wire.end.kind === 'plug' && onlines}
-      <div
-        class="fd-bus__lines"
-        class:fd-bus__lines--feeds={wire.feeds}
-        style:left="{wire.port[0]}px"
-        style:top="{wire.port[1]}px"
-      >
+      <div class="fd-bus__lines" style:left="{wire.port[0]}px" style:top="{wire.port[1]}px">
         <Button
           size="sm"
           class="nodrag nopan"
@@ -436,7 +417,6 @@
     {:else if wire.end.kind === 'plug'}
       <div
         class="fd-bus__count"
-        class:fd-bus__count--feeds={wire.feeds}
         style:left="{wire.port[0]}px"
         style:top="{wire.port[1]}px"
         data-testid="bus-count"
@@ -691,12 +671,6 @@
     transform: translate(calc(-100% - 8px), 8px);
     white-space: nowrap;
     pointer-events: auto;
-  }
-
-  /* Left of the wires that go down from the cable. */
-  .fd-bus__lines--feeds,
-  .fd-bus__count.fd-bus__count--feeds {
-    transform: translate(calc(-100% - 24px), 8px);
   }
 
   .fd-bus__spare {

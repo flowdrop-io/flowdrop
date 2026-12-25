@@ -4,7 +4,6 @@ import { takeBusLine, plugBus } from '$lib/utils/bus/edits.js';
 import {
   busGeometry,
   busScenes,
-  feedWires,
   labelSpot,
   showsLineName,
   type BusCard
@@ -102,43 +101,6 @@ describe('busGeometry', () => {
     const { ends } = busGeometry(scene, workflow.nodes, card(), size);
     expect(ends.find((end) => end.cable)).toMatchObject({ port: [0, 20], direction: 'input' });
     expect(busGeometry(scene, workflow.nodes, () => undefined, size).ends).toEqual([]);
-  });
-});
-
-describe('the wires a cable splits into', () => {
-  const [scene] = busScenes(wired());
-  const cable = scene.ends.at(-1)!;
-
-  it('go to every input the cable feeds, and to no other', () => {
-    expect(cable.feeds.map((handle) => handle.replace('merge.1-input-', '')).sort()).toEqual([
-      'author',
-      'body',
-      'title'
-    ]);
-    expect(scene.ends.slice(0, -1).every((end) => end.feeds.length === 0)).toBe(true);
-
-    const inputs = [...cable.feeds, buildHandleId('merge.1', 'input', 'by_hand')].map((id, i) => ({
-      id,
-      at: [0, 50 + i * 10] as [number, number]
-    }));
-    const { feeds } = busGeometry(scene, wired().nodes, (id) => ({ ...card()(id), inputs }), size);
-    expect(feeds).toEqual({
-      [cable.key]: [
-        [0, 50],
-        [0, 60],
-        [0, 70]
-      ]
-    });
-  });
-
-  it('run down the front of the card, each into its input', () => {
-    expect(feedWires([100, 20], [[100, 60]])).toEqual([
-      [
-        [84, 20],
-        [84, 60],
-        [100, 60]
-      ]
-    ]);
   });
 });
 
