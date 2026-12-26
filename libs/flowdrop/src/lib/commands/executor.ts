@@ -68,7 +68,7 @@ import {
   tidyTarget,
   writeLaneChange
 } from './laneCommands.js';
-import { putInLane } from '../utils/swimlanes/cards.js';
+import { previewDrop, putInLane } from '../utils/swimlanes/cards.js';
 import type { LayoutCard, LayoutMetrics, LayoutOptions, SweepResult } from '../layout/index.js';
 import type { ConfigProperty, ConfigSchema, Branch, DynamicPort } from '../types/index.js';
 import type {
@@ -283,23 +283,36 @@ function executeAddNode(
   const shortId = toShortId(nodeId);
   let said = `Added ${metadata.name} as ${shortId}`;
   let described: AddNodeResultData['lanes'];
+  let placed = '';
   if (!lanes) {
     context.dispatch.addNode(node);
   } else {
     if (!command.position && !lane) node.position = clearOfLanes(workflow, node, context);
     const added = { ...workflow, nodes: [...workflow.nodes, node] };
-    const next = lane
-      ? putInLane(added, {
-          nodeIds: [nodeId],
-          setId: lane.value.setId,
-          laneId: lane.value.laneId,
-          sizeOf: laneSizes(added, context)
-        })
-      : settleCards(added, [nodeId], context);
+    const sizeOf = laneSizes(added, context);
+    // A position in the lane asked for is kept: the card lands as if dropped there.
+    const drop = command.position && {
+      moves: [{ id: nodeId, at: command.position }],
+      leadId: nodeId,
+      sizeOf
+    };
+    const under = drop && previewDrop(added, drop)?.to;
+    const inside =
+      !!lane && under?.setId === lane.value.setId && under.laneId === lane.value.laneId;
+    const next =
+      lane && !inside
+        ? putInLane(added, {
+            nodeIds: [nodeId],
+            setId: lane.value.setId,
+            laneId: lane.value.laneId,
+            sizeOf
+          })
+        : settleCards(added, [nodeId], context);
     position = next.nodes.find((entry) => entry.id === nodeId)!.position;
+    if (lane && command.position) placed = placedElsewhere(command.position, position, inside);
     described = describeLanes(next);
     const changes = laneChanges(workflow, next);
-    said = andThen(said, changes || 'It is in no lane.');
+    said = andThen(andThen(said, changes || 'It is in no lane.'), placed);
     // Lanes that did not change leave one new node, added as any other.
     if (next.metadata === added.metadata) context.dispatch.addNode({ ...node, position });
     else writeLaneChange(context, workflow, next);
@@ -314,6 +327,19 @@ function executeAddNode(
   };
 
   return { ok: true, message: said, data: resultData };
+}
+
+/** Why a new card is not where it was asked to be, or nothing when it is. */
+function placedElsewhere(
+  asked: { x: number; y: number },
+  got: { x: number; y: number },
+  inside: boolean
+): string {
+  if (asked.x === got.x && asked.y === got.y) return '';
+  const [from, to] = [`(${asked.x}, ${asked.y})`, `(${got.x}, ${got.y})`];
+  return inside
+    ? `There was no room at ${from}, so it was placed at ${to}.`
+    : `The position ${from} is outside that lane, so it was placed in it at ${to}.`;
 }
 
 function executeDeleteNode(

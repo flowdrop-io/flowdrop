@@ -740,3 +740,43 @@ describe('beautify_layout with a lanes target', () => {
     expect(view.run(tidy({ setId: 's' })).ok).toBe(true);
   });
 });
+
+describe('add_node with a lane and a position', () => {
+  const add = (position: { x: number; y: number }) =>
+    ({ type: 'add_node', nodeTypeId: 'task', lane: 'B', position }) as const;
+
+  it('keeps a position inside the lane', () => {
+    const view = open(chat());
+    const result = view.run(add({ x: 400, y: 300 }));
+    expect(result).toMatchObject({ ok: true, data: { position: { x: 400, y: 300 } } });
+    expect(said(result)).not.toContain('position');
+    expect(lists(view.now())![1]).toContain('task.1');
+    expectSound(view);
+    view.undo();
+    expect(picture(view.now())).toEqual(picture(view.start));
+  });
+
+  it('puts the node in the lane and says so when the position is outside it', () => {
+    const view = open(chat());
+    const result = view.run(add({ x: 400, y: 2000 }));
+    const { x, y } = view.now().nodes.at(-1)!.position;
+    expect(y).toBeLessThan(440);
+    expect(said(result)).toContain(
+      `The position (400, 2000) is outside that lane, so it was placed in it at (${x}, ${y}).`
+    );
+    expect(result).toMatchObject({ data: { position: { x, y } } });
+    expectSound(view);
+  });
+
+  it('says so when a position inside the lane had to be shifted', () => {
+    const view = open(chat());
+    // On top of b.1.
+    const result = view.run(add({ x: 140, y: 260 }));
+    const { x, y } = view.now().nodes.at(-1)!.position;
+    expect([x, y]).not.toEqual([140, 260]);
+    expect(said(result)).toContain(
+      `There was no room at (140, 260), so it was placed at (${x}, ${y}).`
+    );
+    expectSound(view);
+  });
+});

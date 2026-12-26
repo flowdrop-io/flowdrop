@@ -322,7 +322,8 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
         },
         position: {
           ...position,
-          description: 'Optional canvas position; auto-placed when omitted.'
+          description:
+            'Optional canvas position; auto-placed when omitted. With lane: kept if it is in that lane, else the node is put in the lane and the result says so.'
         },
         lane: { type: 'string', description: 'Lane to put it in, as for move_to_lane.' }
       },
@@ -335,7 +336,7 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
       ...(a.lane !== undefined ? { lane: a.lane as string } : {})
     }),
     summarize: (c) =>
-      `Add node ${c.nodeTypeId}${c.lane !== undefined ? ` to lane ${q(c.lane)}` : c.position ? ` at ${at(c.position)}` : ''}`
+      `Add node ${c.nodeTypeId}${c.lane !== undefined ? ` to lane ${q(c.lane)}` : ''}${c.position ? ` at ${at(c.position)}` : ''}`
   },
   delete_node: {
     description: 'Delete a node and every edge attached to it.',
