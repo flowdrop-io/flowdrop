@@ -1496,7 +1496,8 @@
       "required": [
         "id",
         "label",
-        "size"
+        "size",
+        "nodes"
       ],
       "additionalProperties": true
     },
