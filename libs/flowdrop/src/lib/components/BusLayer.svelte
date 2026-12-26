@@ -34,7 +34,7 @@
 
 <script lang="ts">
   import { useStore, useSvelteFlow, type OnConnectEnd } from '@xyflow/svelte';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { buildWireBusEntries } from '../editor/busMenu.js';
   import { focusCanvas, isCanvasItself, isCanvasKey, keepInView } from '../helpers/busDom.js';
   import { m } from '../messages/index.js';
@@ -93,6 +93,8 @@
     x: number;
     y: number;
     from: BusPoint;
+    /** The load it was pressed in: a drag does not outlive its workflow. */
+    load: number;
     /** Set once the pointer has travelled: it gives the shape for where it is. */
     drag?: (to: BusPoint) => BusShape;
   }
@@ -261,8 +263,18 @@
     menu = null;
     release();
     const { pointerId, clientX: x, clientY: y } = event;
-    press = { busId, grab, pressed, pointerId, x, y, from: at(event) };
+    const load = fd.workflow.loadGeneration;
+    press = { busId, grab, pressed, pointerId, x, y, from: at(event), load };
   }
+
+  // A load ends the drag at once: what it shows is of the workflow that was here.
+  $effect(() => {
+    // A new load shows as a new object; the count itself is not reactive.
+    void workflow;
+    untrack(() => {
+      if (press && press.load !== fd.workflow.loadGeneration) release();
+    });
+  });
 
   function onpointermove(event: PointerEvent): void {
     if (!press || event.pointerId !== press.pointerId) return;

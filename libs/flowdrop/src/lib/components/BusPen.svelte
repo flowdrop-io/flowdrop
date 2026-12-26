@@ -17,6 +17,7 @@
 
 <script lang="ts">
   import { useStore, useSvelteFlow, ViewportPortal } from '@xyflow/svelte';
+  import { untrack } from 'svelte';
   import { m } from '../messages/index.js';
   import { coverCanvas, isCanvasKey, keepInView } from '../helpers/busDom.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
@@ -157,6 +158,19 @@
       pen = drawBus(pen, { type: 'click', at: at(event) });
     }
   }
+
+  // What is drawn belongs to the workflow it was begun on: a load starts over.
+  let load = fd.workflow.loadGeneration;
+  $effect(() => {
+    // A new load shows as a new object; the count itself is not reactive.
+    void fd.workflow.current;
+    untrack(() => {
+      if (load === fd.workflow.loadGeneration) return;
+      load = fd.workflow.loadGeneration;
+      press = null;
+      pen = EMPTY_DRAWING;
+    });
+  });
 
   function callOff(): void {
     if (!press) return;

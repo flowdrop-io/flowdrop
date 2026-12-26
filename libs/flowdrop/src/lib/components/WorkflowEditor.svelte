@@ -490,15 +490,17 @@
    * structural sync, so rebuilding from it (any config edit, an undo) must not
    * bring a stale selection back: two nodes would show the ring while the
    * inspector names one, or Backspace would delete a wire nobody selected.
-   * What the canvas has not seen yet keeps the store's flag.
+   * What the canvas has not seen yet keeps the store's flag, unless `unseen`
+   * says otherwise: what an undo brings back is not selected beside what is now.
    */
   function keepSelection<T extends { id: string; selected?: boolean }>(
     derived: T[],
-    canvas: readonly T[]
+    canvas: readonly T[],
+    unseen?: boolean
   ): T[] {
     const selection = new Map(canvas.map((item) => [item.id, !!item.selected]));
     return derived.map((item) => {
-      const selected = selection.get(item.id);
+      const selected = selection.get(item.id) ?? unseen;
       return selected === undefined || selected === !!item.selected ? item : { ...item, selected };
     });
   }
@@ -670,8 +672,8 @@
       fd.workflow.restoreFromHistory(restoredWorkflow);
       // Derive flowNodes/flowEdges directly for immediate visual update
       const derived = buildFlowNodesFromStore(restoredWorkflow);
-      flowNodes = keepSelection(derived.nodes, flowNodes);
-      flowEdges = deselectHidden(keepSelection(derived.edges, flowEdges));
+      flowNodes = keepSelection(derived.nodes, flowNodes, false);
+      flowEdges = deselectHidden(keepSelection(derived.edges, flowEdges, false));
       machine.send('RESTORE_COMPLETE');
       // After RESTORE_COMPLETE → idle, the sync effect runs but produces
       // the same data (no-op re-derive).
@@ -2570,6 +2572,7 @@
   onkeyup={endArrowMove}
   onblur={endArrowMove}
   onpointerdowncapture={() => (deafToDrags = false)}
+  onmousedowncapture={() => (deafToDrags = false)}
   onmouseupcapture={releaseDrag}
   ontouchendcapture={releaseDrag}
   ontouchcancelcapture={releaseDrag}

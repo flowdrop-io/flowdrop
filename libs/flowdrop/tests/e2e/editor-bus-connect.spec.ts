@@ -219,6 +219,8 @@ test('lines a plugged node takes are added, left out and unplugged in its list',
   await open();
   await item(page, 'Unplug').click();
   await expect(page.getByTestId('bus-cable')).toHaveCount(0);
+  // The keyboard goes on from the canvas, not from the top of the page.
+  await expect(page.locator('body')).not.toBeFocused();
   await expect(grip(page, 'merge.1')).toBeVisible();
   // The connections stay, as plain wires.
   expect((await save(page)).edges).toHaveLength(9);

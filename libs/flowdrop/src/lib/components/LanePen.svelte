@@ -18,6 +18,7 @@
 
 <script lang="ts">
   import { useStore, useSvelteFlow, ViewportPortal } from '@xyflow/svelte';
+  import { untrack } from 'svelte';
   import { coverCanvas, isCanvasKey, keepInView } from '../helpers/busDom.js';
   import { canvasCardSizes } from '../helpers/laneSizes.js';
   import { m } from '../messages/index.js';
@@ -96,6 +97,18 @@
     clicked = false;
     start = end = null;
   }
+
+  // What is drawn belongs to the workflow it was begun on: a load starts over.
+  let load = fd.workflow.loadGeneration;
+  $effect(() => {
+    // A new load shows as a new object; the count itself is not reactive.
+    void fd.workflow.current;
+    untrack(() => {
+      if (load === fd.workflow.loadGeneration) return;
+      load = fd.workflow.loadGeneration;
+      reset();
+    });
+  });
 
   /** Add the lanes that are drawn, or say why not and start over. */
   function finish(drawn: PenBox): void {

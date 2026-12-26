@@ -15,6 +15,7 @@
 
 <script lang="ts">
   import Icon from '@iconify/svelte';
+  import { tick } from 'svelte';
   import { useStore, useSvelteFlow, ViewportPortal, type OnConnectEnd } from '@xyflow/svelte';
   import { focusCanvas, isCanvasKey } from '../helpers/busDom.js';
   import { m } from '../messages/index.js';
@@ -385,10 +386,18 @@
     ];
   }
 
+  /** The entry that was pressed goes with its menu, or the cable with its node. */
+  function keepFocus(): void {
+    void tick().then(() => {
+      if (document.activeElement === document.body) focusCanvas(flow.domNode);
+    });
+  }
+
   function leaveOut(busId: string, nodeId: string, line: string): void {
     const node = nodeOf(nodeId);
     if (!node || !fd.workflow.leaveOutBusLines({ busId, nodeId, lines: [line] })) return;
     say(msg.saidLeftOut({ node: labelOf(node), line }));
+    keepFocus();
   }
 
   /** The wires of the node's cable become plain wires; the node keeps its inputs. */
@@ -396,6 +405,7 @@
     const node = nodeOf(nodeId);
     if (!node || !fd.workflow.unplugBus({ busId, nodeId })) return;
     say(msg.saidUnplugged({ node: labelOf(node) }));
+    keepFocus();
   }
 
   function add(busId: string, nodeId: string, line: string): void {

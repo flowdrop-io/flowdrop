@@ -265,3 +265,57 @@ test('the same workflow loaded again while a lane is dragged gets nothing of the
     (JSON.parse(file) as SavedLanes).metadata.swimlanes
   );
 });
+
+/** The bus of the page, loaded again under another name, to see that it has arrived. */
+async function renamedBus(page: Page): Promise<string> {
+  await page.goto('/test/editor?workflow=bus');
+  await expect(page.getByTestId('bus')).toHaveCount(1);
+  await still(page);
+  const document = JSON.parse(JSON.stringify(await saved(page)));
+  const [bus] = Object.values(document.metadata.buses) as { label: string }[];
+  bus.label = 'Reloaded';
+  await page.reload();
+  await expect(page.getByTestId('bus')).toHaveCount(1);
+  await still(page);
+  return JSON.stringify(document);
+}
+
+const drawings = (workflow: unknown) => (workflow as { metadata: object }).metadata;
+
+test('the same workflow loaded again while its bus is dragged gets nothing of the drag', async ({
+  page
+}) => {
+  const file = await renamedBus(page);
+  const end = await box(page.locator('[data-testid="bus-end"][data-end="0"]'));
+  const from = { x: end.x + end.width / 2, y: end.y + end.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, from.y + 60, { steps: 4 });
+  await load(page, file);
+  await expect(page.getByTestId('bus-name')).toContainText('Reloaded');
+  await page.mouse.move(from.x, from.y + 90, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('[data-dirty="true"]')).toHaveCount(0);
+  expect(drawings(await saved(page))).toMatchObject({
+    buses: (drawings(JSON.parse(file)) as { buses: object }).buses
+  });
+});
+
+for (const tool of ['Bus', 'Lanes']) {
+  test(`${tool} being drawn does not land in a workflow loaded meanwhile`, async ({ page }) => {
+    const file = await renamedBus(page);
+    await page.getByRole('button', { name: tool, exact: true }).click();
+    const canvas = await box(page.locator('.svelte-flow'));
+    const from = { x: canvas.x + 200, y: canvas.y + 200 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 200, from.y + 20, { steps: 4 });
+    await load(page, file);
+    await expect(page.getByTestId('bus-name')).toContainText('Reloaded');
+    await page.mouse.move(from.x + 300, from.y + 200, { steps: 4 });
+    await page.mouse.up();
+    await expect(page.locator('[data-dirty="true"]')).toHaveCount(0);
+    await expect(page.getByTestId('bus')).toHaveCount(1);
+    await expect(sets(page)).toHaveCount(0);
+  });
+}

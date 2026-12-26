@@ -121,3 +121,16 @@ test('deleting a card deletes its wires, drawn by a bus or not', async ({ page }
   expect(left.length).toBeLessThan(before.length);
   expect(left.filter((id) => id.includes('email.1'))).toEqual([]);
 });
+
+test('a card an undo brings back is not selected beside the one that is', async ({ page }) => {
+  await open(page);
+  await card(page, 'email.1').click({ position: { x: 100, y: 12 } });
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Backspace');
+  await expect(card(page, 'email.1')).toHaveCount(0);
+  await card(page, 'user.1').click({ position: { x: 100, y: 12 } });
+  await undo(page);
+  await expect(card(page, 'email.1')).toBeVisible();
+  await expect(page.locator('.svelte-flow__node.selected')).toHaveCount(1);
+  await expect(card(page, 'user.1')).toHaveClass(/selected/);
+});
