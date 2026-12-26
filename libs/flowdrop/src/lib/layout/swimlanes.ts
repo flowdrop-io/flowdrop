@@ -27,7 +27,8 @@ import { arrangeGraph, boundsOf, boxOf, cardsOf, tidyGraph, wayOut, withLanes } 
 import type { Box } from './arrange.js';
 import { columnRanks, propose, type LayoutProposal } from './primitives.js';
 import { columnsOf, layoutCost, settle } from './settle.js';
-import { cardIndex, loopbackLanes, wirePaths } from './geometry.js';
+import { cardIndex, loopbackLanes, type WirePath } from './geometry.js';
+import { measure } from './measure.js';
 import {
   cardSpanX,
   LAYOUT_GRID,
@@ -329,9 +330,9 @@ function stackSets(
 }
 
 /** What it costs when wires run behind cards they have nothing to do with. */
-function behindCost(graph: LayoutGraph, options: LayoutOptions): number {
+function behindCost(graph: LayoutGraph, paths: readonly WirePath[]): number {
   let count = 0;
-  for (const { wire, points } of wirePaths(graph, options)) {
+  for (const { wire, points } of paths) {
     for (const c of graph.cards) {
       if (c.id !== wire.source && c.id !== wire.target && runsBehind(points, c)) count++;
     }
@@ -392,9 +393,22 @@ function arrangeSets(
     cards: g.cards.filter((c) => inLanes.has(c.id)),
     wires: g.wires.filter((w) => inLanes.has(w.source) && inLanes.has(w.target))
   });
+  // The same places come up again and again once the order settles, so each is measured once.
+  const costs = new Map<string, number>();
   const cost = (p: Placed) => {
     const own = inner(p.graph);
-    return layoutCost(own, options) + behindCost(own, options) + HEIGHT_COST * heightOf(p.sets);
+    const key = own.cards
+      .map(
+        (c) => `${c.x},${c.y},${c.outputs.map((h) => h.portId)},${c.inputs.map((h) => h.portId)}`
+      )
+      .join(';');
+    let wired = costs.get(key);
+    if (wired === undefined) {
+      const metrics = measure(own, options);
+      wired = layoutCost(own, options, metrics) + behindCost(own, metrics.wires);
+      costs.set(key, wired);
+    }
+    return wired + HEIGHT_COST * heightOf(p.sets);
   };
 
   const steps: LayoutProposal[] = [];
@@ -437,10 +451,12 @@ function arrangeSets(
     // The order of the ports, with every wire in view; then the cards again.
     let ported = best.graph;
     const found: LayoutProposal[] = [];
+    let metrics = measure(ported, options);
     for (const id of inLanes) {
-      const step = propose(ported, id, 'ports', options);
+      const step = propose(ported, id, 'ports', options, { before: metrics });
       if (!step.accepted) continue;
       ported = step.graph;
+      metrics = step.after;
       found.push(step);
     }
     if (found.length) {

@@ -423,8 +423,9 @@ function moveOf(
   base: LayoutMetrics,
   next: LayoutGraph,
   cardId: string,
+  card: LayoutCard | undefined,
   options: LayoutOptions
-): { card?: LayoutCard; changed: Set<string>; fresh: WirePath[]; kept: WirePath[] } {
+): { changed: Set<string>; fresh: WirePath[]; kept: WirePath[] } {
   let known = bases.get(base);
   if (!known || known.cardId !== cardId) {
     // The cards of the graph the move starts from are those of `next`, but for the moved one,
@@ -434,7 +435,6 @@ function moveOf(
     bases.set(base, known);
   }
   const from = known;
-  const card = next.cards.find((c) => c.id === cardId);
   const cards = { get: (id: string) => (id === cardId ? card : from.cards.get(id)) };
   let moving = wiresOf(next.wires, cardId);
   // Lanes are cheap polylines; the work is what they cross. Work out the new lanes of the whole
@@ -454,7 +454,7 @@ function moveOf(
   const changed = new Set(moving.map((wire) => wire.id));
   const fresh = pathsOf(moving, cards, lanes);
   const kept = base.wires.filter((path) => !changed.has(path.wire.id));
-  return { card, changed, fresh, kept };
+  return { changed, fresh, kept };
 }
 
 /**
@@ -492,8 +492,26 @@ export function scoreMove(
     const rest = Array<number>(8 - counted.length).fill(Infinity);
     return [...counted, ...rest] as unknown as LayoutScore;
   };
-  const { card, changed, fresh, kept } = moveOf(base, next, cardId, options);
+  const card = next.cards.find((c) => c.id === cardId);
+  // The card pairs first: they are cheap, they rank highest, and they are all the overlaps.
+  let overlaps = 0;
+  let spacing = 0;
+  for (const c of base.conflicts) {
+    if (c.kind === 'lane' || c.card === cardId || c.with === cardId) continue;
+    if (c.kind === 'overlap') overlaps++;
+    else spacing++;
+  }
+  if (card) {
+    for (const other of next.cards) {
+      if (other.id === cardId) continue;
+      const kind = cardConflict(card, other, options);
+      if (kind === 'overlap') overlaps++;
+      else if (kind) spacing++;
+    }
+  }
+  if (beaten([overlaps, spacing])) return dropped([overlaps, spacing]);
 
+  const { changed, fresh, kept } = moveOf(base, next, cardId, card, options);
   let straight = base.straight;
   let backward = base.backward;
   const basePaths = bases.get(base)!.paths;
@@ -508,28 +526,11 @@ export function scoreMove(
     else if (isStraight(path)) straight++;
   }
 
-  // Card pairs without the moved card stand; so do the lane breaks of lanes that did not change
-  // (except against the moved card).
-  let overlaps = 0;
-  let spacing = 0;
+  // The lane breaks of lanes that did not change stand, except against the moved card.
   for (const c of base.conflicts) {
-    if (c.kind === 'lane') {
-      if (c.card !== cardId && !changed.has(c.with)) spacing++;
-      continue;
-    }
-    if (c.card === cardId || c.with === cardId) continue;
-    if (c.kind === 'overlap') overlaps++;
-    else spacing++;
+    if (c.kind === 'lane' && c.card !== cardId && !changed.has(c.with)) spacing++;
   }
-  if (card) {
-    for (const other of next.cards) {
-      if (other.id === cardId) continue;
-      const kind = cardConflict(card, other, options);
-      if (kind === 'overlap') overlaps++;
-      else if (kind) spacing++;
-    }
-    for (const path of kept) spacing += laneConflicts(path, [card], options).length;
-  }
+  if (card) for (const path of kept) spacing += laneConflicts(path, [card], options).length;
   for (const path of fresh) spacing += laneConflicts(path, next.cards, options).length;
   if (beaten([overlaps, spacing])) return dropped([overlaps, spacing]);
 
@@ -544,12 +545,25 @@ export function scoreMove(
 
   let crossings = 0;
   for (const c of base.crossings) if (!changed.has(c.a) && !changed.has(c.b)) crossings++;
+  // Level with the bound so far, this many crossings end the candidate: they only ever add.
+  const most =
+    bound &&
+    overlaps === bound[0] &&
+    spacing === bound[1] &&
+    passes === bound[2] &&
+    -straight === bound[3] &&
+    backward === bound[4]
+      ? bound[5]
+      : Infinity;
+  const tooMany = () => dropped([overlaps, spacing, passes, -straight, backward, crossings]);
+  if (crossings > most) return tooMany();
   for (let i = 0; i < fresh.length; i++) {
-    for (const other of kept) if (wireCrossing(fresh[i], other)) crossings++;
-    for (let j = i + 1; j < fresh.length; j++) if (wireCrossing(fresh[i], fresh[j])) crossings++;
-    // More only ever adds, so a count past the bound's is the end of this candidate.
-    const counted = [overlaps, spacing, passes, -straight, backward, crossings];
-    if (beaten(counted)) return dropped(counted);
+    for (const other of kept) {
+      if (wireCrossing(fresh[i], other) && ++crossings > most) return tooMany();
+    }
+    for (let j = i + 1; j < fresh.length; j++) {
+      if (wireCrossing(fresh[i], fresh[j]) && ++crossings > most) return tooMany();
+    }
   }
 
   const nearMisses =
@@ -569,7 +583,8 @@ export function measureMove(
   cardId: string,
   options: LayoutOptions
 ): LayoutMetrics {
-  const { card, changed, fresh, kept } = moveOf(base, next, cardId, options);
+  const card = next.cards.find((c) => c.id === cardId);
+  const { changed, fresh, kept } = moveOf(base, next, cardId, card, options);
   const freshById = new Map(fresh.map((p) => [p.wire.id, p]));
   const wires = base.wires.map((p) => freshById.get(p.wire.id) ?? p);
   const wireAt = new Map(wires.map((p, i) => [p.wire.id, i]));

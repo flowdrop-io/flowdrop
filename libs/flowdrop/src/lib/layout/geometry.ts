@@ -416,23 +416,34 @@ export function isRising(points: readonly XY[]): boolean {
 /** The first point where two polylines cross, or null. */
 export function polylineCrossing(a: readonly XY[], b: readonly XY[]): XY | null {
   // Polylines whose boxes are apart cannot cross; neither can segments whose x or y ranges are.
-  const ba = boxOf(a);
-  const { box: bb, rising } = shapeOf(b);
+  const { box: ba, rising: aRises } = shapeOf(a);
+  const { box: bb, rising: bRises } = shapeOf(b);
   if (ba[0] > bb[2] || bb[0] > ba[2] || ba[1] > bb[3] || bb[1] > ba[3]) return null;
+  // Where both only go right, the pieces of `b` left of one of `a` are left of all after it.
+  let first = 0;
   for (let i = 0; i < a.length - 1; i++) {
     const p1 = a[i];
     const p2 = a[i + 1];
-    const ax0 = Math.min(p1[0], p2[0]);
-    const ax1 = Math.max(p1[0], p2[0]);
-    const ay0 = Math.min(p1[1], p2[1]);
-    const ay1 = Math.max(p1[1], p2[1]);
-    if (ax0 > bb[2] || ax1 < bb[0] || ay0 > bb[3] || ay1 < bb[1]) continue;
-    for (let j = firstSegmentAt(b, ax0); j < b.length - 1; j++) {
+    const ax0 = p1[0] < p2[0] ? p1[0] : p2[0];
+    const ax1 = p1[0] < p2[0] ? p2[0] : p1[0];
+    if (ax0 > bb[2]) {
+      if (aRises) break;
+      continue;
+    }
+    if (ax1 < bb[0]) continue;
+    const ay0 = p1[1] < p2[1] ? p1[1] : p2[1];
+    const ay1 = p1[1] < p2[1] ? p2[1] : p1[1];
+    if (ay0 > bb[3] || ay1 < bb[1]) continue;
+    if (bRises) {
+      if (!aRises) first = firstSegmentAt(b, ax0);
+      else while (first < b.length - 2 && b[first + 1][0] < ax0) first++;
+    }
+    for (let j = first; j < b.length - 1; j++) {
       const p3 = b[j];
       const p4 = b[j + 1];
-      if (rising && p3[0] > ax1) break;
-      if (Math.max(p3[0], p4[0]) < ax0 || Math.min(p3[0], p4[0]) > ax1) continue;
-      if (Math.max(p3[1], p4[1]) < ay0 || Math.min(p3[1], p4[1]) > ay1) continue;
+      if (bRises && p3[0] > ax1) break;
+      if ((p3[0] > ax1 && p4[0] > ax1) || (p3[0] < ax0 && p4[0] < ax0)) continue;
+      if ((p3[1] > ay1 && p4[1] > ay1) || (p3[1] < ay0 && p4[1] < ay0)) continue;
       const hit = segmentCrossing(p1, p2, p3, p4);
       if (hit) return hit;
     }
