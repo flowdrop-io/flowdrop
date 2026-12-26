@@ -118,7 +118,7 @@ describe('tidy up with lanes', () => {
   it('gives a node that feeds a lane from outside no column in the lane', () => {
     const view = open(
       wired(
-        [node('l1', -400, 60), node('a1', 160, 60), node('c1', 160, 260), node('b1', 640, 260)],
+        [node('l1', -400, 60), node('a1', 160, 260), node('c1', 160, 260), node('b1', 640, 260)],
         // `c1` starts a chain of its own inside the lanes.
         [wire('l1', 'a1'), wire('c1', 'b1')],
         { s: set([lane('a', 200, ['a1']), lane('b', 200, ['c1', 'b1'])], [0, 0], 900) }
