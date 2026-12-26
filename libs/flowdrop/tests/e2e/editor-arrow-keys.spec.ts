@@ -7,7 +7,7 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { save } from './helpers/bus-helpers';
 import { setupEditorApiMocks } from './helpers/editor-helpers';
-import { box, card, cardGrip, grab, pick, still, undo } from './helpers/lane-helpers';
+import { box, boxSelect, card, cardGrip, grab, pick, still, undo } from './helpers/lane-helpers';
 
 test.use({ viewport: { width: 1600, height: 900 } });
 
@@ -200,4 +200,49 @@ for (const [role, stops] of [
     expect(await card(page, first).getAttribute('style')).toBe(was);
     await expect(page.locator('[data-dirty="true"]')).toHaveCount(0);
   });
+}
+
+/** Keep what becomes of each arrow key, to see that the browser's own use is left. */
+async function watchArrows(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const seen: KeyboardEvent[] = [];
+    Object.assign(window, { seenArrows: seen });
+    window.addEventListener(
+      'keydown',
+      (event) => event.key.startsWith('Arrow') && seen.push(event),
+      true
+    );
+  });
+}
+
+const prevented = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as { seenArrows: KeyboardEvent[] }).seenArrows.map((e) => e.defaultPrevented)
+  );
+
+const MODIFIED = ['Alt+ArrowDown', 'Control+ArrowRight', 'Meta+ArrowDown'];
+
+for (const query of ['workflow=simple', 'workflow=swimlanes', 'workflow=simple&editorMode=test']) {
+  for (const what of ['a card', 'a selection box']) {
+    test(`arrows with Ctrl, Cmd or Alt move nothing: ${what}, ${query}`, async ({ page }) => {
+      const [first] = await open(page, query);
+      // Test mode takes no box selection worth the name; the card is enough there.
+      test.skip(what === 'a selection box' && query.includes('test'), 'no box in Test mode');
+      if (what === 'a card') {
+        await card(page, first).click({ position: { x: 100, y: 12 } });
+        await card(page, first).focus();
+      } else {
+        await boxSelect(page, first);
+        await page.locator('.svelte-flow__selection-wrapper').focus();
+      }
+      await still(page);
+      const was = await box(card(page, first));
+      await watchArrows(page);
+      for (const key of MODIFIED) await page.keyboard.press(key);
+      await page.waitForTimeout(200);
+      expect(await box(card(page, first))).toEqual(was);
+      expect(await prevented(page)).toEqual(MODIFIED.map(() => false));
+      await expect(page.locator('[data-dirty="true"]')).toHaveCount(0);
+    });
+  }
 }

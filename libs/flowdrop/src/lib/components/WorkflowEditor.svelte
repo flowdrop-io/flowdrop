@@ -1168,10 +1168,17 @@
    */
   function handleArrowKey(event: KeyboardEvent): void {
     const step = arrowStep(event.key, false);
-    if (!step || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!step) return;
     const target = event.composedPath()[0] as Element;
     const wrapper = target.closest<HTMLElement>('.svelte-flow__node');
     if (!wrapper && !target.closest('.svelte-flow__selection-wrapper')) return;
+    // With these the key is the browser's or the host's, and moves no card.
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      // The selection box's handler has no way round it but this.
+      if (wrapper) hideFromXyflow(target);
+      else event.stopPropagation();
+      return;
+    }
     // Typing, and a widget inside a card, have the key to themselves.
     const widget = wrapper && target !== wrapper ? target.closest(ARROW_WIDGETS) : null;
     if (
