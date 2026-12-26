@@ -47,6 +47,16 @@ describe('Workflow Storage Service', () => {
     expect(updated!.metadata).toMatchObject({ author: 'A', tags: ['t'] });
   });
 
+  it('updateWorkflow keeps author and tags given as undefined', async () => {
+    const { id: _id, ...data } = createTestWorkflow();
+    const metadata = { ...data.metadata!, author: 'A', tags: ['t'] };
+    const saved = await saveWorkflow({ ...data, metadata });
+    const updated = await updateWorkflow(saved.id, {
+      metadata: { ...saved.metadata!, author: undefined, tags: undefined }
+    });
+    expect(updated!.metadata).toMatchObject({ author: 'A', tags: ['t'] });
+  });
+
   describe('saveWorkflow', () => {
     it('should save a new workflow', async () => {
       const { id: _id, ...workflowData } = createTestWorkflow();

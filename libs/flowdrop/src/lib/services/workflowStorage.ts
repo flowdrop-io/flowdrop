@@ -49,15 +49,16 @@ export async function updateWorkflow(
   }
 
   // Metadata that is given is the whole of it, so what was removed stays removed.
-  const { author, tags } = existing.metadata ?? {};
+  const given = workflow.metadata ?? existing.metadata;
   const updatedWorkflow: Workflow = {
     ...existing,
     ...workflow,
     id, // Ensure ID doesn't change
     metadata: {
-      author,
-      tags,
-      ...(workflow.metadata ?? existing.metadata),
+      ...given,
+      // A key that is there but undefined is not a removal.
+      author: given?.author ?? existing.metadata?.author,
+      tags: given?.tags ?? existing.metadata?.tags,
       schemaVersion: existing.metadata?.schemaVersion || '1.0.0',
       createdAt: existing.metadata?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString()
