@@ -41,6 +41,23 @@ import { reconcileSwimlanes } from '../utils/swimlanes/reconcile.js';
 
 type WorkflowMetadata = Workflow['metadata'];
 
+const NO_HANDLES: ReadonlySet<string> = new Set();
+
+/**
+ * A derived value that no component owns. A store may be created while a
+ * component starts and be used after it: newer Svelte versions stop updating
+ * a derived once its owner is gone.
+ */
+function lastingDerived<T>(compute: () => T): () => T {
+  // A root runs nothing on the server; there the value is computed when read.
+  let read = compute;
+  $effect.root(() => {
+    const value = $derived.by(compute);
+    read = () => value;
+  });
+  return read;
+}
+
 /**
  * Safely build updated workflow metadata, providing defaults for required fields.
  *
@@ -50,8 +67,6 @@ type WorkflowMetadata = Workflow['metadata'];
  * Keys this library does not know (a host such as the Drupal module stores its
  * own, for example `orchestrator_settings`) are kept, so a save sends them back.
  */
-const NO_HANDLES: ReadonlySet<string> = new Set();
-
 function buildMetadata(
   existing?: Partial<WorkflowMetadata> & { version?: string },
   updates?: Partial<WorkflowMetadata>
@@ -246,7 +261,7 @@ export class WorkflowStore {
   #loadGeneration = 0;
 
   /** Read once by all cards, so that each does not walk every edge for itself. */
-  #wiredHandles = $derived.by(() => indexWiredHandles(this.#workflow?.edges ?? []));
+  #wiredHandles = lastingDerived(() => indexWiredHandles(this.#workflow?.edges ?? []));
 
   /**
    * Edit version captured at the last successful save.
@@ -403,7 +418,7 @@ export class WorkflowStore {
    * @internal For the node cards.
    */
   wiredHandles(nodeId: string): ReadonlySet<string> {
-    return this.#wiredHandles.get(nodeId) ?? NO_HANDLES;
+    return this.#wiredHandles().get(nodeId) ?? NO_HANDLES;
   }
 
   /** The workflow format string. */

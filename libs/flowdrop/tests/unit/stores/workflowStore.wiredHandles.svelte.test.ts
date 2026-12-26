@@ -37,4 +37,17 @@ describe('the wired handles of the workflow store', () => {
     expect(indexWiredHandles).toHaveBeenCalledTimes(2);
     fd.destroy();
   });
+
+  it('goes on after the component the store was created in is gone', () => {
+    let fd!: ReturnType<typeof createFlowDropInstance>;
+    const leave = $effect.root(() => {
+      fd = createFlowDropInstance({ id: 'wired-handles-owner' });
+      fd.workflow.initialize({ ...workflow(['a', 'b', 'c'].map((id) => node(id, 0, 0))) });
+      expect(fd.workflow.wiredHandles('b').size).toBe(0);
+    });
+    leave();
+    fd.workflow.updateEdges([wire('1', 'a', 'b')]);
+    expect([...fd.workflow.wiredHandles('b')]).toEqual(['b-input-i']);
+    fd.destroy();
+  });
 });
