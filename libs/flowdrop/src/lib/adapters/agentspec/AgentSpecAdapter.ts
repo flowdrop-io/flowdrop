@@ -6,6 +6,7 @@
  * - Unified edges (FlowDrop) ↔ control-flow + data-flow edges (Agent Spec)
  * - Node IDs (FlowDrop) ↔ node names (Agent Spec)
  * - Visual positions (FlowDrop) ↔ no positions (Agent Spec)
+ * - Drawn lanes and buses (FlowDrop) have no counterpart: export leaves them out
  *
  * @see https://github.com/oracle/agent-spec
  */

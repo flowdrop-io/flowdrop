@@ -1195,7 +1195,7 @@ export const COMMAND_HELP: Array<{
     name: 'lanes',
     syntax: 'lanes set "<set>" with "<lane>": <nodeId>, <nodeId>; "<lane>": <nodeId>',
     description:
-      'Make or change one set of lanes, described as a whole; the editor places the nodes. Nodes not listed leave its lanes. Lanes are a drawing: they do not assign, order or approve anything'
+      'Make or change one set of lanes, described as a whole; the editor places the nodes. Lanes not listed are removed, nodes not listed leave its lanes. Lanes are a drawing: they do not assign, order or approve anything'
   },
   {
     name: 'lanes',

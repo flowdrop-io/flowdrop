@@ -77,7 +77,7 @@ connect <nodeId>:<port> to <nodeId>:<port>         — Connect output port → i
 disconnect <nodeId>:<port> from <nodeId>:<port>     — Remove a specific connection.
 disconnect <nodeId>                                 — Remove ALL connections from a node.
 lanes                                               — List the drawn swimlanes with their nodes, and the nodes in no lane.
-lanes set "<set>" with "<lane>": <nodeId>, ...; "<lane>": <nodeId>, ... — Make or change one set of lanes, described as a whole; the editor places the nodes. Nodes not listed leave its lanes.
+lanes set "<set>" with "<lane>": <nodeId>, ...; "<lane>": <nodeId>, ... — Make or change one set of lanes, described as a whole; the editor places the nodes. Lanes not listed are removed, nodes not listed leave its lanes.
 lanes put <nodeId>[, <nodeId>...] in <lane>         — Move nodes to a lane (name, id or Set / Lane).
 lanes take <nodeId>[, <nodeId>...] out              — Take nodes out of the lanes.
 lanes rename <lane or set> to <name>                — Rename a lane or a set.

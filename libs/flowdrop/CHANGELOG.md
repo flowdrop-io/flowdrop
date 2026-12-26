@@ -95,12 +95,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the OpenAPI description.
 - **Workflow store methods for lanes:** `addSwimlanes`, `addLane`, `removeLane`, `removeSwimlanes`,
   `renameSwimlanes`, `renameLane`, `reorderLane`, `moveSwimlanes`, `resizeLane`, `resizeSwimlanes`, `putInLane`,
-  `takeOutOfLanes`, `dropCards` and `adoptSwimlanes`.
+  `takeOutOfLanes`, `dropCards`, `growSwimlanes` and `adoptSwimlanes`.
 
   **Upgrading (hosts):** a host that does nothing sees a **Lanes** tool in the toolbox of an editable canvas
   (`showToolbox: false` hides the toolbox) and the two new tools for the Assistant and WebMCP. Workflows without
   lanes are saved, laid out and answered as before. A backend that stores only the workflow members it knows
   must also keep `metadata.swimlanes`, or the lanes are gone after a reload; nodes and edges are not affected.
+  Export to Agent Spec leaves out lanes and drawn buses, without a warning.
   A change to lanes is reported to the host as a `node_move`. Set and lane ids contain no dots and node lists
   are lists, so Drupal configuration storage takes the data as it is.
 
