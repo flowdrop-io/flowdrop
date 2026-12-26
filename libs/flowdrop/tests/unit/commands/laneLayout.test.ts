@@ -458,3 +458,19 @@ describe('large drawings', () => {
     expect(view.broken()).toBe(false);
   }, 30_000);
 });
+
+describe('a lane with any id', () => {
+  it('is laid out anew even when its id is that of the lane under the others', () => {
+    const view = open(
+      wired(
+        [node('a1', 140, 60), node('m1', 900, 100), node('b1', 140, 260)],
+        // `m1` is fed by the lanes and feeds them: it goes under them.
+        [wire('a1', 'm1'), wire('m1', 'b1')],
+        { s: set([lane('/under', 200, ['a1']), lane('b', 200, ['b1'])]) }
+      )
+    );
+    expect(view.run({ type: 'auto_layout' }).ok).toBe(true);
+    expect(lists(view.now())).toEqual([['a1'], ['b1']]);
+    expect(view.broken()).toBe(false);
+  });
+});

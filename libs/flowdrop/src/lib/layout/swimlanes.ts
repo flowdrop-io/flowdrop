@@ -50,6 +50,8 @@ export interface LayoutLane {
   id: string;
   size: number;
   cards: string[];
+  /** The lane that is not drawn: the cards under the last set, in the same columns. */
+  under?: true;
 }
 
 export interface LayoutLaneSet {
@@ -266,9 +268,6 @@ interface Placed {
   sets: LayoutLaneSet[];
 }
 
-/** The lane that is not drawn: the cards under the last set, in the same columns. */
-const UNDER = '/under';
-
 /** Every set with its lanes arranged and stacked, each as high as its cards and loops need. */
 function stackSets(
   graph: LayoutGraph,
@@ -317,7 +316,7 @@ function stackSets(
   return {
     ...placed,
     sets: placed.sets.map((set) => {
-      const ids = new Set(set.lanes.flatMap((l) => (l.id === UNDER ? [] : l.cards)));
+      const ids = new Set(set.lanes.flatMap((l) => (l.under ? [] : l.cards)));
       if (!ids.size) return set;
       const xs = ends.flatMap(([id, { points }]) => {
         const wire = graph.wires.find((w) => w.id === id)!;
@@ -624,7 +623,7 @@ export function arrangeWithLanes(
       ...s,
       lanes:
         s === last && under.size
-          ? [...s.lanes, { id: UNDER, size: 0, cards: [...under] }]
+          ? [...s.lanes, { id: '/under', size: 0, cards: [...under], under: true }]
           : [...s.lanes]
     })
   );
@@ -636,7 +635,7 @@ export function arrangeWithLanes(
   );
   let placed: Placed = {
     graph: arranged.graph,
-    sets: arranged.sets.map((s) => ({ ...s, lanes: s.lanes.filter((l) => l.id !== UNDER) }))
+    sets: arranged.sets.map((s) => ({ ...s, lanes: s.lanes.filter((l) => !l.under) }))
   };
   if (under.size) {
     // Room for the edge of the lanes.
