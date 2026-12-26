@@ -7,17 +7,43 @@
   Also settles, once per load, which lane each card is on, as soon as the cards
   are measured.
 
+  When editable, the title bar moves a set, a name strip reorders its lanes, the
+  lower edge of a lane and the right edge of a set size it, and "+ Lane" adds
+  one. A drag is only shown until it ends, then saved as one edit; Esc or a
+  second pointer puts it back. A name is renamed with a double-click or F2, and
+  a right-click opens the menu. From the keyboard the focused title or name
+  takes the same (see `utils/swimlanes/keyboard.ts`). What happens is said in a
+  polite live region.
+
   Render it inside `<SvelteFlow>`.
 
   **Use it for** showing who or what a part of a workflow belongs to.
-  **Not for** editing lanes, or for anything a run reads.
+  **Not for** drawing a new set (`LanePen`), or for anything a run reads.
 -->
 
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { useNodesInitialized, useStore, ViewportPortal } from '@xyflow/svelte';
-  import SwimlaneDrawing from './SwimlaneDrawing.svelte';
+  import { useNodesInitialized, useStore, useSvelteFlow, ViewportPortal } from '@xyflow/svelte';
+  import CanvasContextMenu, { runEntry, type CanvasMenuEntry } from './CanvasContextMenu.svelte';
+  import InterfaceNameInput from './InterfaceNameInput.svelte';
+  import SwimlaneDrawing, { partKey, type LaneEditing } from './SwimlaneDrawing.svelte';
+  import { buildRowEntries, buildSetEntries } from '../editor/laneMenu.js';
+  import { focusCanvas, keepInView } from '../helpers/busDom.js';
+  import { showInfo } from '../services/toastService.js';
+  import { getBehaviorSettings } from '../stores/settingsStore.svelte.js';
   import type { Workflow } from '../types/index.js';
+  import { busLabel } from '../utils/bus/names.js';
+  import type { SizeOf } from '../utils/swimlanes/draft.js';
+  import {
+    dragAction,
+    previewAction,
+    type LaneAction,
+    type LaneGrab,
+    type LanePreview
+  } from '../utils/swimlanes/gesture.js';
+  import { laneBoxes, LANE_STRIP, LANE_TITLE, swimlanesBox } from '../utils/swimlanes/geometry.js';
+  import { laneKey } from '../utils/swimlanes/keyboard.js';
+  import { laneName } from '../utils/swimlanes/names.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
   import { ownNodes, readSwimlanes } from '../utils/swimlanes/read.js';
   import { canvasCardSizes } from '../helpers/laneSizes.js';
@@ -30,19 +56,64 @@
     leftInset?: () => number;
     /** How far the controls at the top of the canvas reach down (px). */
     topInset?: number;
+    /** Whether the lanes can be changed. */
+    editable?: boolean;
+    /** Whether the pointer has things to take hold of; the keys work without. */
+    grips?: boolean;
+    /** Put the cards on the canvas where this workflow has them. */
+    onshow?: (workflow: Workflow) => void;
   }
 
-  const { workflow, leftInset, topInset = 0 }: Props = $props();
+  const {
+    workflow,
+    leftInset,
+    topInset = 0,
+    editable = false,
+    grips = true,
+    onshow
+  }: Props = $props();
 
   const fd = getInstance();
   const flow = useStore();
   const initialized = useNodesInitialized();
   const msg = $derived(m().swimlanes);
 
+  const { screenToFlowPosition, setViewport } = useSvelteFlow();
+
+  /** Screen px a press must travel to be a drag. */
+  const DRAG_FROM = 4;
+
+  interface Press {
+    grab: LaneGrab;
+    pointerId: number;
+    x: number;
+    y: number;
+    from: { x: number; y: number };
+    base: Workflow;
+    sizeOf: SizeOf;
+    dragging: boolean;
+  }
+
+  let press = $state.raw<Press | null>(null);
+  /** The drag as it would be saved. */
+  let preview = $state.raw<(LanePreview & { action: LaneAction }) | null>(null);
+  let renaming = $state.raw<{ setId: string; laneId?: string; value: string } | null>(null);
+  let menu = $state.raw<{ x: number; y: number; entries: CanvasMenuEntry[] } | null>(null);
+  /** The set under the pointer. */
+  let hovered = $state<string | null>(null);
+
+  const shown = $derived(preview?.workflow ?? workflow);
   /** Each listed node once, and only nodes there are, so the counts are true. */
   const sets = $derived.by(() => {
-    const ids = new Set(workflow.nodes.map((node) => node.id));
-    return [...ownNodes(readSwimlanes(workflow), (id) => ids.has(id))];
+    const ids = new Set(shown.nodes.map((node) => node.id));
+    return [...ownNodes(readSwimlanes(shown), (id) => ids.has(id))];
+  });
+
+  /** As they lie on the canvas, which is the order Tab takes them in. */
+  const drawn = $derived.by(() => {
+    const saved = readSwimlanes(workflow);
+    const at = (setId: string) => saved.get(setId)?.at ?? [0, 0];
+    return [...sets].sort(([a], [b]) => at(a)[1] - at(b)[1] || at(a)[0] - at(b)[0]);
   });
 
   let said = $state('');
@@ -64,11 +135,332 @@
     const measure = fd.measureNode;
     // A locked store refuses; it is tried again when the lock goes.
     if (load === adopted || !initialized.current || !measure || fd.workflow.locked) return;
+    if (untrack(() => sets.length) === 0) return;
     // Cards of the workflow that was here before may still count as measured.
     if (!nodes.every((node) => flow.nodeLookup.get(node.id)?.measured.width)) return;
     adopted = load;
     untrack(() => fd.workflow.adoptSwimlanes({ sizeOf: canvasCardSizes(fd, nodes) }));
   });
+
+  const sizes = () => canvasCardSizes(fd, fd.workflow.current?.nodes ?? []);
+  const setOf = (setId: string) => readSwimlanes(workflow).get(setId);
+
+  function nameOf(setId: string, laneId?: string): string {
+    const set = setOf(setId);
+    const lane = set?.lanes.find((candidate) => candidate.id === laneId);
+    if (set && lane) return laneName(set, lane, msg);
+    return set?.label || msg.unnamed;
+  }
+
+  const part = (key: string) =>
+    flow.domNode?.querySelector<HTMLElement>(`[data-lane-part="${CSS.escape(key)}"]`);
+
+  /** Give a title or a name the keyboard, once it is drawn. */
+  async function focusPart(setId: string, laneId?: string): Promise<void> {
+    await tick();
+    part(partKey(setId, laneId))?.focus({ preventScroll: true });
+  }
+
+  /** The canvas takes the keyboard when what had it is gone. */
+  async function keepKeyboard(): Promise<void> {
+    await tick();
+    if (document.activeElement === document.body) focusCanvas(flow.domNode);
+  }
+
+  /** The cards go where the saved lanes have them. */
+  function showSaved(): void {
+    if (fd.workflow.current) onshow?.(fd.workflow.current);
+  }
+
+  /** Save one change and say it. */
+  function run(action: LaneAction, sizeOf: SizeOf): boolean {
+    const store = fd.workflow;
+    const done =
+      action.kind === 'move'
+        ? store.moveSwimlanes({ ...action, sizeOf })
+        : action.kind === 'order'
+          ? store.reorderLane({ ...action, sizeOf })
+          : action.kind === 'size'
+            ? store.resizeLane({ ...action, sizeOf })
+            : store.resizeSwimlanes({ ...action, sizeOf });
+    showSaved();
+    if (!done) return false;
+    const set = readSwimlanes(store.current!).get(action.setId)!;
+    if (action.kind === 'move') say(msg.saidMoved);
+    else if (action.kind === 'length') say(msg.saidLength({ length: set.length }));
+    else {
+      const n = set.lanes.findIndex((lane) => lane.id === action.laneId) + 1;
+      const lane = set.lanes[n - 1];
+      const name = laneName(set, lane, msg);
+      if (action.kind === 'size') say(msg.saidHeight({ name, size: lane.size }));
+      else say(msg.saidOrder({ name, n, count: set.lanes.length }));
+    }
+    return true;
+  }
+
+  /** Type a new name for a set, or for one of its lanes. */
+  export function rename(setId: string, laneId?: string): void {
+    const set = setOf(setId);
+    const lane = set?.lanes.find((candidate) => candidate.id === laneId);
+    if (!set) return;
+    renaming = { setId, laneId, value: (laneId === undefined ? set.label : lane?.label) ?? '' };
+  }
+
+  function submitName(): void {
+    if (!renaming) return;
+    const { setId, laneId, value } = renaming;
+    const label = value.trim();
+    if (!label) return;
+    const done =
+      laneId === undefined
+        ? fd.workflow.renameSwimlanes({ setId, label })
+        : fd.workflow.renameLane({ setId, laneId, label });
+    renaming = null;
+    if (done) say(msg.saidRenamed({ name: label }));
+    void focusPart(setId, laneId);
+  }
+
+  function cancelName(): void {
+    if (!renaming) return;
+    const { setId, laneId } = renaming;
+    renaming = null;
+    // Only when the field had the keyboard: a press elsewhere keeps its focus.
+    void tick().then(() => {
+      if (document.activeElement === document.body) void focusPart(setId, laneId);
+    });
+  }
+
+  /** A new lane at `index`, named at once. */
+  function add(setId: string, index?: number): void {
+    const set = setOf(setId);
+    if (!set) return;
+    const label = busLabel(
+      msg.unnamedLane,
+      set.lanes.map((lane) => lane.label)
+    );
+    const laneId = fd.workflow.addLane({ setId, lane: { label }, index, sizeOf: sizes() });
+    if (!laneId) return;
+    showSaved();
+    say(msg.saidLaneAdded);
+    void tick().then(() => rename(setId, laneId));
+  }
+
+  function removeLane(setId: string, laneId: string): void {
+    const name = nameOf(setId, laneId);
+    const confirm = getBehaviorSettings().confirmDelete;
+    if (confirm && !window.confirm(msg.confirmRemoveLane({ name }))) return;
+    if (!fd.workflow.removeLane({ setId, laneId })) return;
+    say(msg.saidLaneRemoved);
+    void keepKeyboard();
+  }
+
+  function removeSet(setId: string): void {
+    const name = nameOf(setId);
+    const confirm = getBehaviorSettings().confirmDelete;
+    if (confirm && !window.confirm(msg.confirmRemoveSet({ name }))) return;
+    if (!fd.workflow.removeSwimlanes({ setId })) return;
+    say(msg.saidRemoved);
+    void keepKeyboard();
+  }
+
+  function entriesFor(grab: LaneGrab): CanvasMenuEntry[] {
+    const { setId } = grab;
+    const set = setOf(setId);
+    if (!set) return [];
+    const common = {
+      add: (index: number) => add(setId, index),
+      removeAll: () => removeSet(setId)
+    };
+    if (grab.kind !== 'name') {
+      return buildSetEntries(set.lanes.length, { ...common, rename: () => rename(setId) }, msg);
+    }
+    const { laneId } = grab;
+    const index = set.lanes.findIndex((lane) => lane.id === laneId);
+    return buildRowEntries(
+      index,
+      set.lanes.length,
+      {
+        ...common,
+        rename: () => rename(setId, laneId),
+        remove: () => removeLane(setId, laneId),
+        moveTo: (to) => {
+          run({ kind: 'order', setId, laneId, index: to }, sizes());
+          void focusPart(setId, laneId);
+        }
+      },
+      msg
+    );
+  }
+
+  function openMenu(grab: LaneGrab, x: number, y: number): void {
+    renaming = null;
+    menu = { x, y, entries: entriesFor(grab) };
+  }
+
+  const partLane = (grab: LaneGrab) => ('laneId' in grab ? grab.laneId : undefined);
+
+  function onpress(event: PointerEvent, grab: LaneGrab): void {
+    const modified = event.shiftKey || event.ctrlKey || event.metaKey;
+    // Shift and the like select areas, and the other buttons pan or open the menu.
+    if (!event.isPrimary || event.button !== 0 || modified) return;
+    event.preventDefault();
+    callOff();
+    menu = null;
+    renaming = null;
+    flow.unselectNodesAndEdges();
+    const { pointerId, clientX: x, clientY: y } = event;
+    const from = screenToFlowPosition({ x, y }, { snapToGrid: false });
+    press = { grab, pointerId, x, y, from, base: workflow, sizeOf: sizes(), dragging: false };
+    // After the press is known, so the focus does not move the view under it.
+    if (grab.kind === 'title' || grab.kind === 'name') {
+      (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+    }
+  }
+
+  /** Forget the drag; lanes and cards are shown as they are saved. */
+  function callOff(): void {
+    const was = press;
+    press = null;
+    preview = null;
+    if (was?.dragging) showSaved();
+  }
+
+  function onpointermove(event: PointerEvent): void {
+    hover(event);
+    if (!press || event.pointerId !== press.pointerId) return;
+    if (!press.dragging) {
+      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) <= DRAG_FROM) return;
+      press = { ...press, dragging: true };
+    }
+    const { base, grab, from, sizeOf } = press;
+    const to = screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false });
+    const set = readSwimlanes(base).get(grab.setId);
+    if (!set) return;
+    const action = dragAction(set, grab, { x: to.x - from.x, y: to.y - from.y });
+    preview = { ...previewAction(base, action, sizeOf), action };
+    onshow?.(preview.workflow);
+  }
+
+  function onpointerup(event: PointerEvent): void {
+    if (!press || event.pointerId !== press.pointerId) return;
+    const { sizeOf } = press;
+    const done = preview;
+    press = null;
+    preview = null;
+    if (!done) return;
+    if (done.refused) {
+      showSaved();
+      say(msg.overlap);
+      showInfo({ title: msg.overlap, body: msg.overlapBody });
+    } else run(done.action, sizeOf);
+  }
+
+  /** The set the pointer is over, with the strip below it where "+ Lane" is. */
+  function hover(event: PointerEvent): void {
+    if (!editable || !grips) return;
+    const { x, y } = screenToFlowPosition(
+      { x: event.clientX, y: event.clientY },
+      { snapToGrid: false }
+    );
+    const below = 48 / flow.viewport.zoom;
+    const found = sets.find(([, set]) => {
+      const box = swimlanesBox(set);
+      return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom + below;
+    });
+    hovered = found?.[0] ?? null;
+  }
+
+  function onkey(event: KeyboardEvent, grab: LaneGrab): void {
+    const set = setOf(grab.setId);
+    const asked = set && laneKey(event, set, grab);
+    if (!asked) return;
+    // The canvas's own shortcuts would act on the arrows, Delete and Esc.
+    event.preventDefault();
+    event.stopPropagation();
+    const laneId = partLane(grab);
+    const { setId } = grab;
+    if (asked.kind === 'rename') rename(setId, laneId);
+    else if (asked.kind === 'leave') focusCanvas(flow.domNode);
+    else if (asked.kind === 'remove') {
+      if (laneId === undefined) removeSet(setId);
+      else removeLane(setId, laneId);
+    } else if (asked.kind === 'menu') {
+      if (event.repeat) return;
+      const box = (event.currentTarget as Element).getBoundingClientRect();
+      openMenu(grab, box.left + 16, box.top + 16);
+    } else if (asked.kind === 'act') {
+      const { action } = asked;
+      if (!run(action, sizes())) {
+        return say(action.kind === 'move' ? msg.overlap : msg.saidNoStep);
+      }
+      // The part may have moved in the list, which drops its focus.
+      void focusPart(setId, laneId).then(() => show(setId, laneId));
+    }
+  }
+
+  /** Keep what has the keyboard on screen. */
+  function show(setId: string, laneId?: string): void {
+    const set = readSwimlanes(fd.workflow.current!).get(setId);
+    if (!set) return;
+    const box = laneId === undefined ? swimlanesBox(set) : laneBoxes(set).get(laneId);
+    if (!box) return;
+    const x = box.left + LANE_STRIP / 2;
+    const y = box.top + LANE_TITLE / 2;
+    keepInView(flow.domNode, flow.viewport, setViewport, [x, y]);
+  }
+
+  const edit = (setId: string): LaneEditing | undefined =>
+    editable
+      ? {
+          grips,
+          hovered: grips && hovered === setId && !press?.dragging,
+          held: press?.dragging && press.grab.setId === setId ? press.grab : null,
+          refused: !!preview?.refused && preview.action.setId === setId,
+          renaming: renaming ? partKey(renaming.setId, renaming.laneId) : null,
+          onpress,
+          onkey,
+          onmenu: (event, grab) => {
+            event.preventDefault();
+            event.stopPropagation();
+            callOff();
+            openMenu(grab, event.clientX, event.clientY);
+          },
+          onrename: (grab) => rename(grab.setId, partLane(grab)),
+          onfocus: (event, grab) => {
+            if (press || !(event.currentTarget as Element).matches(':focus-visible')) return;
+            show(grab.setId, partLane(grab));
+          },
+          onadd: () => add(setId)
+        }
+      : undefined;
+
+  /** Where the field for a name goes, in flow px. */
+  const field = $derived.by(() => {
+    const set = renaming && readSwimlanes(shown).get(renaming.setId);
+    if (!renaming || !set) return null;
+    if (renaming.laneId === undefined) return { x: set.at[0] + 8, y: set.at[1] + LANE_TITLE / 2 };
+    const box = laneBoxes(set).get(renaming.laneId);
+    return box ? { x: box.left + 8, y: (box.top + box.bottom) / 2 } : null;
+  });
+
+  $effect(() => {
+    // Read-only now: nothing stays half done.
+    if (!editable) {
+      untrack(callOff);
+      menu = null;
+      renaming = null;
+    }
+  });
+
+  /** Captured before the canvas's own shortcuts, which would act on Esc and undo. */
+  function onkeydown(event: KeyboardEvent): void {
+    if (!press) return;
+    const undo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z';
+    if (event.key !== 'Escape' && !undo) return;
+    event.preventDefault();
+    event.stopPropagation();
+    callOff();
+  }
 
   /** The bottom edge is left to the zoom controls. */
   const BOTTOM_INSET = 56;
@@ -102,11 +494,62 @@
   );
 </script>
 
-{#each sets as [setId, set] (setId)}
-  <SwimlaneDrawing {set} tagged={spots.get(setId)} />
-{/each}
+<svelte:window
+  {onpointermove}
+  {onpointerup}
+  onpointercancel={callOff}
+  onpointerdowncapture={(event) => {
+    // A second finger calls the drag off.
+    if (press && event.pointerId !== press.pointerId) callOff();
+  }}
+  onkeydowncapture={onkeydown}
+  onblur={callOff}
+/>
+
+<ViewportPortal target="back" style="z-index: -1">
+  {#each drawn as [setId, set] (setId)}
+    <SwimlaneDrawing {setId} {set} tagged={spots.get(setId)} edit={edit(setId)} />
+  {/each}
+</ViewportPortal>
 
 <div class="fd-swimlane-said" role="status" aria-live="polite">{said}</div>
+
+<!-- Mounted ahead of the field: moving a focused field would take its focus. -->
+<ViewportPortal target="front">
+  {#if renaming && field}
+    <div
+      class="fd-swimlane-rename nodrag nopan"
+      style:left="{field.x}px"
+      style:top="{field.y}px"
+      style:transform="scale({1 / flow.viewport.zoom}) translateY(-50%)"
+    >
+      <InterfaceNameInput
+        value={renaming.value}
+        label={renaming.laneId === undefined ? msg.setNameLabel : msg.nameLabel}
+        error={renaming.value.trim() ? null : msg.nameEmpty}
+        onchange={(value) => renaming && (renaming = { ...renaming, value })}
+        onsubmit={submitName}
+        oncancel={cancelName}
+        testId="swimlane-name-input"
+      />
+    </div>
+  {/if}
+</ViewportPortal>
+
+{#if menu}
+  {#key menu}
+    <CanvasContextMenu
+      entries={menu.entries}
+      x={menu.x}
+      y={menu.y}
+      onselect={(entry) => {
+        menu = null;
+        runEntry(entry);
+      }}
+      onclose={() => (menu = null)}
+    />
+  {/key}
+{/if}
 
 {#if tags.length > 0}
   <ViewportPortal target="front">
@@ -131,6 +574,37 @@
 {/if}
 
 <style>
+  .fd-swimlane-rename {
+    position: absolute;
+    z-index: 2000; /* over a selected card, which is raised */
+    display: flex;
+    align-items: center;
+    height: var(--fd-control-md);
+    padding: 0 var(--fd-space-xs);
+    transform-origin: 0 0;
+    pointer-events: auto;
+    background-color: var(--fd-card);
+    border: 2px solid var(--fd-ring);
+    border-radius: var(--fd-radius-sm);
+    font-size: var(--fd-text-sm);
+    font-weight: 600;
+  }
+
+  .fd-swimlane-rename :global(.fd-iface-name) {
+    min-width: 12ch;
+    font-family: var(--fd-font-sans);
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  .fd-swimlane-rename :global(.fd-iface-name__hint),
+  .fd-swimlane-rename :global(.fd-iface-name__error) {
+    white-space: nowrap;
+    background-color: var(--fd-card);
+    border-radius: var(--fd-radius-sm);
+    font-weight: 400;
+  }
+
   /* Said, not seen. */
   .fd-swimlane-said {
     position: absolute;

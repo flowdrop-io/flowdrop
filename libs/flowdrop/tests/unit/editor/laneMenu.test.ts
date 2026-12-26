@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildLaneEntries } from '$lib/editor/laneMenu.js';
+import { buildLaneEntries, buildRowEntries, buildSetEntries } from '$lib/editor/laneMenu.js';
 import { chat, lane, set, workflow } from '../utils/swimlanes/fixtures.js';
 
 const actions = () => ({ put: vi.fn(), takeOut: vi.fn() });
@@ -43,5 +43,41 @@ describe('buildLaneEntries', () => {
     const second = entries[2];
     if ('run' in second) second.run({} as never);
     expect(calls.put).toHaveBeenCalledWith({ setId: 's', laneId: 'b' }, ['l1']);
+  });
+});
+
+describe('the menus of a lane and of a set', () => {
+  const row = () => ({
+    rename: vi.fn(),
+    add: vi.fn(),
+    moveTo: vi.fn(),
+    remove: vi.fn(),
+    removeAll: vi.fn()
+  });
+  const choose = (entries: ReturnType<typeof buildRowEntries>, id: string) => {
+    const entry = entries.find((candidate) => candidate.id === id)!;
+    if ('run' in entry) entry.run({} as never);
+    return entry;
+  };
+
+  it('adds beside the lane and moves it', () => {
+    const calls = row();
+    const entries = buildRowEntries(1, 3, calls);
+    for (const id of ['add-above', 'add-below', 'up', 'down']) choose(entries, id);
+    expect(calls.add.mock.calls).toEqual([[1], [2]]);
+    expect(calls.moveTo.mock.calls).toEqual([[0], [2]]);
+  });
+
+  it('cannot move past the ends, and says removing keeps the steps', () => {
+    const entries = buildRowEntries(0, 1, row());
+    expect(choose(entries, 'up')).toMatchObject({ disabled: true });
+    expect(choose(entries, 'down')).toMatchObject({ disabled: true });
+    expect(choose(entries, 'remove')).toMatchObject({ hint: 'The steps stay', danger: true });
+  });
+
+  it('adds at the bottom of a set', () => {
+    const calls = row();
+    choose(buildSetEntries(3, calls), 'add');
+    expect(calls.add).toHaveBeenCalledWith(3);
   });
 });

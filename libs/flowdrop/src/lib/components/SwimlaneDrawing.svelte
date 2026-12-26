@@ -1,24 +1,63 @@
 <!--
   @component
   One set of drawn lanes: a title bar and a row per lane with its name at the
-  left. A picture only, behind buses, wires and cards, that never takes the
-  pointer. Render it in `SwimlaneLayer`.
+  left, behind buses, wires and cards. The surface never takes the pointer.
+
+  With `edit` it also has the things to take hold of: the title bar, the name
+  strips, the lower edge of each lane, the right edge and "+ Lane". It only
+  reports them; `SwimlaneLayer` acts. The title and the names are tab stops.
+
+  **Use it for** nothing by itself; `SwimlaneLayer` renders one per set, in the
+  viewport layer behind the canvas.
+  **Not for** keeping state or saving: that is `SwimlaneLayer`.
 -->
 
+<script lang="ts" module>
+  import type { LaneGrab } from '../utils/swimlanes/gesture.js';
+
+  export interface LaneEditing {
+    /** Whether the pointer has things to take hold of; the keys work without. */
+    grips: boolean;
+    /** Whether the pointer is over the set, so it offers a new lane. */
+    hovered: boolean;
+    /** The part being dragged. */
+    held: LaneGrab | null;
+    /** A move onto another set. */
+    refused: boolean;
+    /** The part whose name is being typed (see `partKey`). */
+    renaming: string | null;
+    onpress: (event: PointerEvent, grab: LaneGrab) => void;
+    onkey: (event: KeyboardEvent, grab: LaneGrab) => void;
+    onmenu: (event: MouseEvent, grab: LaneGrab) => void;
+    onrename: (grab: LaneGrab) => void;
+    onfocus: (event: FocusEvent, grab: LaneGrab) => void;
+    onadd: () => void;
+  }
+
+  /** How a title or a name is found in the page. */
+  export const partKey = (setId: string, laneId?: string) =>
+    laneId === undefined ? setId : `${setId}/${laneId}`;
+</script>
+
 <script lang="ts">
-  import { ViewportPortal } from '@xyflow/svelte';
+  import { useStore } from '@xyflow/svelte';
+  import Icon from '@iconify/svelte';
   import type { WorkflowSwimlanes } from '../types/index.js';
   import type { SetTags } from '../utils/swimlanes/tags.js';
   import { LANE_STRIP, LANE_TITLE, swimlanesBox } from '../utils/swimlanes/geometry.js';
   import { m } from '../messages/index.js';
+  import { getInstance } from '../stores/getInstance.svelte.js';
+  import Button from './primitives/Button.svelte';
 
   interface Props {
+    setId: string;
     set: WorkflowSwimlanes;
+    edit?: LaneEditing;
     /** Names shown as tags at the edge of the view: not drawn here as well. */
     tagged?: SetTags;
   }
 
-  const { set, tagged }: Props = $props();
+  const { setId, set, edit, tagged }: Props = $props();
 
   const msg = $derived(m().swimlanes);
   const box = $derived(swimlanesBox(set));
@@ -26,53 +65,151 @@
   /** A group box: one lane with no name of its own. */
   const group = $derived(set.lanes.length === 1 && !set.lanes[0].label);
 
+  const fd = getInstance();
+  const flow = useStore();
+  const keysId = $derived(`fd-lanes-keys-${fd.id}-${setId}`);
+  const height = $derived(box.bottom - box.top);
+  /** Where each lane ends, from the top of the set. */
+  const ends = $derived(
+    set.lanes.map((_, i) =>
+      set.lanes.slice(0, i + 1).reduce((sum, lane) => sum + lane.size, LANE_TITLE)
+    )
+  );
+
+  const holds = (kind: LaneGrab['kind'], laneId?: string) =>
+    edit?.held?.kind === kind && (!('laneId' in edit.held) || edit.held.laneId === laneId);
+
   /** Line height of a lane name and the air above and below the lines, in flow px. */
   const LINE = 20;
   const AIR = 16;
   const lines = (size: number) => Math.max(1, Math.floor((size - AIR) / LINE));
 </script>
 
-<ViewportPortal target="back" style="z-index: -1">
+<div
+  class="fd-swimlanes"
+  class:fd-swimlanes--refused={edit?.refused}
+  class:fd-swimlanes--hovered={edit?.hovered}
+  role="group"
+  aria-label={title}
+  style:left="{box.left}px"
+  style:top="{box.top}px"
+  style:width="{set.length}px"
+  style:height="{box.bottom - box.top}px"
+  style:--fd-swimlane-strip="{LANE_STRIP}px"
+  style:--fd-swimlane-px="{1 / flow.viewport.zoom}px"
+  style:--fd-swimlane-scale={1 / flow.viewport.zoom}
+  data-testid="swimlanes"
+  data-set={setId}
+>
   <div
-    class="fd-swimlanes"
-    role="group"
-    aria-label={title}
-    style:left="{box.left}px"
-    style:top="{box.top}px"
-    style:width="{set.length}px"
-    style:height="{box.bottom - box.top}px"
-    style:--fd-swimlane-strip="{LANE_STRIP}px"
-    data-testid="swimlanes"
+    class="fd-swimlanes__title"
+    class:fd-swimlanes__title--tagged={tagged?.title}
+    style:height="{LANE_TITLE}px"
   >
-    <div
-      class="fd-swimlanes__title"
-      class:fd-swimlanes__title--tagged={tagged?.title}
-      style:height="{LANE_TITLE}px"
-    >
-      <span class="fd-swimlanes__text">{title}</span>
-    </div>
-    {#each set.lanes as lane (lane.id)}
+    <span class="fd-swimlanes__text" class:fd-swimlanes__hidden={edit?.renaming === setId}>
+      {title}
+    </span>
+    {#if edit}
+      {@const grab = { kind: 'title', setId } as const}
       <div
-        class="fd-swimlanes__lane"
-        class:fd-swimlanes__lane--group={group}
-        role="group"
-        aria-label={msg.lane({ name: lane.label || msg.unnamedLane, count: lane.nodes.length })}
-        style:height="{lane.size}px"
-        data-testid="swimlane"
-      >
-        {#if lane.label}
-          <span
-            class="fd-swimlanes__name"
-            class:fd-swimlanes__name--tagged={tagged?.lanes.has(lane.id)}
-            style:-webkit-line-clamp={lines(lane.size)}
-          >
-            {lane.label}
-          </span>
-        {/if}
-      </div>
-    {/each}
+        class="fd-swimlanes__part fd-swimlanes__part--title nodrag nopan"
+        class:fd-swimlanes__part--grips={edit.grips}
+        class:fd-swimlanes__part--held={holds('title')}
+        role="button"
+        tabindex="0"
+        aria-label={msg.setLabel({ name: title })}
+        aria-describedby="{keysId}-set"
+        aria-haspopup="menu"
+        data-lane-part={partKey(setId)}
+        onpointerdown={(event) => edit.onpress(event, grab)}
+        onkeydown={(event) => edit.onkey(event, grab)}
+        oncontextmenu={(event) => edit.onmenu(event, grab)}
+        ondblclick={() => edit.onrename(grab)}
+        onfocus={(event) => edit.onfocus(event, grab)}
+      ></div>
+    {/if}
   </div>
-</ViewportPortal>
+  {#each set.lanes as lane (lane.id)}
+    <div
+      class="fd-swimlanes__lane"
+      class:fd-swimlanes__lane--group={group}
+      role="group"
+      aria-label={msg.lane({ name: lane.label || msg.unnamedLane, count: lane.nodes.length })}
+      style:height="{lane.size}px"
+      data-testid="swimlane"
+    >
+      {#if lane.label}
+        <span
+          class="fd-swimlanes__name"
+          class:fd-swimlanes__hidden={edit?.renaming === partKey(setId, lane.id)}
+          class:fd-swimlanes__name--tagged={tagged?.lanes.has(lane.id)}
+          style:-webkit-line-clamp={lines(lane.size)}
+        >
+          {lane.label}
+        </span>
+      {/if}
+      {#if edit}
+        {@const grab = { kind: 'name', setId, laneId: lane.id } as const}
+        <div
+          class="fd-swimlanes__part fd-swimlanes__part--name nodrag nopan"
+          class:fd-swimlanes__part--grips={edit.grips && !group}
+          class:fd-swimlanes__part--held={holds('name', lane.id)}
+          role="button"
+          tabindex="0"
+          aria-label={lane.label || msg.unnamedLane}
+          aria-describedby="{keysId}-lane"
+          aria-haspopup="menu"
+          data-lane-part={partKey(setId, lane.id)}
+          onpointerdown={(event) => edit.onpress(event, grab)}
+          onkeydown={(event) => edit.onkey(event, grab)}
+          oncontextmenu={(event) => edit.onmenu(event, grab)}
+          ondblclick={() => edit.onrename(grab)}
+          onfocus={(event) => edit.onfocus(event, grab)}
+        ></div>
+      {/if}
+    </div>
+  {/each}
+  {#if edit}
+    <span id="{keysId}-set" hidden>{msg.setKeys}</span>
+    <span id="{keysId}-lane" hidden>{msg.laneKeys}</span>
+    {#if edit.grips}
+      <!-- The edges are for the pointer: the keys size from a name. -->
+      <div aria-hidden="true">
+        {#each set.lanes as lane, i (lane.id)}
+          <div
+            class="fd-swimlanes__edge fd-swimlanes__edge--lower nodrag nopan"
+            class:fd-swimlanes__edge--held={holds('edge', lane.id)}
+            style:top="{ends[i]}px"
+            data-testid="swimlane-edge"
+            role="presentation"
+            onpointerdown={(event) => edit.onpress(event, { kind: 'edge', setId, laneId: lane.id })}
+          ></div>
+        {/each}
+        <div
+          class="fd-swimlanes__edge fd-swimlanes__edge--end nodrag nopan"
+          class:fd-swimlanes__edge--held={holds('end')}
+          data-testid="swimlane-end"
+          role="presentation"
+          onpointerdown={(event) => edit.onpress(event, { kind: 'end', setId })}
+        ></div>
+      </div>
+    {/if}
+    <div class="fd-swimlanes__add nodrag nopan" style:top="{height}px">
+      <Button
+        size="sm"
+        variant="secondary"
+        ariaLabel={msg.addLane}
+        title={msg.addLane}
+        onclick={() => edit.onadd()}
+      >
+        {#snippet leadingIcon()}
+          <Icon icon="mdi:plus" aria-hidden="true" />
+        {/snippet}
+        {msg.addButton}
+      </Button>
+    </div>
+  {/if}
+</div>
 
 <style>
   .fd-swimlanes {
@@ -101,7 +238,12 @@
     overflow: hidden;
   }
 
+  .fd-swimlanes__hidden {
+    visibility: hidden;
+  }
+
   .fd-swimlanes__title {
+    position: relative;
     display: flex;
     align-items: center;
     padding: 0 var(--fd-space-md);
@@ -157,6 +299,123 @@
     line-height: 20px;
   }
 
+  /* What can be taken hold of. Only these take the pointer. */
+  .fd-swimlanes__part {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: var(--fd-radius-sm);
+    outline: none;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .fd-swimlanes__part--title {
+    right: 0;
+  }
+
+  .fd-swimlanes__part--name {
+    width: var(--fd-swimlane-strip);
+  }
+
+  .fd-swimlanes__part--grips {
+    pointer-events: auto;
+    cursor: grab;
+  }
+
+  .fd-swimlanes__part--grips:hover {
+    background-color: color-mix(in srgb, var(--fd-foreground) 6%, transparent);
+  }
+
+  .fd-swimlanes__part:focus-visible {
+    outline: calc(3 * var(--fd-swimlane-px)) solid var(--fd-ring);
+    outline-offset: calc(-3 * var(--fd-swimlane-px));
+  }
+
+  .fd-swimlanes__part--held {
+    cursor: grabbing;
+    background-color: color-mix(in srgb, var(--fd-primary) 12%, transparent);
+  }
+
+  /* 16px on screen at any zoom, over the line it moves. */
+  .fd-swimlanes__edge {
+    position: absolute;
+    z-index: 1;
+    pointer-events: auto;
+    touch-action: none;
+  }
+
+  .fd-swimlanes__edge--lower {
+    left: 0;
+    right: 0;
+    height: calc(16 * var(--fd-swimlane-px));
+    transform: translateY(-50%);
+    cursor: ns-resize;
+  }
+
+  .fd-swimlanes__edge--end {
+    top: 0;
+    bottom: 0;
+    left: 100%;
+    width: calc(16 * var(--fd-swimlane-px));
+    transform: translateX(-50%);
+    cursor: ew-resize;
+  }
+
+  /* The grip: a short bar in the middle of the line. */
+  .fd-swimlanes__edge::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc(40 * var(--fd-swimlane-px));
+    height: calc(4 * var(--fd-swimlane-px));
+    transform: translate(-50%, -50%);
+    border-radius: var(--fd-radius-full);
+    background-color: var(--fd-primary);
+    opacity: 0;
+  }
+
+  .fd-swimlanes__edge--end::after {
+    width: calc(4 * var(--fd-swimlane-px));
+    height: calc(40 * var(--fd-swimlane-px));
+  }
+
+  .fd-swimlanes__edge:hover::after,
+  .fd-swimlanes__edge--held::after,
+  .fd-swimlanes:has(.fd-swimlanes__part--name:focus-visible) .fd-swimlanes__edge::after {
+    opacity: 1;
+  }
+
+  /* Under the last lane, at the same size on screen at any zoom. */
+  .fd-swimlanes__add {
+    position: absolute;
+    left: 0;
+    z-index: 2;
+    padding-top: 10px;
+    transform: scale(var(--fd-swimlane-scale, 1));
+    transform-origin: 0 0;
+    opacity: 0;
+  }
+
+  .fd-swimlanes--hovered .fd-swimlanes__add,
+  .fd-swimlanes__add:focus-within {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  @media (pointer: coarse) {
+    .fd-swimlanes__add {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
+  .fd-swimlanes--refused::after {
+    border: calc(2 * var(--fd-swimlane-px)) dashed var(--fd-error);
+  }
+
   /* Zoomed far out only the shapes stay, as with the buses; the lines get
      thicker so they are still seen. */
   :global([data-fd-zoom='glyph']) .fd-swimlanes,
@@ -174,6 +433,14 @@
   @media (forced-colors: active) {
     .fd-swimlanes {
       --fd-swimlane-line: CanvasText;
+    }
+
+    .fd-swimlanes__part:focus-visible {
+      outline-color: Highlight;
+    }
+
+    .fd-swimlanes__edge::after {
+      background-color: Highlight;
     }
   }
 </style>

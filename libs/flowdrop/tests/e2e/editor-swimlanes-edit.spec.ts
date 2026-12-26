@@ -3,6 +3,7 @@
  */
 
 import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import {
   card,
   cardGrip,
@@ -15,7 +16,15 @@ import {
   wires,
   box,
   boxSelect,
-  pick
+  pick,
+  centre,
+  lanes,
+  laneName,
+  nameInput,
+  sets,
+  shape,
+  title,
+  zoomOf
 } from './helpers/lane-helpers';
 import { setupEditorApiMocks } from './helpers/editor-helpers';
 
@@ -26,6 +35,9 @@ test.beforeEach(async ({ page }, testInfo) => {
   await setupEditorApiMocks(page);
 });
 
+/** The label at the cursor; the card's own tip is a tooltip too. */
+const laneHint = (page: Page) => page.getByRole('tooltip', { name: /^(Into |Out of )/ });
+
 test.describe('cards', () => {
   test('a drag into another lane says so, moves the card there and is one undo step', async ({
     page
@@ -33,11 +45,11 @@ test.describe('cards', () => {
     await openLanes(page);
     const before = await saved(page);
     await grab(page, await cardGrip(page, 'take.1'), 0, 400);
-    await expect(page.getByRole('tooltip')).toHaveText('Into Finance and accounting');
+    await expect(laneHint(page)).toHaveText('Into Finance and accounting');
     await expect(page.getByTestId('swimlane-lit')).toBeVisible();
     await expect(page.getByTestId('swimlane-from')).toBeVisible();
     await page.mouse.up();
-    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await expect(laneHint(page)).toHaveCount(0);
     await expect(page.getByTestId('swimlane-from')).toHaveCount(0);
 
     const after = await saved(page);
@@ -55,7 +67,7 @@ test.describe('cards', () => {
     await openLanes(page);
     await grab(page, await cardGrip(page, 'take.1'), 120, 20);
     await expect(page.getByTestId('swimlane-from')).toBeVisible();
-    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await expect(laneHint(page)).toHaveCount(0);
     await expect(page.getByTestId('swimlane-lit')).toHaveCount(0);
     await page.mouse.up();
     expect(listed(await saved(page)).sales).toEqual(['take.1']);
@@ -64,7 +76,7 @@ test.describe('cards', () => {
   test('a drag to the empty canvas takes it out', async ({ page }) => {
     await openLanes(page);
     await grab(page, await cardGrip(page, 'pack.1'), 500, 0);
-    await expect(page.getByRole('tooltip')).toHaveText('Out of the lanes');
+    await expect(laneHint(page)).toHaveText('Out of the lanes');
     await page.mouse.up();
     expect(listed(await saved(page)).warehouse).toEqual(['pick.1']);
   });
@@ -90,7 +102,7 @@ test.describe('cards', () => {
     const before = await saved(page);
     await pick(page, 'pick.1', 'pack.1');
     await grab(page, await cardGrip(page, 'pick.1'), 0, 200);
-    await expect(page.getByRole('tooltip')).toHaveText('Into Finance and accounting');
+    await expect(laneHint(page)).toHaveText('Into Finance and accounting');
     await page.mouse.up();
     const after = await saved(page);
     expect(listed(after).finance).toEqual(['invoice.1', 'pick.1', 'pack.1']);
@@ -177,6 +189,7 @@ test.describe('cards', () => {
     const lane = await box(page.getByRole('group', { name: /^Sales/ }));
     await page.mouse.click(lane.x + lane.width * 0.7, lane.y + 20, { button: 'right' });
     await page.getByRole('menuitem', { name: 'Add caption' }).click();
+    await expect(page.getByRole('textbox', { name: 'Caption text' })).toBeFocused();
     await page.keyboard.type('Orders');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('group', { name: 'Sales, 2 steps' })).toBeAttached();
@@ -188,5 +201,217 @@ test.describe('cards', () => {
     await openLanes(page, '&editorMode=test');
     await card(page, 'take.1').click({ button: 'right', position: { x: 100, y: 12 } });
     await expect(page.getByRole('menuitemradio')).toHaveCount(0);
+  });
+});
+
+const at = ({ x, y }: { x: number; y: number }) => [x, y] as const;
+
+test.describe('lanes', () => {
+  /** Positions of the cards of the set `order`. */
+  const spots = (document: Awaited<ReturnType<typeof saved>>) =>
+    ['take.1', 'pick.1', 'pack.1', 'invoice.1'].map((id) => position(document, id));
+
+  test('a title drag moves the set and its cards, live, as one step', async ({ page }) => {
+    await openLanes(page);
+    const before = await saved(page);
+    const zoom = await zoomOf(page);
+    const card0 = await box(card(page, 'take.1'));
+    await grab(page, await centre(title(page, 'Order handling')), 100, -100);
+    expect((await box(card(page, 'take.1'))).x - card0.x).toBeCloseTo(100 * zoom, 0);
+    await page.mouse.up();
+    const after = await saved(page);
+    expect(shape(after).at).toEqual([100, -100]);
+    expect(position(after, 'pick.1').x - position(before, 'pick.1').x).toBe(100);
+    expect(wires(after)).toEqual(wires(before));
+    await undo(page);
+    expect(shape(await saved(page)).at).toEqual(shape(before).at);
+    expect(spots(await saved(page))).toEqual(spots(before));
+  });
+
+  test('a title drag over another set is refused and goes back', async ({ page }) => {
+    await openLanes(page);
+    const before = await saved(page);
+    await grab(page, await centre(title(page, 'Order handling')), 0, 300);
+    await expect(page.locator('.fd-swimlanes--refused')).toHaveCount(1);
+    await page.mouse.up();
+    await expect(page.getByText('Lanes cannot overlap').first()).toBeVisible();
+    await expect(page.locator('.fd-swimlanes--refused')).toHaveCount(0);
+    const after = await saved(page);
+    expect(shape(after)).toEqual(shape(before));
+    expect(spots(after)).toEqual(spots(before));
+  });
+
+  test('a name drag reorders the lanes with their cards', async ({ page }) => {
+    await openLanes(page);
+    const before = await saved(page);
+    await grab(page, await centre(laneName(page, 'Sales')), 0, 220);
+    // The others step aside while it is held.
+    await expect(lanes(page).first()).toContainText('Warehouse');
+    await page.mouse.up();
+    const after = await saved(page);
+    expect(shape(after).lanes.map((lane) => lane[0])).toEqual([
+      'Warehouse',
+      'Sales',
+      'Finance and accounting'
+    ]);
+    expect(position(after, 'take.1').y - position(before, 'take.1').y).toBe(200);
+    expect(position(after, 'pick.1').y - position(before, 'pick.1').y).toBe(-200);
+    expect(wires(after)).toEqual(wires(before));
+    await undo(page);
+    expect(spots(await saved(page))).toEqual(spots(before));
+  });
+
+  test('a lane edge sizes the lane and stops at its cards', async ({ page }) => {
+    await openLanes(page);
+    const before = await saved(page);
+    const edge = page.locator('[data-set="order"]').getByTestId('swimlane-edge').first();
+    expect((await box(edge)).height).toBeGreaterThanOrEqual(15.5);
+    await grab(page, await centre(edge), 0, 100);
+    await page.mouse.up();
+    let after = await saved(page);
+    expect(shape(after).lanes[0][1]).toBe(300);
+    expect(position(after, 'pick.1').y - position(before, 'pick.1').y).toBe(100);
+    await undo(page);
+    expect(shape(await saved(page))).toEqual(shape(before));
+
+    await grab(page, await centre(edge), 0, -400);
+    await page.mouse.up();
+    after = await saved(page);
+    // take.1 ends 140 to 180 below the top of its lane, with the air under it.
+    expect(shape(after).lanes[0][1]).toBeGreaterThan(100);
+    expect(spots(after).map((spot) => spot.x)).toEqual(spots(before).map((spot) => spot.x));
+  });
+
+  test('the right edge sets the length of every lane and stops at the cards', async ({ page }) => {
+    await openLanes(page);
+    const before = await saved(page);
+    const end = page.locator('[data-set="order"] [data-testid="swimlane-end"]');
+    await grab(page, await centre(end), 200, 0);
+    await page.mouse.up();
+    expect(shape(await saved(page)).length).toBe(1300);
+    await undo(page);
+    await grab(page, await centre(end), -900, 0);
+    await page.mouse.up();
+    const after = await saved(page);
+    expect(shape(after).length).toBeGreaterThan(900);
+    expect(spots(after)).toEqual(spots(before));
+  });
+
+  for (const how of ['Escape', 'a second pointer'] as const) {
+    test(`${how} puts a drag back`, async ({ page }) => {
+      await openLanes(page);
+      const before = await saved(page);
+      const was = await box(card(page, 'take.1'));
+      await grab(page, await centre(title(page, 'Order handling')), 100, -100);
+      if (how === 'Escape') await page.keyboard.press('Escape');
+      else {
+        await page.evaluate(() =>
+          window.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 99 }))
+        );
+      }
+      await expect.poll(async () => (await box(card(page, 'take.1'))).x).toBeCloseTo(was.x, 0);
+      await page.mouse.up();
+      expect(shape(await saved(page))).toEqual(shape(before));
+    });
+  }
+
+  test('"+ Lane" shows on hover, adds a lane and names it at once', async ({ page }) => {
+    await openLanes(page);
+    const add = page.locator('[data-set="order"] .fd-swimlanes__add');
+    await expect(add).toHaveCSS('opacity', '0');
+    await page.mouse.move(...at(await centre(lanes(page).nth(2))));
+    await expect(add).toHaveCSS('opacity', '1');
+    await add.getByRole('button', { name: 'Add lane' }).click();
+    await expect(nameInput(page)).toBeFocused();
+    await expect(nameInput(page)).toHaveValue('Lane');
+    await page.keyboard.type('Support');
+    await page.keyboard.press('Enter');
+    expect(shape(await saved(page)).lanes.at(-1)).toEqual(['Support', 100]);
+    await undo(page);
+    await undo(page);
+    expect(shape(await saved(page)).lanes).toHaveLength(3);
+  });
+
+  test('double-click renames; Esc keeps the name and empty is refused', async ({ page }) => {
+    await openLanes(page);
+    await laneName(page, 'Sales').dblclick();
+    await expect(nameInput(page)).toHaveValue('Sales');
+    await page.keyboard.press('Delete');
+    await page.keyboard.press('Enter');
+    await expect(nameInput(page)).toHaveAttribute('aria-invalid', 'true');
+    await page.keyboard.press('Escape');
+    await expect(nameInput(page)).toHaveCount(0);
+    expect(shape(await saved(page)).lanes[0][0]).toBe('Sales');
+
+    await title(page, 'Order handling').dblclick();
+    await page.keyboard.type('Orders');
+    await page.keyboard.press('Enter');
+    expect((await saved(page)).metadata.swimlanes!.order.label).toBe('Orders');
+    await undo(page);
+    expect((await saved(page)).metadata.swimlanes!.order.label).toBe('Order handling');
+  });
+
+  test('the menu of a lane adds, moves and removes', async ({ page }) => {
+    await openLanes(page);
+    const before = await saved(page);
+    const choose = async (name: string, item: string) => {
+      await laneName(page, name).click({ button: 'right' });
+      await page.getByRole('menuitem', { name: item }).click();
+    };
+
+    await choose('Warehouse', 'Add lane above');
+    await page.keyboard.press('Enter');
+    expect(shape(await saved(page)).lanes.map((lane) => lane[0])[1]).toBe('Lane');
+    await undo(page);
+
+    await choose('Sales', 'Move down');
+    expect(shape(await saved(page)).lanes[1][0]).toBe('Sales');
+    await undo(page);
+
+    await choose('Sales', 'Remove lane');
+    let after = await saved(page);
+    expect(shape(after).lanes).toEqual([
+      ['Warehouse', 400],
+      ['Finance and accounting', 200]
+    ]);
+    expect(spots(after)).toEqual(spots(before));
+    await undo(page);
+
+    await choose('Sales', 'Remove all lanes');
+    after = await saved(page);
+    expect(after.metadata.swimlanes!.order).toBeUndefined();
+    expect(spots(after)).toEqual(spots(before));
+    expect(wires(after)).toEqual(wires(before));
+    await undo(page);
+    expect(shape(await saved(page))).toEqual(shape(before));
+  });
+
+  test('the menu of a set renames, adds a lane and removes', async ({ page }) => {
+    await openLanes(page);
+    await title(page, 'Notify').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Add lane' }).click();
+    await page.keyboard.press('Escape');
+    expect((await saved(page)).metadata.swimlanes!.notify.lanes).toHaveLength(2);
+    await title(page, 'Notify').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Remove lanes' }).click();
+    await expect(sets(page)).toHaveCount(1);
+    await undo(page);
+    await expect(sets(page)).toHaveCount(2);
+  });
+
+  test('the surface of a lane still pans, and locked lanes have nothing to hold', async ({
+    page
+  }) => {
+    await openLanes(page);
+    const lane = await box(lanes(page).nth(2));
+    const was = await box(card(page, 'take.1'));
+    await grab(page, { x: lane.x + lane.width * 0.4, y: lane.y + lane.height / 2 }, 100, 0);
+    await page.mouse.up();
+    expect((await box(card(page, 'take.1'))).x).toBeGreaterThan(was.x);
+
+    for (const query of ['&mode=readonly', '&mode=locked', '&editorMode=test']) {
+      await openLanes(page, query);
+      await expect(page.locator('.fd-swimlanes__part, .fd-swimlanes__edge')).toHaveCount(0);
+    }
   });
 });

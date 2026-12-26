@@ -80,7 +80,8 @@ test('clicks and card drags go through the lanes', async ({ page }) => {
   const lane = await box(lanes(page).first());
   const onTop = await page.evaluate(
     ([x, y]) => document.elementFromPoint(x, y)?.classList.contains('svelte-flow__pane'),
-    [lane.x + 10, lane.y + 10]
+    // The surface, clear of the name strip and the cards.
+    [lane.x + lane.width * 0.6, lane.y + 10]
   );
   expect(onTop).toBe(true);
 
@@ -92,7 +93,7 @@ test('clicks and card drags go through the lanes', async ({ page }) => {
   expect((await box(card(page, 'take.1'))).x).toBeGreaterThan(before.x + 30);
   await expect(card(page, 'take.1')).toHaveClass(/selected/);
 
-  await page.mouse.click(lane.x + 10, lane.y + 10);
+  await page.mouse.click(lane.x + lane.width * 0.6, lane.y + 10);
   await expect(card(page, 'take.1')).not.toHaveClass(/selected/);
 });
 

@@ -2441,14 +2441,15 @@
               nodes={flowNodes}
             />
             {#if fd.workflow.current}
-              {#if swimlanes.length > 0}
-                <SwimlaneLayer
-                  bind:this={laneLayer}
-                  workflow={fd.workflow.current}
-                  leftInset={() => (toolboxShown ? (toolboxRef?.clearance() ?? 0) : 0)}
-                  topInset={hostEditable ? TOOLBAR_HEIGHT : 0}
-                />
-              {/if}
+              <SwimlaneLayer
+                bind:this={laneLayer}
+                workflow={fd.workflow.current}
+                leftInset={() => (toolboxShown ? (toolboxRef?.clearance() ?? 0) : 0)}
+                topInset={hostEditable ? TOOLBAR_HEIGHT : 0}
+                editable={canvasEditable && props.editorMode !== 'test' && tool !== 'bus'}
+                grips={tool === 'move'}
+                onshow={showPositions}
+              />
               {#if laneDrag}
                 <SwimlaneDrop
                   from={laneDrag.from}

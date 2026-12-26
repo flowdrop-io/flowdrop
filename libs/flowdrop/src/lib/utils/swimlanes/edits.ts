@@ -206,6 +206,28 @@ export function reorderLane(
   });
 }
 
+/** Put a set's corner somewhere else, its cards along. */
+function shift(draft: Draft, set: WorkflowSwimlanes, at: [number, number]): void {
+  const [x, y] = set.at;
+  set.at = at;
+  for (const id of setNodes(draft, set)) moveNode(draft, id, at[0] - x, at[1] - y);
+}
+
+/**
+ * A set and its cards moved, whatever lies there: to show a move that
+ * {@link moveSwimlanes} refuses. Not for saving.
+ */
+export function slideSwimlanes(
+  workflow: Workflow,
+  args: { setId: string; by: { x: number; y: number }; sizeOf: SizeOf }
+): Workflow {
+  const draft = draftOf(workflow, args.sizeOf);
+  const set = draft.sets.get(args.setId);
+  if (!set) return workflow;
+  shift(draft, set, [gridRound(set.at[0] + args.by.x), gridRound(set.at[1] + args.by.y)]);
+  return commit(workflow, draft);
+}
+
 /** Move a set; its cards go along and loose cards now covered join. */
 export function moveSwimlanes(
   workflow: Workflow,
@@ -218,11 +240,10 @@ export function moveSwimlanes(
     const [x, y] = set.at;
     const at: [number, number] = [gridRound(x + by.x), gridRound(y + by.y)];
     if (!at.every(Number.isFinite) || (at[0] === x && at[1] === y)) return false;
-    set.at = at;
+    shift(draft, set, at);
     const box = swimlanesBox(set);
     const others = [...draft.sets].filter(([id]) => id !== args.setId);
     if (others.some(([, other]) => overlaps(box, swimlanesBox(other)))) return false;
-    for (const id of setNodes(draft, set)) moveNode(draft, id, at[0] - x, at[1] - y);
     capture(draft, args.setId);
     return true;
   });

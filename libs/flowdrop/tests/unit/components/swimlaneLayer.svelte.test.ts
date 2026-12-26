@@ -18,6 +18,10 @@ vi.mock('@xyflow/svelte', () => ({
       return canvas.measured;
     }
   }),
+  useSvelteFlow: () => ({
+    screenToFlowPosition: (point: { x: number; y: number }) => point,
+    setViewport: () => {}
+  }),
   // A compiled component is a function of its anchor and props: render in place.
   ViewportPortal: (anchor: unknown, props: { children: (anchor: unknown) => void }) =>
     props.children(anchor)
@@ -50,14 +54,15 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function show(loaded: Workflow): void {
+function show(loaded: Workflow, props: { editable?: boolean; grips?: boolean } = {}): void {
   fd.workflow.initialize(loaded);
   layer = mount(SwimlaneLayer, {
     target: document.body,
     props: {
       get workflow() {
         return fd.workflow.current!;
-      }
+      },
+      ...props
     },
     context: new Map([[FLOWDROP_INSTANCE_KEY, fd]])
   });
@@ -125,5 +130,47 @@ describe('SwimlaneLayer', () => {
     expect(tags().length).toBe(3);
     const hidden = document.querySelectorAll('.fd-swimlanes__name--tagged');
     expect(hidden.length).toBe(2);
+  });
+
+  const parts = () => [...document.querySelectorAll<HTMLElement>('[data-lane-part]')];
+  const part = (name: string) => parts().find((el) => el.getAttribute('data-lane-part') === name)!;
+  const press = (element: Element, key: string, init: KeyboardEventInit = {}) => {
+    element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...init }));
+    flushSync();
+  };
+  const saved = () => fd.workflow.current!.metadata.swimlanes!.s1;
+
+  it('has nothing to take hold of unless it is editable', () => {
+    show(misplaced());
+    expect(parts()).toEqual([]);
+    expect(document.querySelector('[data-testid="swimlane-edge"]')).toBeNull();
+  });
+
+  it('has a tab stop for the title and each name, top to bottom', () => {
+    show(misplaced(), { editable: true });
+    expect(parts().map((el) => el.getAttribute('data-lane-part'))).toEqual([
+      's1',
+      's1/l1',
+      's1/l2'
+    ]);
+    expect(parts().every((el) => el.tabIndex === 0)).toBe(true);
+    expect(document.querySelectorAll('[data-testid="swimlane-edge"]')).toHaveLength(2);
+  });
+
+  it('keeps the keys without grips', () => {
+    show(misplaced(), { editable: true, grips: false });
+    expect(parts()).toHaveLength(3);
+    expect(document.querySelector('[data-testid="swimlane-edge"]')).toBeNull();
+  });
+
+  it('sizes, reorders and removes from the keys, as undo steps', () => {
+    show(misplaced(), { editable: true });
+    press(part('s1/l1'), 'ArrowDown', { shiftKey: true });
+    expect(saved().lanes[0].size).toBe(220);
+    press(part('s1/l1'), 'ArrowDown', { altKey: true });
+    expect(saved().lanes.map((entry) => entry.id)).toEqual(['l2', 'l1']);
+    press(part('s1/l1'), 'Delete');
+    expect(saved().lanes.map((entry) => entry.id)).toEqual(['l2']);
+    expect(fd.history.canUndo()).toBe(true);
   });
 });

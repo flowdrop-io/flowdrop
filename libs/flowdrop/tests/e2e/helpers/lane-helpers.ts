@@ -25,7 +25,9 @@ export interface SavedLanes {
 
 export const card = (page: Page, id: string) => page.locator(`.svelte-flow__node[data-id="${id}"]`);
 export const sets = (page: Page) => page.getByTestId('swimlanes');
-export const lanes = (page: Page) => page.getByTestId('swimlane');
+/** The lanes of one set, top to bottom. */
+export const lanes = (page: Page, setId = 'order') =>
+  page.locator(`[data-set="${setId}"]`).getByTestId('swimlane');
 
 export async function box(locator: Locator) {
   const found = await locator.boundingBox();
@@ -137,3 +139,24 @@ export async function boxSelect(page: Page, ...ids: string[]): Promise<void> {
   await page.keyboard.up('Shift');
   await expect(page.locator('.svelte-flow__selection-wrapper')).toBeVisible();
 }
+
+export const title = (page: Page, set: string) =>
+  page.getByRole('button', { name: `${set}, lanes`, exact: true });
+export const laneName = (page: Page, name: string) =>
+  page.getByRole('button', { name, exact: true });
+export const nameInput = (page: Page) => page.getByTestId('swimlane-name-input');
+
+export const centre = async (locator: Locator) => {
+  const { x, y, width, height } = await box(locator);
+  return { x: x + width / 2, y: y + height / 2 };
+};
+
+/** The set ids, lane ids and labels, sizes and places. */
+export const shape = (document: SavedWorkflow, setId = 'order') => {
+  const set = document.metadata.swimlanes![setId];
+  return {
+    at: set.at,
+    length: set.length,
+    lanes: set.lanes.map((lane) => [lane.label, lane.size])
+  };
+};

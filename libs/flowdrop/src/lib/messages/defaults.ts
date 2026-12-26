@@ -489,7 +489,40 @@ export const defaultMessages = {
     takeOut: 'Take out of the lanes',
     // Said once, to a screen reader, after something happened.
     saidInto: (p: { name: string }) => `Moved to ${p.name}.`,
-    saidOut: 'Out of the lanes.'
+    saidOut: 'Out of the lanes.',
+    overlap: 'Lanes cannot overlap',
+    overlapBody: 'Keep clear of the lanes that are there.',
+    // The parts of the lanes, their menus and what is said after a change.
+    setLabel: (p: { name: string }) => `${p.name}, lanes`,
+    setKeys: 'Arrows move the lanes. Enter opens the menu. F2 renames.',
+    laneKeys:
+      'Shift and arrows change the size. Alt and up or down moves the lane. Enter opens the menu. F2 renames.',
+    nameLabel: 'Lane name',
+    setNameLabel: 'Name of the lanes',
+    nameEmpty: 'A name is needed',
+    rename: 'Rename',
+    addButton: 'Lane',
+    addLane: 'Add lane',
+    addAbove: 'Add lane above',
+    addBelow: 'Add lane below',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
+    removeLane: 'Remove lane',
+    removeAll: 'Remove all lanes',
+    removeSet: 'Remove lanes',
+    stepsStay: 'The steps stay',
+    confirmRemoveLane: (p: { name: string }) => `Remove the lane “${p.name}”? The steps stay.`,
+    confirmRemoveSet: (p: { name: string }) => `Remove the lanes “${p.name}”? The steps stay.`,
+    saidRenamed: (p: { name: string }) => `Renamed to ${p.name}.`,
+    saidLaneAdded: 'Lane added.',
+    saidLaneRemoved: 'Lane removed. The steps stay.',
+    saidRemoved: 'Lanes removed. The steps stay.',
+    saidOrder: (p: { name: string; n: number; count: number }) =>
+      `${p.name} is now lane ${p.n} of ${p.count}.`,
+    saidHeight: (p: { name: string; size: number }) => `${p.name} is ${p.size} high.`,
+    saidLength: (p: { length: number }) => `The lanes are ${p.length} long.`,
+    saidMoved: 'Lanes moved.',
+    saidNoStep: 'Cannot go further.'
   },
 
   // The toolbox on the left edge of the canvas. The names are also the tooltips.

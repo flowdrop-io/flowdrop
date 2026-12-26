@@ -1,6 +1,6 @@
 /**
- * The lane entries of a card's menu and of a selection's: the keyboard's way of
- * moving steps between lanes. Pure.
+ * The menus of drawn lanes: the lane entries of a card's menu and of a
+ * selection's, and the menus of a lane and of a set. Pure.
  *
  * @module editor/laneMenu
  */
@@ -54,6 +54,106 @@ export function buildLaneEntries(
       label: messages.takeOut,
       disabled: !nodeIds.some((id) => listed.has(id)),
       run: () => actions.takeOut(nodeIds)
+    }
+  ];
+}
+
+export interface LaneRowActions {
+  rename(): void;
+  /** A new lane at this place among the others. */
+  add(index: number): void;
+  moveTo(index: number): void;
+  remove(): void;
+  removeAll(): void;
+}
+
+/** The menu of a lane, `index` of `count` in its set. */
+export function buildRowEntries(
+  index: number,
+  count: number,
+  actions: LaneRowActions,
+  messages: LaneMessages = defaultMessages.swimlanes
+): CanvasMenuEntry[] {
+  return [
+    {
+      id: 'rename',
+      icon: 'mdi:pencil-outline',
+      label: messages.rename,
+      run: () => actions.rename()
+    },
+    {
+      id: 'add-above',
+      icon: 'mdi:table-row-plus-before',
+      label: messages.addAbove,
+      run: () => actions.add(index)
+    },
+    {
+      id: 'add-below',
+      icon: 'mdi:table-row-plus-after',
+      label: messages.addBelow,
+      run: () => actions.add(index + 1)
+    },
+    {
+      id: 'up',
+      icon: 'mdi:arrow-up',
+      label: messages.moveUp,
+      disabled: index === 0,
+      run: () => actions.moveTo(index - 1)
+    },
+    {
+      id: 'down',
+      icon: 'mdi:arrow-down',
+      label: messages.moveDown,
+      disabled: index === count - 1,
+      run: () => actions.moveTo(index + 1)
+    },
+    { id: 'separator-remove', separator: true },
+    {
+      id: 'remove',
+      icon: 'mdi:trash-can-outline',
+      label: messages.removeLane,
+      hint: messages.stepsStay,
+      danger: true,
+      run: () => actions.remove()
+    },
+    {
+      id: 'remove-all',
+      icon: 'mdi:trash-can-outline',
+      label: messages.removeAll,
+      hint: messages.stepsStay,
+      danger: true,
+      run: () => actions.removeAll()
+    }
+  ];
+}
+
+/** The menu of a set's title. */
+export function buildSetEntries(
+  count: number,
+  actions: Pick<LaneRowActions, 'rename' | 'add' | 'removeAll'>,
+  messages: LaneMessages = defaultMessages.swimlanes
+): CanvasMenuEntry[] {
+  return [
+    {
+      id: 'rename',
+      icon: 'mdi:pencil-outline',
+      label: messages.rename,
+      run: () => actions.rename()
+    },
+    {
+      id: 'add',
+      icon: 'mdi:table-row-plus-after',
+      label: messages.addLane,
+      run: () => actions.add(count)
+    },
+    { id: 'separator-remove', separator: true },
+    {
+      id: 'remove-all',
+      icon: 'mdi:trash-can-outline',
+      label: messages.removeSet,
+      hint: messages.stepsStay,
+      danger: true,
+      run: () => actions.removeAll()
     }
   ];
 }
