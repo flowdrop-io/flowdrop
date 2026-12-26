@@ -845,6 +845,56 @@ describe('globalSaveWorkflow', () => {
     });
   });
 
+  describe('a host handler that fails after the workflow was written', () => {
+    const warnings = [{ code: 'c', message: 'M' }];
+    const boom = () => {
+      throw new Error('host');
+    };
+
+    beforeEach(() => {
+      mockGetWorkflowStore.mockReturnValue(storeWorkflow('wf-1'));
+      mockClientUpdate.mockResolvedValue({ ...backendWorkflow('wf-1'), warnings });
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    it.each([
+      ['onAfterSave throws', { eventHandlers: { onAfterSave: boom } }],
+      ['onAfterSave rejects', { eventHandlers: { onAfterSave: () => Promise.reject('host') } }],
+      ['onWarnings throws', { onWarnings: boom }],
+      ['onSaved throws', { onSaved: boom }]
+    ])('%s: the save still succeeds', async (_name, options) => {
+      const onSaveError = vi.fn();
+      const eventHandlers = {
+        ...('eventHandlers' in options ? options.eventHandlers : {}),
+        onSaveError
+      };
+
+      expect(await globalSaveWorkflow({ ...options, eventHandlers })).toBe(true);
+
+      expect(onSaveError).not.toHaveBeenCalled();
+      expect(apiToasts.error).not.toHaveBeenCalled();
+      expect(mockStoreMarkAsSaved).toHaveBeenCalledTimes(1);
+    });
+
+    it('calls onWarnings once the workflow is marked saved', async () => {
+      const onWarnings = vi.fn(boom);
+
+      await globalSaveWorkflow({ onWarnings });
+
+      expect(mockStoreMarkAsSaved.mock.invocationCallOrder[0]).toBeLessThan(
+        onWarnings.mock.invocationCallOrder[0]
+      );
+    });
+
+    it('does not fail a call that joined the save', async () => {
+      const first = globalSaveWorkflow({});
+      const joined = globalSaveWorkflow({ onWarnings: boom });
+      const autosave = globalSaveWorkflow({ interactive: false, onWarnings: boom });
+
+      await expect(Promise.all([first, joined, autosave])).resolves.toEqual([true, true, true]);
+    });
+  });
+
   describe('save warnings', () => {
     const warnings = [
       {

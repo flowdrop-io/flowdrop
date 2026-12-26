@@ -267,6 +267,18 @@ async function flushPendingFormChanges(): Promise<void> {
   await tick();
 }
 
+/**
+ * Tell the host what happened. It happened either way, so a handler that throws
+ * or rejects is logged and never fails the save.
+ */
+async function tellHost(name: string, call: () => unknown): Promise<void> {
+  try {
+    await call();
+  } catch (error) {
+    logger.error(`The host's ${name} handler failed`, error);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
@@ -334,7 +346,9 @@ export function globalSaveWorkflow(options: GlobalSaveOptions = {}): Promise<boo
   if (running) {
     // Whoever takes the running save's outcome also takes what it was warned of.
     const share = (saved: boolean): boolean => {
-      if (running.warnings.length > 0) options.onWarnings?.(running.warnings);
+      if (running.warnings.length > 0) {
+        void tellHost('onWarnings', () => options.onWarnings?.(running.warnings));
+      }
       return saved;
     };
     // A person's save that lands on an autosave waits for it, then asks itself
@@ -529,8 +543,7 @@ async function runSave(
     fd.workflow.acknowledgeServer({ revision: savedWorkflow.revision, can: savedWorkflow.can });
 
     heard.push(...warnings);
-    if (warnings.length > 0) options.onWarnings?.(warnings);
-    else clearSaveWarnings(fd);
+    if (warnings.length === 0) clearSaveWarnings(fd);
 
     // Mark dirty state as clean
     if (onMarkAsSaved) {
@@ -545,10 +558,13 @@ async function runSave(
     // Not awaited: it asks the server which version this save made.
     void fd.runs.noteWorkflowSaved();
 
-    // Notify caller with the definitive saved workflow (server-assigned ID)
-    if (onSaved) {
-      onSaved(savedWorkflow);
+    // After the workflow is clean, so that nothing a host does there leaves it dirty.
+    if (warnings.length > 0) {
+      void tellHost('onWarnings', () => options.onWarnings?.(warnings));
     }
+
+    // Notify caller with the definitive saved workflow (server-assigned ID)
+    void tellHost('onSaved', () => onSaved?.(savedWorkflow));
 
     // Show success toast
     if (loadingToast) dismissToast(loadingToast);
@@ -558,13 +574,11 @@ async function runSave(
     }
 
     // After-save hook
-    if (eventHandlers?.onAfterSave) {
-      if (warnings.length > 0) {
-        await eventHandlers.onAfterSave(savedWorkflow, { warnings });
-      } else {
-        await eventHandlers.onAfterSave(savedWorkflow);
-      }
-    }
+    await tellHost('onAfterSave', () =>
+      warnings.length > 0
+        ? eventHandlers?.onAfterSave?.(savedWorkflow, { warnings })
+        : eventHandlers?.onAfterSave?.(savedWorkflow)
+    );
     return true;
   } catch (error) {
     if (loadingToast) dismissToast(loadingToast);
@@ -703,7 +717,7 @@ async function afterSavedAsCopy(
   try {
     const warnings = copy.warnings ?? [];
     if (warnings.length > 0) {
-      options.onWarnings?.(warnings);
+      void tellHost('onWarnings', () => options.onWarnings?.(warnings));
       // Shown first: a host or the editor may leave the page next.
       if (showToasts) showSaveWarnings(fd, warnings);
     }
