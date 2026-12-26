@@ -75,6 +75,15 @@ describe('WorkflowAdapter.cloneWorkflow: the drawing', () => {
     });
   });
 
+  it('leaves out a line of no node, which could name one of the new nodes', () => {
+    const source = adapter.fromSvelteFlow(drawn());
+    const { lines } = source.metadata!.buses!.bus;
+    // The clone names its merge node this.
+    lines.stale = { from: 'merge.1-output-title' };
+    const copy = adapter.cloneWorkflow(source);
+    expect(Object.keys(copy.metadata!.buses!.bus.lines)).toEqual(['a', 'b']);
+  });
+
   it('maps lane membership and drops ids of no node', () => {
     expect(clone().metadata!.swimlanes!.set.lanes[0].nodes).toEqual(['read.1', 'merge.1']);
   });
