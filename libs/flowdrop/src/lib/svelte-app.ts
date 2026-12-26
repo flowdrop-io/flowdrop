@@ -407,8 +407,10 @@ export interface MountedFlowDropApp {
 
   /**
    * Trigger save operation. Resolves `true` when the workflow was written,
-   * `false` when the save was cancelled (`onBeforeSave`) or there was nothing
-   * to save; rejects when the request failed.
+   * `false` when the person cancelled it or there was nothing to save; rejects
+   * when the request failed. Calls `onAfterSave`, `onSaveError` and
+   * `onApiError`, but not `onBeforeSave`. Do not wait for it inside one of the
+   * save handlers: it joins the save that is waiting for that handler.
    */
   save: () => Promise<boolean>;
 
@@ -1173,9 +1175,11 @@ export async function mountFlowDropApp(
     globalSaveWorkflow({
       instance: fd,
       ...heard,
-      // The same handlers as for the Save button.
+      features,
+      // The outcome of the save reaches the host as from the Save button.
+      // `onBeforeSave` is not asked: a host may hold a save back there and
+      // write it with `app.save()` once it is ready.
       eventHandlers: {
-        onBeforeSave: eventHandlers?.onBeforeSave,
         onAfterSave: eventHandlers?.onAfterSave,
         onSavedAsCopy: eventHandlers?.onSavedAsCopy,
         onSaveError: eventHandlers?.onSaveError,

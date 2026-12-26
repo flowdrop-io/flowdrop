@@ -119,7 +119,8 @@ export interface FlowDropEventHandlers {
    * Called before save - return false to cancel
    *
    * Allows the parent application to validate or confirm before saving.
-   * If this returns false, the save operation is cancelled.
+   * If this returns false, the save operation is cancelled. Not called for
+   * `app.save()`, so a host may hold a save back here and write it later.
    *
    * @param workflow - The workflow about to be saved
    * @returns Promise resolving to false to cancel, true/void to proceed

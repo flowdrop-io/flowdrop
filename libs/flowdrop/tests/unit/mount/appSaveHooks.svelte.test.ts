@@ -97,15 +97,18 @@ describe('app.save()', () => {
     app.destroy();
   });
 
-  it('asks onBeforeSave, which can cancel the save', async () => {
-    const onBeforeSave = vi.fn().mockResolvedValue(false);
-    const app = await mountApp({ eventHandlers: { onBeforeSave } });
-    vi.mocked(fetch).mockResolvedValue(new Response('{}', { status: 404 }));
-    const write = vi.spyOn(app.instance.api.client, 'updateWorkflow');
-    expect(await app.save()).toBe(false);
-    expect(onBeforeSave).toHaveBeenCalledOnce();
-    expect(write).not.toHaveBeenCalled();
+  it('writes without asking onBeforeSave, where a host may have held the save back', async () => {
+    const { app } = await savingApp();
     app.destroy();
+    const onBeforeSave = vi.fn().mockResolvedValue(false);
+    const held = await mountApp({ eventHandlers: { onBeforeSave } });
+    const write = vi
+      .spyOn(held.instance.api.client, 'updateWorkflow')
+      .mockImplementation(async () => makeWorkflow());
+    expect(await held.save()).toBe(true);
+    expect(write).toHaveBeenCalledOnce();
+    expect(onBeforeSave).not.toHaveBeenCalled();
+    held.destroy();
   });
 
   it('reports a failed save to onSaveError and onApiError', async () => {
