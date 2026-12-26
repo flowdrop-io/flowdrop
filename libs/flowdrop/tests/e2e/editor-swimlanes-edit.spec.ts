@@ -579,10 +579,10 @@ test('a title and a lane name stay over their fill, on hover and while held', as
   });
   const topAt = async (name: ReturnType<typeof page.locator>) => {
     const found = await box(name);
-    return page.evaluate(
-      ({ x, y }) => document.elementFromPoint(x, y)?.textContent?.trim(),
-      { x: found.x + 4, y: found.y + found.height / 2 }
-    );
+    return page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.textContent?.trim(), {
+      x: found.x + 4,
+      y: found.y + found.height / 2
+    });
   };
   const set = page.locator('[data-set="order"]');
   for (const [part, text] of [
@@ -590,13 +590,13 @@ test('a title and a lane name stay over their fill, on hover and while held', as
     [laneName(page, 'Sales'), set.locator('.fd-swimlanes__name').first()]
   ]) {
     const whole = await box(part);
-    // Beside the text: low in a name strip, far right in a title bar.
-    await page.mouse.move(whole.x + whole.width - 12, whole.y + whole.height - 14);
+    // Beside the text, clear of the edge grips and of "+ Lane".
+    await page.mouse.move(whole.x + whole.width * 0.7, whole.y + whole.height - 14);
     await expect(part).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     expect(await topAt(text)).toBe((await text.textContent())!.trim());
 
     await page.mouse.down();
-    await page.mouse.move(whole.x + whole.width - 12, whole.y + whole.height + 4, { steps: 3 });
+    await page.mouse.move(whole.x + whole.width * 0.7, whole.y + whole.height + 4, { steps: 3 });
     await expect(part).toHaveClass(/--held/);
     expect(await topAt(text)).toBe((await text.textContent())!.trim());
     await page.keyboard.press('Escape');

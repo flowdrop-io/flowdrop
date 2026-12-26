@@ -453,18 +453,18 @@
     }
   }
 
-  /** The set under a point on screen, or else the one whose "+ Lane" strip it is. */
+  /** The set under a point on screen. */
   function setAt(event: PointerEvent): string | null {
     const { x, y } = screenToFlowPosition(
       { x: event.clientX, y: event.clientY },
       { snapToGrid: false }
     );
-    const within = (below: number) =>
+    return (
       sets.find(([, set]) => {
         const box = swimlanesBox(set);
-        return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom + below;
-      });
-    return (within(0) ?? within(48 / flow.viewport.zoom))?.[0] ?? null;
+        return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+      })?.[0] ?? null
+    );
   }
 
   function hover(event: PointerEvent): void {
@@ -485,8 +485,8 @@
     const box = swimlanesBox(set);
     const { zoom } = flow.viewport;
     keepInView(flow.domNode, flow.viewport, setViewport, [
-      box.left + 40 / zoom,
-      box.bottom + 24 / zoom
+      box.right - 40 / zoom,
+      box.top + LANE_TITLE / 2
     ]);
   }
 

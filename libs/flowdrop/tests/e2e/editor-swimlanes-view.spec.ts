@@ -12,7 +12,8 @@ import {
   nameInput,
   openLanes,
   still,
-  title
+  title,
+  zoomOf
 } from './helpers/lane-helpers';
 import { setupEditorApiMocks } from './helpers/editor-helpers';
 
@@ -102,5 +103,74 @@ test.describe('on touch', () => {
     await expect(shown(page, 'order')).toHaveCSS('opacity', '1');
     const others = page.locator('[data-set]:not([data-set="order"]) .fd-swimlanes__add');
     await expect(others).toHaveCSS('opacity', '0');
+  });
+});
+
+test.describe('"+ Lane" in the title bar', () => {
+  const set = (page: Page) => page.locator('[data-set="order"]');
+  const add = (page: Page) => set(page).locator('.fd-swimlanes__add button');
+  const bar = (page: Page) => set(page).locator('.fd-swimlanes__title');
+
+  async function zoomTo(page: Page, wanted: number): Promise<void> {
+    const out = page.getByRole('button', { name: /zoom out/i }).first();
+    while ((await zoomOf(page)) > wanted) {
+      await out.click();
+      await still(page);
+    }
+  }
+
+  const hover = async (page: Page) => {
+    const found = await box(title(page, 'Order handling'));
+    await page.mouse.move(found.x + found.width / 2, found.y + found.height / 2);
+    await expect(set(page).locator('.fd-swimlanes__add')).toHaveCSS('opacity', '1');
+  };
+
+  test('lies at the right end of the bar and is never taller than it', async ({ page }) => {
+    await openLanes(page);
+    const heights: number[] = [];
+    for (const wanted of [2, 0.6]) {
+      await zoomTo(page, wanted);
+      await hover(page);
+      const [outer, inner] = [await box(bar(page)), await box(add(page))];
+      expect(inner.y).toBeGreaterThanOrEqual(outer.y);
+      expect(inner.y + inner.height).toBeLessThanOrEqual(outer.y + outer.height);
+      expect(inner.y + inner.height / 2).toBeCloseTo(outer.y + outer.height / 2, 0);
+      expect(outer.x + outer.width - (inner.x + inner.width)).toBeLessThan(24);
+      expect(outer.x + outer.width).toBeGreaterThan(inner.x + inner.width);
+      heights.push(inner.height / outer.height);
+    }
+    // Far enough out it shrinks with the bar.
+    expect(heights[1]).toBeCloseTo(0.8, 1);
+  });
+
+  test('the title gives way to it only while it is shown', async ({ page }) => {
+    await openLanes(page);
+    await title(page, 'Order handling').dblclick();
+    await nameInput(page).fill('Order handling from the first call to the last '.repeat(4).trim());
+    await page.keyboard.press('Enter');
+    const text = set(page).locator('.fd-swimlanes__text');
+    await page.mouse.move(2, 2);
+    await page.locator('.svelte-flow__pane').click({ position: { x: 600, y: 700 } });
+    const width = (await box(text)).width;
+    const found = await box(bar(page));
+    await page.mouse.move(found.x + 200, found.y + found.height / 2);
+    await expect.poll(async () => (await box(text)).width).toBeLessThan(width);
+    const [shown, button] = [await box(text), await box(add(page))];
+    expect(shown.x + shown.width).toBeLessThanOrEqual(button.x);
+    await page.mouse.move(2, 2);
+    await expect.poll(async () => (await box(text)).width).toBeCloseTo(width, 0);
+  });
+
+  test('a press on it does not drag the set', async ({ page }) => {
+    await openLanes(page);
+    await hover(page);
+    const before = await box(bar(page));
+    const found = await box(add(page));
+    await page.mouse.move(found.x + found.width / 2, found.y + found.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(found.x - 120, found.y + 90, { steps: 5 });
+    expect((await box(bar(page))).x).toBeCloseTo(before.x, 0);
+    expect((await box(bar(page))).y).toBeCloseTo(before.y, 0);
+    await page.mouse.up();
   });
 });

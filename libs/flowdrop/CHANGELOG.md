@@ -79,8 +79,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A node dragged onto a lane is in it, and one dragged off is not. The label at the pointer says which before
     you let go. Lanes grow to hold their nodes, and push away what they would cover. The node menu has "Move to
     lane" and "Take out of the lanes".
-  - Drag the title to move a set with its nodes, a lane name to reorder, a lower or right edge to resize. "+ Lane"
-    adds one. The menu renames, adds, moves, tidies and removes. Removing lanes keeps the nodes. Each action is
+  - Drag the title to move a set with its nodes, a lane name to reorder, a lower or right edge to resize. "+ Lane",
+    at the right end of the title bar, adds one. The menu renames, adds, moves, tidies and removes. Removing lanes keeps the nodes. Each action is
     one undo step.
   - From the keyboard: arrows move a focused title, Shift and arrows resize a focused lane, Alt and up or down
     reorder it, F2 renames, Enter opens the menu, Delete removes. Changes are read out.

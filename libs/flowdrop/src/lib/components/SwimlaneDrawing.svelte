@@ -71,7 +71,6 @@
   const fd = getInstance();
   const flow = useStore();
   const keysId = $derived(`fd-lanes-keys-${fd.id}-${setId}`);
-  const height = $derived(box.bottom - box.top);
   /** Where each lane ends, from the top of the set. */
   const ends = $derived(
     set.lanes.map((_, i) =>
@@ -81,6 +80,15 @@
 
   const holds = (kind: LaneGrab['kind'], laneId?: string) =>
     edit?.held?.kind === kind && (!('laneId' in edit.held) || edit.held.laneId === laneId);
+
+  /** Air above and below "+ Lane" in the title bar, at the least, in flow px. */
+  const ADD_MARGIN = 4;
+  let addWidth = $state(0);
+  let addHeight = $state(0);
+  /** "+ Lane" keeps its size on screen until it would be taller than the bar. */
+  const addScale = $derived(
+    Math.min(1 / flow.viewport.zoom, (LANE_TITLE - 2 * ADD_MARGIN) / (addHeight || 1))
+  );
 
   /** Line height of a lane name and the air above and below the lines, in flow px. */
   const LINE = 20;
@@ -102,6 +110,8 @@
   style:--fd-swimlane-strip="{LANE_STRIP}px"
   style:--fd-swimlane-px="{1 / flow.viewport.zoom}px"
   style:--fd-swimlane-scale={1 / flow.viewport.zoom}
+  style:--fd-swimlane-add-scale={addScale}
+  style:--fd-swimlane-add-width="{addWidth * addScale}px"
   data-testid="swimlanes"
   data-set={setId}
 >
@@ -206,7 +216,9 @@
     {/if}
     <div
       class="fd-swimlanes__add nodrag nopan"
-      style:top="{height}px"
+      style:top="{LANE_TITLE / 2}px"
+      bind:offsetWidth={addWidth}
+      bind:offsetHeight={addHeight}
       onfocusin={(event) => edit.onaddfocus(event)}
     >
       <Button
@@ -417,14 +429,16 @@
     opacity: 1;
   }
 
-  /* Under the last lane, at the same size on screen at any zoom. */
+  /* In the title bar, at its right end, clear of the grip of the set's edge. */
   .fd-swimlanes__add {
+    --fd-swimlane-add-right: calc(10 * var(--fd-swimlane-px));
     position: absolute;
-    left: 0;
+    right: var(--fd-swimlane-add-right);
     z-index: 2;
-    padding-top: 10px;
-    transform: scale(var(--fd-swimlane-scale, 1));
-    transform-origin: 0 0;
+    display: flex;
+    white-space: nowrap;
+    transform: translateY(-50%) scale(var(--fd-swimlane-add-scale, 1));
+    transform-origin: 100% 50%;
     opacity: 0;
   }
 
@@ -434,18 +448,32 @@
     pointer-events: auto;
   }
 
-  /* A finger does not hover, and one button per set would cover the next title. */
+  /* The title gives way only while the button is there. */
+  .fd-swimlanes--hovered .fd-swimlanes__title,
+  .fd-swimlanes:has(.fd-swimlanes__add:focus-within) .fd-swimlanes__title {
+    padding-right: calc(
+      var(--fd-swimlane-add-width) + 10 * var(--fd-swimlane-px) + var(--fd-space-xs)
+    );
+  }
+
+  /* A finger does not hover, so the set touched last offers it. */
   @media (pointer: coarse) {
     .fd-swimlanes--touched .fd-swimlanes__add {
       opacity: 1;
       pointer-events: auto;
     }
 
-    /* Zoomed far out it would cover whole lanes. */
-    :global([data-fd-zoom='glyph']) .fd-swimlanes__add,
-    :global([data-fd-zoom='map']) .fd-swimlanes__add {
-      display: none;
+    .fd-swimlanes--touched .fd-swimlanes__title {
+      padding-right: calc(
+        var(--fd-swimlane-add-width) + 10 * var(--fd-swimlane-px) + var(--fd-space-xs)
+      );
     }
+  }
+
+  /* Far out there are only shapes; the menu of the set still adds a lane. */
+  :global([data-fd-zoom='glyph']) .fd-swimlanes__add,
+  :global([data-fd-zoom='map']) .fd-swimlanes__add {
+    display: none;
   }
 
   .fd-swimlanes--refused::after {
