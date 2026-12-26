@@ -33,7 +33,12 @@ class Flow {
   viewport = $state.raw({ x: 100, y: 100, zoom: 1 });
   width = 1600;
   height = 900;
-  nodeLookup = { get: () => ({ measured: { width: 200, height: 100 } }) };
+  cardHeight = $state(100);
+  nodeLookup = { get: () => ({ measured: { width: 200, height: this.cardHeight } }) };
+  get nodes() {
+    const measured = { width: 200, height: this.cardHeight };
+    return (fd.workflow.current?.nodes ?? []).map(({ id }) => ({ id, measured }));
+  }
 }
 
 let layer: ReturnType<typeof mount> | null = null;
@@ -45,7 +50,7 @@ beforeEach(() => {
   flow = new Flow();
   canvas.flow = flow;
   canvas.measured = true;
-  fd.measureNode = () => ({ width: 200, height: 100, inputs: [], outputs: [] });
+  fd.measureNode = () => ({ width: 200, height: flow.cardHeight, inputs: [], outputs: [] });
 });
 
 afterEach(() => {
@@ -172,5 +177,36 @@ describe('SwimlaneLayer', () => {
     press(part('s1/l1'), 'Delete');
     expect(saved().lanes.map((entry) => entry.id)).toEqual(['l2']);
     expect(fd.history.canUndo()).toBe(true);
+  });
+
+  describe('a card that gets taller', () => {
+    const size = () =>
+      (fd.workflow.current!.metadata.swimlanes as Record<string, ReturnType<typeof set>>).s1
+        .lanes[0].size;
+    const one = () =>
+      workflow([node('a', 140, 60)], { s1: set([lane('l1', 200, ['a'])], [0, 0], 800) });
+
+    it('grows its lane when an edit made it so, in the undo step of the edit', () => {
+      show(one());
+      const { data } = fd.workflow.current!.nodes[0];
+      fd.workflow.updateNode('a', { data: { ...data, label: 'Longer' } });
+      flushSync();
+      expect(size()).toBe(200);
+      flow.cardHeight = 400;
+      flushSync();
+      expect(size()).toBeGreaterThanOrEqual(440);
+      fd.historyBindings.undo();
+      flushSync();
+      expect(size()).toBe(200);
+      expect(fd.workflow.current!.nodes[0].data.label).toBe(data.label);
+    });
+
+    it('leaves the lane when only the view made it so, and stays clean', () => {
+      show(one());
+      flow.cardHeight = 400;
+      flushSync();
+      expect(size()).toBe(200);
+      expect(fd.workflow.isDirty).toBe(false);
+    });
   });
 });

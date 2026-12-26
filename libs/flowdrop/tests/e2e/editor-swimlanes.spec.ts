@@ -93,6 +93,9 @@ test('clicks and card drags go through the lanes', async ({ page }) => {
   expect((await box(card(page, 'take.1'))).x).toBeGreaterThan(before.x + 30);
   await expect(card(page, 'take.1')).toHaveClass(/selected/);
 
+  // The canvas ignores a click within some milliseconds of a drop, with or
+  // without lanes; a person's next click is later than that.
+  await page.waitForTimeout(200);
   await page.mouse.click(lane.x + lane.width * 0.6, lane.y + 10);
   await expect(card(page, 'take.1')).not.toHaveClass(/selected/);
 });
