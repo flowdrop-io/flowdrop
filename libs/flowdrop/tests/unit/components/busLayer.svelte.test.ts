@@ -357,3 +357,27 @@ describe('BusLayer, a name being typed', () => {
     expect(JSON.stringify(buses)).toContain('Article fields');
   });
 });
+
+describe('BusLayer, a right-click on a bus name', () => {
+  const rightClick = (): boolean => {
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    document.querySelector('[data-bus-name="one"]')!.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('leaves the browser its menu when there is nothing to edit', () => {
+    expect(rightClick()).toBe(false);
+  });
+
+  it('takes it over on a canvas that can be edited', () => {
+    unmount(layer!);
+    document.body.innerHTML = '';
+    layer = mount(BusLayer, {
+      target: document.body,
+      props: { workflow: twoBuses(), follow, editable: true },
+      context: new Map([[FLOWDROP_INSTANCE_KEY, fd]])
+    });
+    flushSync();
+    expect(rightClick()).toBe(true);
+  });
+});

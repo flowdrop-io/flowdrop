@@ -240,10 +240,12 @@
           }
         }),
         on(element, 'contextmenu', (event) => {
+          // With nothing to edit there is no menu of ours, so the browser's stays.
+          if (!edit) return;
           event.preventDefault();
           event.stopPropagation();
           hideTip();
-          edit?.onmenu(event as MouseEvent, grab());
+          edit.onmenu(event as MouseEvent, grab());
         }),
         on(element, 'dblclick', (event) => {
           event.preventDefault();
