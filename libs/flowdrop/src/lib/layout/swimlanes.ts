@@ -70,7 +70,7 @@ export interface LaneLayout {
 const snap = (value: number) => Math.round(value / LAYOUT_GRID) * LAYOUT_GRID;
 const up = (value: number) => Math.ceil(value / LAYOUT_GRID) * LAYOUT_GRID;
 
-const setBox = (set: LayoutLaneSet): Box => ({
+export const setBox = (set: LayoutLaneSet): Box => ({
   left: set.x,
   top: set.y,
   right: set.x + set.length,
@@ -94,7 +94,7 @@ export function laneBoxes(set: LayoutLaneSet): Map<string, Box> {
   );
 }
 
-const placedIn = (graph: LayoutGraph, places: ReadonlyMap<string, Partial<LayoutCard>>) => ({
+export const placedIn = (graph: LayoutGraph, places: ReadonlyMap<string, Partial<LayoutCard>>) => ({
   ...graph,
   cards: graph.cards.map((c) => (places.has(c.id) ? { ...c, ...places.get(c.id) } : c))
 });
@@ -229,6 +229,33 @@ function arrangeLane(
 
 // ---- 3. fit and stack ----
 
+export const laneKey = (setId: string, laneId: string) => `${setId}\u0000${laneId}`;
+
+/**
+ * The height the lanes need, by {@link laneKey}, for the return wires of loops: a loop comes back
+ * under its cards, and that is still inside the lane of the lowest of them.
+ */
+export function loopRoom(graph: LayoutGraph, sets: readonly LayoutLaneSet[]): Map<string, number> {
+  const loops = [...loopbackLanes(graph).values()];
+  const room = new Map<string, number>();
+  if (!loops.length) return room;
+  const cards = cardIndex(graph);
+  for (const { laneY, body } of loops) {
+    const own = [...body].map((id) => cards.get(id)!).filter((c) => c?.kind === 'card');
+    if (!own.length) continue;
+    const lowest = own.reduce((a, b) => (b.y + b.height > a.y + a.height ? b : a));
+    for (const set of sets) {
+      const boxes = laneBoxes(set);
+      for (const lane of set.lanes.filter((l) => l.cards.includes(lowest.id))) {
+        const need = laneY + LANE_PADDING - boxes.get(lane.id)!.top;
+        const key = laneKey(set.id, lane.id);
+        room.set(key, Math.max(room.get(key) ?? 0, need));
+      }
+    }
+  }
+  return room;
+}
+
 interface Placed {
   graph: LayoutGraph;
   sets: LayoutLaneSet[];
@@ -254,14 +281,20 @@ function stackSets(
     const cards = lane.cards.map((id) => byId.get(id)!);
     arranged.set(lane, arrangeLane(cards, wires, order, options));
   }
-  const stack = (room: ReadonlyMap<LayoutLane, number>): Placed => {
+  const stack = (room: ReadonlyMap<string, number>): Placed => {
     const places = new Map<string, LayoutCard>();
     const next = sets.map((set): LayoutLaneSet => {
       let top = set.y + LANE_TITLE;
       const lanes = set.lanes.map((lane) => {
         const cards = arranged.get(lane)!;
         const height = cards.length ? boundsOf(cards).bottom : 0;
-        const size = up(Math.max(MIN_LANE_SIZE, height + 2 * LANE_PADDING, room.get(lane) ?? 0));
+        const size = up(
+          Math.max(
+            MIN_LANE_SIZE,
+            height + 2 * LANE_PADDING,
+            room.get(laneKey(set.id, lane.id)) ?? 0
+          )
+        );
         for (const c of cards) places.set(c.id, { ...c, y: top + LANE_PADDING + c.y });
         top += size;
         return { ...lane, size };
@@ -272,25 +305,8 @@ function stackSets(
   };
 
   let placed = stack(new Map());
-  // A loop comes back under its cards: that is still inside the lane of the lowest of them.
-  const loops = [...loopbackLanes(placed.graph).values()];
-  if (loops.length) {
-    const cards = cardIndex(placed.graph);
-    const room = new Map<LayoutLane, number>();
-    for (const { laneY, body } of loops) {
-      const own = [...body].map((id) => cards.get(id)!).filter((c) => c?.kind === 'card');
-      if (!own.length) continue;
-      const lowest = own.reduce((a, b) => (b.y + b.height > a.y + a.height ? b : a));
-      sets.forEach((set, i) => {
-        const boxes = laneBoxes(placed.sets[i]);
-        for (const lane of set.lanes.filter((l) => l.cards.includes(lowest.id))) {
-          const need = laneY + LANE_PADDING - boxes.get(lane.id)!.top;
-          room.set(lane, Math.max(room.get(lane) ?? 0, need));
-        }
-      });
-    }
-    placed = stack(room);
-  }
+  const room = loopRoom(placed.graph, placed.sets);
+  if (room.size) placed = stack(room);
   const ends = [...loopbackLanes(placed.graph)];
   const cards = cardIndex(placed.graph);
   return {
@@ -440,7 +456,7 @@ function arrangeSets(
 // ---- 4. outside ----
 
 /** The lanes as something the other cards cannot be on: a note as large as the set. */
-const asBlock = (set: LayoutLaneSet): LayoutCard => {
+export const asBlock = (set: LayoutLaneSet): LayoutCard => {
   const box = setBox(set);
   return {
     id: `/lanes/${set.id}`,

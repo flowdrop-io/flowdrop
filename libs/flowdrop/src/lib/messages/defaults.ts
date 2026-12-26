@@ -516,6 +516,8 @@ export const defaultMessages = {
     rename: 'Rename',
     addButton: 'Lane',
     addLane: 'Add lane',
+    tidyLane: 'Tidy this lane',
+    tidyLanes: 'Tidy these lanes',
     addAbove: 'Add lane above',
     addBelow: 'Add lane below',
     moveUp: 'Move up',
@@ -581,6 +583,8 @@ export const defaultMessages = {
     unpassed: ({ n }: { n: number }) =>
       `${n} wire${n !== 1 ? 's' : ''} no longer run${n !== 1 ? '' : 's'} through a port`,
     undo: 'Undo',
+    // One more phrase when drawn lanes changed size.
+    lanesResized: 'lanes resized',
     // Toast when nothing would improve: nothing moved.
     alreadyTidy: 'Layout is already tidy',
     alreadyTidyBody: 'Nothing would improve, so nothing moved.',

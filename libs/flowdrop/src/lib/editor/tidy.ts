@@ -49,6 +49,7 @@ export function describeTidy(
   loss(before.straight - after.straight, messages.fewerStraight);
   loss(after.backward - before.backward, messages.moreBackward);
   loss(after.crossings - before.crossings, messages.moreCrossings);
+  if (data.lanesResized) parts.push(messages.lanesResized);
   if (costs.length) parts.push(messages.tradeOff({ what: costs.join(', ') }));
   return parts;
 }

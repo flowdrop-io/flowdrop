@@ -43,6 +43,14 @@ import {
   LAYOUT_GRID,
   MAX_SWEEP_CARDS
 } from '../layout/index.js';
+import {
+  arrangeLaneWorkflow,
+  formatLaneTidy,
+  hasLanes,
+  laneSetsOf,
+  leavesRoom,
+  tidyLaneWorkflow
+} from './laneLayout.js';
 import type { LayoutCard, LayoutMetrics, LayoutOptions, SweepResult } from '../layout/index.js';
 import type { ConfigProperty, ConfigSchema, Branch, DynamicPort } from '../types/index.js';
 import type {
@@ -1662,6 +1670,7 @@ function executeAutoLayout(
   }
 
   const isVertical = command.direction === 'vertical';
+  if (hasLanes(workflow)) return executeLaneAutoLayout(command, workflow, context);
   const arranged = isVertical ? null : arrangedNodes(workflow, context);
   if (arranged) return applyAutoLayout(workflow, arranged, command, context);
 
@@ -1744,6 +1753,50 @@ function executeAutoLayout(
   });
 
   return applyAutoLayout(workflow, layered, command, context);
+}
+
+/** `layout auto` with drawn lanes: one `batchUpdate` for cards, lanes and buses. */
+function executeLaneAutoLayout(
+  command: Extract<Command, { type: 'auto_layout' }>,
+  workflow: Workflow,
+  context: CommandContext
+): CommandResult {
+  if (command.direction === 'vertical') {
+    return {
+      ok: false,
+      error: 'auto layout cannot go top to bottom in a workflow with lanes: lanes are rows',
+      code: 'INVALID_ARGUMENT'
+    };
+  }
+  const layout = layoutOptionsFor({}, context);
+  if (!layout.ok) return layout.result;
+  const { gapX } = layout.options;
+  const buses = readBuses(workflow).size;
+  const busGap = buses ? DEFAULT_LAYOUT_GAP_X + 40 * Math.min(buses, 5) : 0;
+  const { next, resized } = arrangeLaneWorkflow(workflow, context, {
+    ...layout.options,
+    gapX: Math.max(gapX, busGap)
+  });
+  const drawn = redrawBuses(next, context);
+  dispatchLanes(context, workflow, drawn);
+  const also = resized ? ', lanes changed size' : '';
+  return {
+    ok: true,
+    message: `Auto-layout applied to ${workflow.nodes.length} nodes (horizontal)${also}`
+  };
+}
+
+/** Cards, lanes and buses that changed, as one undo step. */
+function dispatchLanes(context: CommandContext, before: Workflow, after: Workflow): void {
+  const { swimlanes, buses } = after.metadata ?? {};
+  const metadata = {
+    ...(swimlanes !== before.metadata?.swimlanes && { swimlanes }),
+    ...(buses !== before.metadata?.buses && { buses })
+  };
+  context.dispatch.batchUpdate({
+    nodes: after.nodes,
+    ...(Object.keys(metadata).length > 0 && { metadata })
+  });
 }
 
 /** Write the new places, and the buses drawn anew for them, as one undo step. */
@@ -1910,7 +1963,9 @@ function executeBeautifyNode(
     { ...graph, cards: [...graph.cards, ...busPieces] },
     node.id,
     command.strategy ?? 'all',
-    layout.options
+    layout.options,
+    // With lanes a card stays in its lane, and a loose one off the sets.
+    hasLanes(workflow) ? leavesRoom(workflow, graph, node.id) : undefined
   );
   const message = shortenLayoutIds(formatBeautify(result, dryRun), workflow.nodes);
   const data = layoutResultData(result.accepted, result.before, result.after);
@@ -1975,8 +2030,18 @@ function executeSweepLayout(
       only.add(node.id);
     }
   }
+  // "Tidy this lane" counts the cards of that lane or set.
+  const lane = command.lanes;
+  const named = lane
+    ? new Set(
+        laneSetsOf(workflow)
+          .filter((set) => set.id === lane.setId)
+          .flatMap((set) => set.lanes.filter((l) => !lane.laneId || l.id === lane.laneId))
+          .flatMap((l) => l.cards)
+      )
+    : only;
   const cardCount = graph.cards.filter(
-    (c) => c.kind === 'card' && (!only || only.has(c.id))
+    (c) => c.kind === 'card' && (!named || named.has(c.id))
   ).length;
   if (cardCount > MAX_SWEEP_CARDS) {
     return {
@@ -1984,6 +2049,20 @@ function executeSweepLayout(
       error: `graph too large to tidy (${cardCount} nodes, limit ${MAX_SWEEP_CARDS}); tidy single nodes with layout node beautify instead`,
       code: 'TOO_LARGE'
     };
+  }
+  if (hasLanes(workflow)) {
+    const found = tidyLaneWorkflow(workflow, context, layout.options, {
+      only,
+      lanes: command.lanes
+    });
+    const data = {
+      ...layoutResultData(found.changed, found.before, found.after),
+      ...(found.resized && { lanesResized: true })
+    };
+    const lines = formatLaneTidy(workflow, found, dryRun);
+    const message = shortenLayoutIds(lines, workflow.nodes);
+    if (!dryRun && found.changed) dispatchLanes(context, workflow, found.next);
+    return { ok: true, message, data };
   }
   const result = tidyGraph(graph, layout.options, only);
   const message = shortenLayoutIds(formatSweep(result, dryRun), workflow.nodes);

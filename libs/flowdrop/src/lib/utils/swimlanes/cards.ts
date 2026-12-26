@@ -188,3 +188,37 @@ export function followSwimlaneSwap(
   lane.nodes = lane.nodes.map((id) => (id === from ? to : id));
   return commit(workflow, draft);
 }
+
+/**
+ * For a layout: cards at new places and lanes at new sizes, all at once, then
+ * settled. No card changes lanes.
+ */
+export function placeCards(
+  workflow: Workflow,
+  args: {
+    moves: { id: string; at: Point }[];
+    sets: { id: string; length: number; lanes: { id: string; size: number }[] }[];
+    sizeOf: SizeOf;
+  }
+): Workflow {
+  const draft = draftOf(workflow, args.sizeOf);
+  const before = copyDraft(draft);
+  for (const { id, length, lanes } of args.sets) {
+    const set = draft.sets.get(id);
+    if (!set) continue;
+    set.length = length;
+    for (const lane of set.lanes) {
+      lane.size = lanes.find((entry) => entry.id === lane.id)?.size ?? lane.size;
+    }
+  }
+  const moved = new Set<string>();
+  for (const { id, at } of args.moves) {
+    const was = draft.positions.get(id);
+    if (!was || (was.x === at.x && was.y === at.y)) continue;
+    draft.positions.set(id, { x: at.x, y: at.y });
+    moved.add(id);
+  }
+  const touched = args.sets.map(({ id }) => id).filter((id) => draft.sets.has(id));
+  settle(draft, before, touched, moved);
+  return commit(workflow, draft);
+}

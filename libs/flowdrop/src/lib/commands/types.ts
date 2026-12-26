@@ -153,6 +153,8 @@ export interface BeautifyLayoutCommand {
   type: 'beautify_layout';
   /** Only these nodes, as a group; all others stay where they are. Default: all. */
   nodeIds?: string[];
+  /** Only the cards of this set of lanes, or of one lane in it, which then shrinks to fit. */
+  lanes?: { setId: string; laneId?: string };
   /** Report the steps and the score without applying them. */
   dryRun?: boolean;
   /** Gap between cards side by side, px. Default: the editor setting. */
@@ -683,6 +685,8 @@ export interface LayoutResultData {
   changed: boolean;
   before: LayoutCounts;
   after: LayoutCounts;
+  /** Set when a drawn lane changed its size. */
+  lanesResized?: boolean;
 }
 
 /** Result data for set_config command — includes validation warnings */

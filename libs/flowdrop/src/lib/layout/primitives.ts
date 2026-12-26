@@ -611,7 +611,9 @@ export function beautify(
   graph: LayoutGraph,
   nodeId: string,
   strategy: LayoutStrategy,
-  options: LayoutOptions
+  options: LayoutOptions,
+  /** Why a step may not be taken, or null: the result of it is then not proposed. */
+  refused?: (graph: LayoutGraph) => string | null
 ): BeautifyResult {
   const card = cardOrThrow(graph, nodeId);
   const before = measure(graph, options);
@@ -620,7 +622,9 @@ export function beautify(
   let current = graph;
   let metrics = before;
   for (const primitive of primitives) {
-    const step = propose(current, nodeId, primitive, options, { before: metrics });
+    let step = propose(current, nodeId, primitive, options, { before: metrics });
+    const reason = step.accepted ? refused?.(step.graph) : null;
+    if (reason) step = refuse(current, nodeId, primitive, metrics, reason);
     steps.push(step);
     if (step.accepted) {
       current = step.graph;
