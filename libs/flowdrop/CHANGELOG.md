@@ -87,7 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Lanes for agents.** New tools `set_lanes` (one set of lanes, described as a whole; the editor places the
   nodes) and `move_to_lane`; `add_node` takes an optional `lane`, and `inspect` takes "lanes". The workflow
   state sent to the Assistant lists the sets, their lanes and node ids, without sizes or places. Commands that
-  add or move nodes say when this changed a lane.
+  add or move nodes say when this changed a lane. With "AI Assistant layout changes" off, `set_lanes` and
+  `lanes tidy` are skipped.
 - **Lanes in the Console:** `lanes`, `lanes set "<set>" with "<lane>": <node>, …; …`, `lanes put … in <lane>`,
   `lanes take … out`, `lanes rename`, `lanes remove` and `lanes tidy`.
 - **`Workflow.metadata.swimlanes`**, with the types `WorkflowSwimlanes` and `WorkflowLane`, in the JSON schema
