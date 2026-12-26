@@ -272,6 +272,15 @@
     visibility: hidden;
   }
 
+  /* The names lie over what their parts are filled with on hover and while held,
+     whatever a theme fills them with. They take no pointer: the part does. */
+  .fd-swimlanes__text,
+  .fd-swimlanes__name {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+  }
+
   .fd-swimlanes__text {
     overflow: hidden;
     white-space: nowrap;

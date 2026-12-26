@@ -570,3 +570,36 @@ test('a bus inside a set moves along, live, and one undo puts it back', async ({
   await undo(page);
   expect(await path()).toEqual(before);
 });
+
+test('a title and a lane name stay over their fill, on hover and while held', async ({ page }) => {
+  await openLanes(page);
+  // The texts take the pointer for the test only, so a hit test tells what lies on top.
+  await page.addStyleTag({
+    content: '.fd-swimlanes__text, .fd-swimlanes__name { pointer-events: auto !important; }'
+  });
+  const topAt = async (name: ReturnType<typeof page.locator>) => {
+    const found = await box(name);
+    return page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)?.textContent?.trim(),
+      { x: found.x + 4, y: found.y + found.height / 2 }
+    );
+  };
+  const set = page.locator('[data-set="order"]');
+  for (const [part, text] of [
+    [title(page, 'Order handling'), set.locator('.fd-swimlanes__text')],
+    [laneName(page, 'Sales'), set.locator('.fd-swimlanes__name').first()]
+  ]) {
+    const whole = await box(part);
+    // Beside the text: low in a name strip, far right in a title bar.
+    await page.mouse.move(whole.x + whole.width - 12, whole.y + whole.height - 14);
+    await expect(part).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    expect(await topAt(text)).toBe((await text.textContent())!.trim());
+
+    await page.mouse.down();
+    await page.mouse.move(whole.x + whole.width - 12, whole.y + whole.height + 4, { steps: 3 });
+    await expect(part).toHaveClass(/--held/);
+    expect(await topAt(text)).toBe((await text.textContent())!.trim());
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+  }
+});
