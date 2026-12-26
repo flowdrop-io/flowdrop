@@ -60,7 +60,7 @@ test.describe('Canvas toolbox', () => {
   test('stands under Edit | Test, with Move view pressed and arrow keys between tools', async ({
     page
   }) => {
-    await expect(toolbox(page).getByRole('button')).toHaveCount(3);
+    await expect(toolbox(page).getByRole('button')).toHaveCount(4);
     await expect(tool(page, 'Move view')).toHaveAttribute('aria-pressed', 'true');
     await expect(toolbox(page).locator('[aria-pressed="true"]')).toHaveCount(1);
     await expect(tool(page, 'Bus')).toHaveAttribute('title', 'Bus');

@@ -1,7 +1,7 @@
 <!--
   @component
   The toolbox on the left edge of the canvas, under Edit | Test: Move view,
-  Select area and Bus. One tool is pressed; the arrow keys move between them.
+  Select area, Bus and Lanes. One tool is pressed; the arrow keys move between them.
   On a canvas too low for all of them the rest go under "More".
 
   **Use it for** choosing what a drag on the canvas does.
@@ -10,12 +10,13 @@
 
 <script lang="ts" module>
   /** What a plain drag on the canvas does. `move` is the default. */
-  export type CanvasTool = 'move' | 'select' | 'bus';
+  export type CanvasTool = 'move' | 'select' | 'bus' | 'lanes';
 
   const TOOLS: ReadonlyArray<{ id: CanvasTool; icon: string }> = [
     { id: 'move', icon: 'mdi:hand-back-right-outline' },
     { id: 'select', icon: 'mdi:selection-drag' },
-    { id: 'bus', icon: 'mdi:vector-polyline' }
+    { id: 'bus', icon: 'mdi:vector-polyline' },
+    { id: 'lanes', icon: 'mdi:view-sequential-outline' }
   ];
 
   /** Height of one tool and of what the surface adds around the tools, in px. */

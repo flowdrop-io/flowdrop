@@ -415,3 +415,68 @@ test.describe('lanes', () => {
     }
   });
 });
+
+test.describe('the Lanes tool', () => {
+  const tool = (page: Page) => page.getByRole('button', { name: 'Lanes', exact: true });
+
+  /** Screen point of a place on the canvas, taking the first set's corner as [0, 0]. */
+  async function spot(page: Page, x: number, y: number) {
+    const corner = await box(page.locator('[data-set="order"]'));
+    const zoom = await zoomOf(page);
+    return { x: corner.x + x * zoom, y: corner.y + y * zoom };
+  }
+
+  async function draw(page: Page, from: [number, number], to: [number, number]) {
+    await tool(page).click();
+    const a = await spot(page, ...from);
+    const b = await spot(page, ...to);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 6 });
+  }
+
+  test('a box around loose steps makes lanes, and the name is typed', async ({ page }) => {
+    await openLanes(page);
+    // Out of its set first, so that there is a loose step.
+    await grab(page, await cardGrip(page, 'mail.1'), 1000, 0);
+    await page.mouse.up();
+    const mail = position(await saved(page), 'mail.1');
+    const before = await saved(page);
+    await draw(page, [mail.x - 40, mail.y - 60], [mail.x + 320, mail.y + 160]);
+    await expect(page.getByTestId('lane-pen-box')).toBeVisible();
+    await expect(page.getByTestId('lane-pen-join')).toHaveCount(1);
+    await page.mouse.up();
+    await expect(nameInput(page)).toBeFocused();
+    await expect(tool(page)).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.type('Customer care');
+    await page.keyboard.press('Enter');
+    const after = await saved(page);
+    const added = Object.entries(after.metadata.swimlanes!).find(
+      ([id]) => !['order', 'notify'].includes(id)
+    )![1];
+    expect(added.lanes).toMatchObject([{ label: 'Customer care', nodes: ['mail.1'] }]);
+    expect(position(after, 'mail.1')).toEqual(mail);
+    expect(wires(after)).toEqual(wires(before));
+    await undo(page);
+    await undo(page);
+    expect(Object.keys((await saved(page)).metadata.swimlanes!)).toEqual(
+      Object.keys(before.metadata.swimlanes!)
+    );
+  });
+
+  test('a box over lanes is refused, a tiny one starts over', async ({ page }) => {
+    await openLanes(page);
+    await draw(page, [200, 100], [700, 400]);
+    await expect(page.locator('.fd-lane-pen__box--refused')).toBeVisible();
+    await page.mouse.up();
+    await expect(page.getByText('Lanes cannot overlap').first()).toBeVisible();
+    await expect(sets(page)).toHaveCount(2);
+    const a = await spot(page, 1300, 100);
+    await page.mouse.click(a.x, a.y);
+    await expect(page.getByText('That was too small').first()).toBeVisible();
+    await expect(tool(page)).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(tool(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(sets(page)).toHaveCount(2);
+  });
+});

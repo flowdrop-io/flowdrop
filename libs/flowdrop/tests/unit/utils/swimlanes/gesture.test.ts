@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyLaneAction, dragAction, previewAction } from '$lib/utils/swimlanes/gesture.js';
+import { penBox, penPreview, tooSmall } from '$lib/utils/swimlanes/pen.js';
 import { laneKey } from '$lib/utils/swimlanes/keyboard.js';
-import { at, lane, node, set, sizeOf, workflow } from './fixtures.js';
+import { at, chat, lane, node, set, sizeOf, workflow } from './fixtures.js';
 
 const three = () => set([lane('a', 200), lane('b', 100), lane('c', 200)]);
 const name = (laneId: string) => ({ kind: 'name' as const, setId: 's', laneId });
@@ -102,5 +103,29 @@ describe('laneKey', () => {
   it('leaves other keys and shortcuts alone', () => {
     expect(laneKey(event('a'), three(), title)).toBeNull();
     expect(laneKey(event('Delete', { metaKey: true }), three(), title)).toBeNull();
+  });
+});
+
+describe('the pen', () => {
+  it('takes the box between two corners, on the grid', () => {
+    expect(penBox({ x: 305, y: 195 }, { x: 108, y: 92 })).toEqual({
+      x: 100,
+      y: 100,
+      width: 200,
+      height: 100
+    });
+  });
+
+  it('knows a slip of the hand', () => {
+    expect(tooSmall({ x: 0, y: 0, width: 80, height: 200 })).toBe(true);
+    expect(tooSmall({ x: 0, y: 0, width: 100, height: 60 })).toBe(false);
+  });
+
+  it('shows the set and who joins it, or null over another set', () => {
+    const document = chat([node('c', 900, 100)]);
+    expect(penPreview(document, { x: 860, y: 0, width: 400, height: 300 }, sizeOf)).toMatchObject({
+      joins: ['c']
+    });
+    expect(penPreview(document, { x: 500, y: 0, width: 300, height: 300 }, sizeOf)).toBeNull();
   });
 });

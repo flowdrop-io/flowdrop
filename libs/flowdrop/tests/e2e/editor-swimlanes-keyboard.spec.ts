@@ -160,4 +160,30 @@ test.describe('lanes', () => {
     await page.keyboard.press('Enter');
     expect(shape(await saved(page)).lanes[1]).toEqual(['Support', 100]);
   });
+
+  test('the Lanes tool draws with keys only', async ({ page }) => {
+    await openLanes(page);
+    const before = await saved(page);
+    await page.getByRole('button', { name: 'Lanes', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('lane-pen')).toBeFocused();
+    const cursor = page.getByTestId('lane-cursor');
+    // To the right of both sets.
+    for (let i = 0; i < 12; i++) await page.keyboard.press('Shift+ArrowRight');
+    const x = Number(await cursor.getAttribute('data-x'));
+    for (let i = x; i < 1300; i += 100) await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('Enter');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowRight');
+    for (let i = 0; i < 2; i++) await page.keyboard.press('Shift+ArrowDown');
+    await expect(said(page)).toHaveText('300 by 200, 0 steps.');
+    await page.keyboard.press('Enter');
+    await expect(nameInput(page)).toBeFocused();
+    await page.keyboard.press('Enter');
+    expect(Object.keys((await saved(page)).metadata.swimlanes!)).toHaveLength(3);
+    await undo(page);
+    await undo(page);
+    expect(Object.keys((await saved(page)).metadata.swimlanes!)).toEqual(
+      Object.keys(before.metadata.swimlanes!)
+    );
+  });
 });

@@ -100,6 +100,8 @@
   import { arrowStep } from '../utils/bus/keyboard.js';
   import type { Box } from '../layout/arrange.js';
   import BusPen from './BusPen.svelte';
+  import LanePen from './LanePen.svelte';
+  import type { LaneRef } from '../utils/swimlanes/geometry.js';
   import CanvasToolbox, { type CanvasTool } from './CanvasToolbox.svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { hideBusEdges, unhideBusEdges } from '../utils/bus/canvas.js';
@@ -342,6 +344,19 @@
     }
     busLayer?.say(getMsgs().bus.saidAdded);
     void busLayer?.focusBus(busId);
+  }
+
+  /** The Lanes tool is done: back to Move view, and on to the new lane's name. */
+  async function finishLanes(added?: LaneRef): Promise<void> {
+    tool = 'move';
+    // The drawing surface had the keyboard and is going away.
+    if (!added) {
+      return void canvasEl?.querySelector<HTMLElement>('[data-canvas-tool="move"]')?.focus();
+    }
+    showPositions(fd.workflow.current);
+    laneLayer?.say(getMsgs().swimlanes.saidAdded);
+    await tick();
+    laneLayer?.rename(added.setId, added.laneId);
   }
 
   const toolboxShown = $derived(
@@ -2408,7 +2423,7 @@
             colorMode={getResolvedTheme() as ColorMode}
             fitViewOptions={{ padding: CANVAS_FIT_PADDING }}
             nodesDraggable={canvasEditable}
-            zoomOnDoubleClick={canvasEditable && tool !== 'bus'}
+            zoomOnDoubleClick={canvasEditable && tool !== 'bus' && tool !== 'lanes'}
             {panOnDrag}
             selectionOnDrag={tool === 'select' ? true : undefined}
             nodesConnectable={canvasEditable}
@@ -2446,7 +2461,10 @@
                 workflow={fd.workflow.current}
                 leftInset={() => (toolboxShown ? (toolboxRef?.clearance() ?? 0) : 0)}
                 topInset={hostEditable ? TOOLBAR_HEIGHT : 0}
-                editable={canvasEditable && props.editorMode !== 'test' && tool !== 'bus'}
+                editable={canvasEditable &&
+                  props.editorMode !== 'test' &&
+                  tool !== 'bus' &&
+                  tool !== 'lanes'}
                 grips={tool === 'move'}
                 onshow={showPositions}
               />
@@ -2461,7 +2479,10 @@
                 <BusLayer
                   bind:this={busLayer}
                   workflow={fd.workflow.current}
-                  editable={canvasEditable && props.editorMode !== 'test' && tool !== 'bus'}
+                  editable={canvasEditable &&
+                    props.editorMode !== 'test' &&
+                    tool !== 'bus' &&
+                    tool !== 'lanes'}
                   grips={tool === 'move'}
                   connectable={canvasEditable && props.editorMode !== 'test'}
                   followable={tool === 'move'}
@@ -2469,6 +2490,9 @@
               {/if}
               {#if toolboxShown && tool === 'bus'}
                 <BusPen ondone={finishBus} say={(text) => busLayer?.say(text)} />
+              {/if}
+              {#if toolboxShown && tool === 'lanes'}
+                <LanePen ondone={finishLanes} say={(text) => laneLayer?.say(text)} />
               {/if}
               <InterfaceTagLayer
                 workflow={fd.workflow.current}

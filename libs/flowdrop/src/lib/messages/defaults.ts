@@ -490,8 +490,21 @@ export const defaultMessages = {
     // Said once, to a screen reader, after something happened.
     saidInto: (p: { name: string }) => `Moved to ${p.name}.`,
     saidOut: 'Out of the lanes.',
+    // Drawing lanes with the toolbox, by pointer or keys.
+    penLabel: 'Draw lanes',
+    penStart: 'Press and drag around the steps',
+    penRelease: 'Let go to finish',
+    penKeys: 'Arrows move. Enter or Space places a corner. Esc cancels.',
+    penSizing: 'Arrows size it. Shift takes bigger steps. Enter finishes. Esc cancels.',
+    saidSize: (p: { width: number; height: number; count: number }) =>
+      `${p.width} by ${p.height}, ${p.count === 1 ? '1 step' : `${p.count} steps`}.`,
+    saidCursor: (p: { x: number; y: number }) => `At ${p.x}, ${p.y}.`,
     overlap: 'Lanes cannot overlap',
     overlapBody: 'Keep clear of the lanes that are there.',
+    tooSmall: 'That was too small',
+    tooSmallBody: 'Drag a box around the steps you want.',
+    saidAdded: 'Lanes added.',
+    saidDropped: 'Drawing dropped.',
     // The parts of the lanes, their menus and what is said after a change.
     setLabel: (p: { name: string }) => `${p.name}, lanes`,
     setKeys: 'Arrows move the lanes. Enter opens the menu. F2 renames.',
@@ -531,6 +544,7 @@ export const defaultMessages = {
     move: 'Move view',
     select: 'Select area',
     bus: 'Bus',
+    lanes: 'Lanes',
     more: 'More'
   },
 
