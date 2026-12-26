@@ -1,0 +1,103 @@
+/**
+ * E2E Test: a card drag that ends without a drop leaves nothing behind, and the
+ * cards are where they are saved.
+ */
+
+import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import {
+  box,
+  card,
+  cardGrip,
+  grab,
+  openLanes,
+  position,
+  saved,
+  still
+} from './helpers/lane-helpers';
+import { setupEditorApiMocks } from './helpers/editor-helpers';
+
+test.use({ viewport: { width: 1600, height: 900 }, hasTouch: true });
+
+test.beforeEach(async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'Mobile Chrome', 'Editor requires desktop-width viewport');
+  await setupEditorApiMocks(page);
+});
+
+/** No outline, lit lane or words at the pointer. */
+async function expectNoDragLeft(page: Page): Promise<void> {
+  await expect(page.getByTestId('swimlane-from')).toHaveCount(0);
+  await expect(page.getByTestId('swimlane-lit')).toHaveCount(0);
+  await expect(page.getByText(/^Into |^Out of the lanes$/)).toHaveCount(0);
+}
+
+test('an undo that takes the dragged card away leaves nothing behind', async ({ page }) => {
+  await openLanes(page);
+  const before = await saved(page);
+  await page.getByRole('button', { name: 'Console' }).click();
+  const input = page.locator('.console-input__field');
+  await input.fill('duplicate mail.1');
+  await input.press('Enter');
+  const copy = page.locator('.svelte-flow__node').last();
+  await expect(page.locator('.svelte-flow__node')).toHaveCount(before.nodes.length + 1);
+  await page.getByRole('button', { name: 'Console' }).click();
+  await page
+    .getByRole('button', { name: /fit view/i })
+    .first()
+    .click();
+  await still(page);
+  const found = await box(copy);
+  await grab(page, { x: found.x + found.width / 2, y: found.y + 12 }, 0, -200);
+  await expect(page.getByTestId('swimlane-from')).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('.svelte-flow__node')).toHaveCount(before.nodes.length);
+  await page.mouse.move(700, 300, { steps: 4 });
+  await page.mouse.up();
+
+  await expectNoDragLeft(page);
+  expect((await saved(page)).nodes).toEqual(before.nodes);
+});
+
+test('an undo of something else during a drag leaves nothing behind after the drop', async ({
+  page
+}) => {
+  await openLanes(page);
+  const before = await saved(page);
+  await card(page, 'pick.1').click({ position: { x: 100, y: 12 } });
+  await page.keyboard.press('ArrowRight');
+  await grab(page, await cardGrip(page, 'take.1'), 0, 220);
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.mouse.up();
+
+  await expectNoDragLeft(page);
+  const after = await saved(page);
+  expect(position(after, 'pick.1')).toEqual(position(before, 'pick.1'));
+});
+
+test('a second finger ends a card drag: nothing stays, nothing moved', async ({
+  page,
+  context
+}) => {
+  await openLanes(page);
+  const before = await saved(page);
+  const was = await box(card(page, 'take.1'));
+  const touch = await context.newCDPSession(page);
+  const from = await cardGrip(page, 'take.1');
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) =>
+    touch.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: points.map(([x, y], id) => ({ x, y, id }))
+    });
+
+  await send('touchStart', [[from.x, from.y]]);
+  for (let dy = 20; dy <= 120; dy += 20) await send('touchMove', [[from.x, from.y + dy]]);
+  await expect(page.getByTestId('swimlane-from')).toBeVisible();
+  const second: [number, number] = [from.x + 500, from.y + 300];
+  await send('touchStart', [[from.x, from.y + 120], second]);
+  await send('touchMove', [[from.x, from.y + 140], second]);
+  await send('touchEnd', []);
+
+  await expectNoDragLeft(page);
+  await expect.poll(async () => (await box(card(page, 'take.1'))).y).toBeCloseTo(was.y, 0);
+  expect(position(await saved(page), 'take.1')).toEqual(position(before, 'take.1'));
+});

@@ -691,12 +691,40 @@
     event: MouseEvent | TouchEvent;
   }): void {
     finishTidyAnimation();
+    dragRunning = true;
     startLaneDrag(targetNode, draggedNodes, event);
     machine.send('START_DRAG');
     lastMagnet = null;
     straightGuides = [];
     // Clear any leftover proximity previews
     currentProximityCandidates = [];
+  }
+
+  /** A card drag began and no drop was told yet. */
+  let dragRunning = false;
+
+  /**
+   * xyflow gives up a drag without saying so (a second finger, a dragged card
+   * that is gone). Once the button or the last finger is up, a drag that had no
+   * drop ends here: nothing moved, and the cards show where they are saved.
+   */
+  function releaseDrag(event: MouseEvent | TouchEvent): void {
+    if (!dragRunning || ('touches' in event && event.touches.length > 0)) return;
+    // After xyflow's own handlers, which tell of an ordinary drop.
+    setTimeout(() => {
+      if (!dragRunning) return;
+      dragRunning = false;
+      portCoordNodeToUpdate = null;
+      lastMagnet = null;
+      straightGuides = [];
+      laneDrag = null;
+      if (currentProximityCandidates.length > 0) {
+        flowEdges = ProximityConnectHelper.removePreviewEdges(flowEdges);
+        currentProximityCandidates = [];
+      }
+      showPositions(fd.workflow.current);
+      machine.send('STOP_DRAG');
+    });
   }
 
   /** Guide lines along the wires a dragged node has snapped straight. */
@@ -809,6 +837,7 @@
    * Syncs final positions to store, pushes history, then transitions to idle.
    */
   function handleNodeDragStop(): void {
+    dragRunning = false;
     portCoordNodeToUpdate = null;
 
     // xyflow wrote the raw pointer position back at drag end: put the snap back.
@@ -942,6 +971,11 @@
     const workflow = fd.workflow.current;
     if (!laneDrag || !workflow) return;
     const { ids, leadId, sizeOf } = laneDrag;
+    // A dragged card that is gone, by an undo, ends what is shown about the drag.
+    if (!ids.every((id) => workflow.nodes.some((n) => n.id === id))) {
+      laneDrag = null;
+      return;
+    }
     const hint = dropHint(
       workflow,
       { moves: draggedMoves(ids), leadId, sizeOf },
@@ -2380,7 +2414,14 @@
   }
 </script>
 
-<svelte:window onkeydown={handleKeydown} onkeyup={endArrowMove} onblur={endArrowMove} />
+<svelte:window
+  onkeydown={handleKeydown}
+  onkeyup={endArrowMove}
+  onblur={endArrowMove}
+  onmouseupcapture={releaseDrag}
+  ontouchendcapture={releaseDrag}
+  ontouchcancelcapture={releaseDrag}
+/>
 
 <div class="flowdrop-scope flowdrop-workflow-editor">
   <!-- Main Editor Area -->
