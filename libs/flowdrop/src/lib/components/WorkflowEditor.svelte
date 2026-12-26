@@ -1482,19 +1482,18 @@
 
     const done = (async () => {
       await tick();
-
-      if (history) await settleNewCard(newNode.id);
       // Another workflow was loaded meanwhile: this card and the `dropping`
       // state are gone with the old one.
       if (fd.workflow.loadGeneration !== load) return;
-      if (history) {
-        const storeValue = fd.workflow.current;
-        if (storeValue) {
-          fd.workflow.pushHistory('Add node', storeValue);
-        }
-      }
-
+      // Before the wait for the card's size: an edit from elsewhere in that
+      // time must reach the canvas, or the next edit here would undo it.
       machine.send('DROP_COMPLETE');
+      if (!history) return;
+
+      await settleNewCard(newNode.id);
+      if (fd.workflow.loadGeneration !== load) return;
+      const storeValue = fd.workflow.current;
+      if (storeValue) fd.workflow.pushHistory('Add node', storeValue);
     })();
 
     return { id: newNode.id, done };

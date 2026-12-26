@@ -108,6 +108,52 @@ describe('WorkflowEditor, a load while a new card is being placed', () => {
   }
 });
 
+describe('WorkflowEditor, an edit from elsewhere while a new card is being placed', () => {
+  async function placing(name: string) {
+    const fd = createFlowDropInstance({ id: `placing-${name}` });
+    fd.workflow.initialize(flowWith('wf', 'old'));
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    app = mount(WorkflowEditor, { target, props: { instance: fd } as never });
+    await settle();
+    vi.stubGlobal('requestAnimationFrame', (run: (time: number) => void) =>
+      setTimeout(() => run(performance.now()), 16)
+    );
+    fd.measureNode = () => null as never;
+    captured.ondrop!(nodeType, { x: 300, y: 60 });
+    await wait(20);
+    return fd;
+  }
+  const shown = () =>
+    [...document.querySelectorAll<HTMLElement>('.svelte-flow__node')].map((el) => el.dataset.id);
+
+  it('shows the edit, and the next edit on the canvas keeps it', async () => {
+    const fd = await placing('batch');
+    fd.workflow.batchUpdate({ nodes: [...fd.workflow.nodes, node('agent', 500, 60)] });
+    await wait(250);
+    await settle();
+    expect(shown()).toHaveLength(3);
+    document
+      .querySelector('.svelte-flow__node[data-id="old"]')!
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })
+      );
+    await settle();
+    expect(fd.workflow.nodes.map((n) => n.id)).toContain('agent');
+    expect(fd.workflow.nodes).toHaveLength(3);
+    fd.destroy();
+  });
+
+  it('shows nothing once the workflow is cleared', async () => {
+    const fd = await placing('clear');
+    fd.workflow.clear();
+    await wait(250);
+    await settle();
+    expect(shown()).toEqual([]);
+    fd.destroy();
+  });
+});
+
 describe('WorkflowEditor, a load while a new caption is being placed', () => {
   it('adds no history entry to the loaded workflow', async () => {
     vi.stubGlobal('requestAnimationFrame', (run: (time: number) => void) =>
