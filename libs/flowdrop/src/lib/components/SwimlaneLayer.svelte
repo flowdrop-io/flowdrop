@@ -296,6 +296,9 @@
     void focusPart(setId, laneId);
   }
 
+  // The field goes with the lock, so what is typed is saved while the store takes it.
+  $effect(() => fd.lock.onBeforeLock(submitName));
+
   function cancelName(): void {
     if (!renaming) return;
     const { setId, laneId } = renaming;

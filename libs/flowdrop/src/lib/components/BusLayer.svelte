@@ -659,6 +659,9 @@
     });
   }
 
+  // The field goes with the lock, so what is typed is saved while the store takes it.
+  $effect(() => fd.lock.onBeforeLock(submitName));
+
   /** The bus whose name has the keyboard, on this canvas. */
   function busOf(target: EventTarget | null): string | undefined {
     const name = (target as Element | null)?.closest?.<HTMLElement>('[data-bus-name]');

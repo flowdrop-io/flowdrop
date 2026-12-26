@@ -307,3 +307,36 @@ describe('SwimlaneLayer', () => {
     });
   });
 });
+
+describe('SwimlaneLayer, a name being typed', () => {
+  const lock = { reasons: [{ kind: 'in_use', message: 'Used.' }], actions: [] };
+
+  for (const [what, laneId] of [
+    ['lane', 'l1'],
+    ['lane set', undefined]
+  ] as const) {
+    it(`saves the name of a ${what} when the lock arrives`, () => {
+      show(misplaced(), { editable: true });
+      (layer as unknown as { rename: (setId: string, laneId?: string) => void }).rename(
+        's1',
+        laneId
+      );
+      flushSync();
+      const field = document.querySelector<HTMLInputElement>(
+        '[data-testid="swimlane-name-input"]'
+      )!;
+      field.value = 'Sales';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      flushSync();
+
+      fd.lock.set(lock);
+      flushSync();
+
+      const saved = fd.workflow.current!.metadata.swimlanes as Record<
+        string,
+        { label?: string; lanes: { label?: string }[] }
+      >;
+      expect(laneId ? saved.s1.lanes[0].label : saved.s1.label).toBe('Sales');
+    });
+  }
+});
