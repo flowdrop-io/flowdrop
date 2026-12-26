@@ -1175,6 +1175,24 @@
     if (storeValue) fd.workflow.pushHistory('Move node', storeValue);
   }
 
+  // Undo and redo, from wherever they are asked, first give a held arrow's move
+  // its step: without it they would go back one step too far.
+  $effect(() => {
+    fd.historyBindings.setBeforeNavigateCallback(() => {
+      endArrowMove();
+      fd.workflow.finalizeNodeConfig();
+    });
+    return () =>
+      fd.historyBindings.setBeforeNavigateCallback(() => fd.workflow.finalizeNodeConfig());
+  });
+
+  // The Console undoes through the history itself, so the move also ends when
+  // the keyboard or the pointer goes elsewhere.
+  function endArrowMoveElsewhere(event: FocusEvent): void {
+    const target = event.target as Element | null;
+    if (!target?.closest?.('.svelte-flow__node, .svelte-flow__selection-wrapper')) endArrowMove();
+  }
+
   /** Controls that have the arrow keys for themselves. */
   const ARROW_WIDGETS = [
     'slider',
@@ -2592,7 +2610,11 @@
   onkeydown={handleKeydown}
   onkeyup={endArrowMove}
   onblur={endArrowMove}
-  onpointerdowncapture={() => (deafToDrags = false)}
+  onfocusincapture={endArrowMoveElsewhere}
+  onpointerdowncapture={() => {
+    deafToDrags = false;
+    endArrowMove();
+  }}
   onmousedowncapture={() => (deafToDrags = false)}
   onmouseupcapture={releaseDrag}
   ontouchendcapture={releaseDrag}
