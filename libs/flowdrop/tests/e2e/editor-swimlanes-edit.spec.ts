@@ -68,6 +68,8 @@ test.describe('cards', () => {
       .poll(async () => (await box(hint)).x + (await box(hint)).width)
       .toBeLessThan(pointer.x);
     expect((await box(hint)).height).toBeLessThan(40);
+    // Over the card's own tip, which may open during the drag.
+    await expect(hint).toHaveCSS('z-index', '1001');
     await page.mouse.up();
   });
 
