@@ -11,6 +11,7 @@ import {
   resizeLane,
   resizeSwimlanes
 } from '$lib/utils/swimlanes/edits.js';
+import { adoptPositions, dropCards } from '$lib/utils/swimlanes/cards.js';
 import type { Workflow } from '$lib/types/index.js';
 import {
   at,
@@ -273,5 +274,36 @@ describe('resizeSwimlanes', () => {
     expect(stored(after)?.length).toBe(700);
     expect(stored(after, 't')?.at).toEqual([700, 0]);
     expect(resize(after, 900)).toBe(after);
+  });
+});
+
+describe('loose cards a set comes to cover', () => {
+  const apart = (document: Workflow) => {
+    const [a, b] = document.nodes.map((entry) => ({ ...entry.position }));
+    const size = sizeOf('a1');
+    return Math.abs(a.x - b.x) >= size.width || Math.abs(a.y - b.y) >= size.height;
+  };
+  const two = () =>
+    workflow([node('a1', 140, 60), node('x', 700, 60)], { s: set([lane('a', 200, ['a1'])]) });
+
+  it('join without lying on a card of the lane', () => {
+    const after = moveSwimlanes(two(), { setId: 's', by: { x: 560, y: 20 }, sizeOf });
+    expect(lists(after)).toEqual([['a1', 'x']]);
+    expect(at(after, 'a1')).toEqual([700, 80]);
+    expect(apart(after)).toBe(true);
+  });
+
+  it('are taken off a set that grows under their centre', () => {
+    // `x` hangs over the right edge, its centre outside: it is loose.
+    const before = workflow([node('a1', 140, 60), node('x', 520, 260)], {
+      s: set([lane('a', 200, ['a1']), lane('b', 200)])
+    });
+    const after = dropCards(before, {
+      moves: [{ id: 'a1', at: { x: 480, y: 60 } }],
+      leadId: 'a1',
+      sizeOf
+    });
+    expect(stored(after)!.length).toBeGreaterThan(620);
+    expect(adoptPositions(after, { sizeOf })).toBe(after);
   });
 });

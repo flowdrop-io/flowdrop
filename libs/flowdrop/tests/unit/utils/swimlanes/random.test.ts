@@ -55,8 +55,31 @@ function cardBox(document: Workflow, id: string) {
   return { left: x, top: y, right: x + width, bottom: y + height };
 }
 
-/** What holds after every edit. */
-function check(document: Workflow): void {
+/**
+ * A loose card laid over the right or lower edge of a set, its centre outside, as a
+ * loaded file may have it.
+ */
+function layOver(document: Workflow, random: ReturnType<typeof seeded>): [Workflow, string?] {
+  const sets = readSwimlanes(document);
+  const listed = [...sets.values()].flatMap((one) => one.lanes.flatMap((lane) => lane.nodes));
+  const loose = document.nodes.filter((entry) => !listed.includes(entry.id));
+  if (sets.size === 0 || loose.length === 0) return [document];
+  const box = swimlanesBox(random.pick([...sets.values()]));
+  const { id } = random.pick(loose);
+  const { width, height } = sizeOf(id);
+  const position = random.pick([
+    { x: box.right - Math.floor(width / 4), y: box.top + random.int(5) * 20 },
+    { x: box.left + 140 + random.int(10) * 20, y: box.bottom - Math.floor(height / 4) }
+  ]);
+  const nodes = document.nodes.map((entry) => (entry.id === id ? { ...entry, position } : entry));
+  const next = { ...document, nodes };
+  const onOthers = [...piles(next)].some((pair) => pair.split(' ').includes(id));
+  if (onOthers || laneAt(sets, centreOf(cardBox(next, id)))) return [document];
+  return [next, id];
+}
+
+/** What holds after every edit; `over` are the cards a file laid over a set's edge. */
+function check(document: Workflow, over: ReadonlySet<string> = new Set()): void {
   const sets = readSwimlanes(document);
   const listed = new Set<string>();
   for (const [setId, one] of sets) {
@@ -75,6 +98,10 @@ function check(document: Workflow): void {
   }
   for (const { id } of document.nodes) {
     if (listed.has(id)) continue;
+    if (over.has(id)) {
+      expect(laneAt(sets, centreOf(cardBox(document, id))), `${id} is on a lane`).toBeNull();
+      continue;
+    }
     for (const one of sets.values()) {
       expect(overlaps(cardBox(document, id), swimlanesBox(one)), `${id} is on a set`).toBe(false);
     }
@@ -113,6 +140,28 @@ function checkAir(before: Workflow, after: Workflow): void {
   }
 }
 
+/** The pairs of cards that lie on each other. */
+function piles(document: Workflow): Set<string> {
+  const boxes = document.nodes.map((entry) => [entry.id, cardBox(document, entry.id)] as const);
+  return new Set(
+    boxes.flatMap(([a, one], i) =>
+      boxes.slice(i + 1).flatMap(([b, two]) => (overlaps(one, two) ? [`${a} ${b}`] : []))
+    )
+  );
+}
+
+/** No edit puts a card on another; what a person drops is where they dropped it. */
+function checkPiles(before: Workflow, after: Workflow, dropped: ReadonlySet<string>): void {
+  const was = piles(before);
+  const fresh = [...piles(after)].filter(
+    (pair) => !was.has(pair) && !pair.split(' ').some((id) => dropped.has(id))
+  );
+  expect(fresh).toEqual([]);
+}
+
+/** Cards the last edit put down by hand. */
+let droppedByHand = new Set<string>();
+
 /** Whether the last edit moved a set by hand, which may go anywhere. */
 let byHand = false;
 
@@ -145,9 +194,11 @@ function checkBuses(before: Workflow, after: Workflow): void {
     const shifted = ([x, y]: BusPoint): BusPoint => [x + by[0], y + by[1]];
     expect(bus.path, id).toEqual(old.path.map(shifted));
     expect(bus.pins![0].at, id).toEqual(shifted(old.pins![0].at));
-    const home = [...was].find(([, one]) =>
-      old.path.every((point) => contains(swimlanesBox(one), point))
-    );
+    // On the set, its edges included.
+    const home = [...was].find(([, one]) => {
+      const box = swimlanesBox(one);
+      return old.path.every(([x, y]) => contains({ ...box, bottom: box.bottom + 1 }, [x, y]));
+    });
     if (!home) {
       expect(by, `${id} is on no set`).toEqual([0, 0]);
       continue;
@@ -169,11 +220,14 @@ function step(document: Workflow, random: ReturnType<typeof seeded>): Workflow {
   const { int, pick, next } = random;
   const sets = [...readSwimlanes(document)];
   const ids = document.nodes.map((entry) => entry.id);
-  const point = () => ({ x: int(100) * 20 - 200, y: int(80) * 20 - 200 });
+  // Now and then off the grid, as a host or a hand-written file may have it.
+  const off = () => (next() < 0.3 ? int(19) : 0);
+  const point = () => ({ x: int(100) * 20 - 200 + off(), y: int(80) * 20 - 200 + off() });
   const some = () => [...new Set([pick(ids), pick(ids), pick(ids)].slice(0, 1 + int(3)))];
   const drop = () => {
     const moved = some();
     const to = point();
+    droppedByHand = new Set(moved);
     return dropCards(document, {
       moves: moved.map((id, i) => ({ id, at: { x: to.x + i * 60, y: to.y + i * 90 } })),
       leadId: moved[0],
@@ -224,20 +278,40 @@ function step(document: Workflow, random: ReturnType<typeof seeded>): Workflow {
 }
 
 describe('random edits', () => {
-  it.each([1, 2, 3])(
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])(
     'keeps cards, lanes and sets apart (seed %i)',
     (seed) => {
       const random = seeded(seed);
       const names = Array.from({ length: 12 }, (_, i) => `n${i}`);
       let document = workflow(
-        names.map((id, i) => node(id, (i % 4) * 300, Math.floor(i / 4) * 220))
+        names.map((id, i) =>
+          node(id, (i % 4) * 300 + (i % 3) * 7, Math.floor(i / 4) * 220 + (i % 5))
+        )
       );
+      const over = new Set<string>();
       for (let i = 0; i < 200; i++) {
         byHand = false;
+        droppedByHand = new Set();
         if (i % 7 === 0) document = addBus(document, random, i);
+        if (i % 3 === 0) {
+          const [next, id] = layOver(document, random);
+          document = next;
+          if (id) over.add(id);
+        }
         const after = step(document, random);
         expectSafe(document, after);
-        check(after);
+        // Once off the set, or in a lane, a card is as any other.
+        for (const id of over) {
+          const listed = [...readSwimlanes(after).values()].some((one) =>
+            one.lanes.some((lane) => lane.nodes.includes(id))
+          );
+          const on = [...readSwimlanes(after).values()].some((one) =>
+            overlaps(cardBox(after, id), swimlanesBox(one))
+          );
+          if (listed || !on) over.delete(id);
+        }
+        check(after, over);
+        checkPiles(document, after, droppedByHand);
         if (!byHand) checkAir(document, after);
         checkBuses(document, after);
         document = after;
@@ -250,10 +324,13 @@ describe('random edits', () => {
         const from = listed[0];
         const to = `m${from.slice(1)}`;
         const swapped = followSwimlaneSwap(document, { from, to });
-        check({
-          ...swapped,
-          nodes: swapped.nodes.map((entry) => (entry.id === from ? { ...entry, id: to } : entry))
-        });
+        check(
+          {
+            ...swapped,
+            nodes: swapped.nodes.map((entry) => (entry.id === from ? { ...entry, id: to } : entry))
+          },
+          over
+        );
       }
       let bare = document;
       for (const setId of readSwimlanes(document).keys()) {
