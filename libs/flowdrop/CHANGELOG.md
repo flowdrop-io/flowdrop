@@ -112,6 +112,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are lists, so Drupal configuration storage takes the data as it is.
 
 - **Auto layout button** beside Tidy up: `layout auto`, then the view fits the result. One undo step.
+- **Auto layout ends with a Tidy up,** from the button, the Console and the tools alike, with and without lanes,
+  still as one undo step, so a Tidy up right after it changes nothing. Over 120 nodes, and top to bottom, it is
+  left as before.
 - **Tidy up a selection.** With two or more nodes selected, the broom, Shift+S, Shift+Alt+T and "Tidy n nodes" arrange
   those as a group; all others stay where they are. Console: `layout beautify only <nodeId> ...`; tools:
   `beautify_layout` with `nodeIds`.

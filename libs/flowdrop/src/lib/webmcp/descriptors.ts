@@ -527,7 +527,7 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
   },
   auto_layout: {
     description:
-      'Re-arrange all nodes from scratch and redraw the buses. To keep the layout, use beautify_layout.',
+      'Re-arrange all nodes from scratch, tidy up and redraw the buses. To keep the layout, use beautify_layout.',
     inputSchema: object({
       direction: {
         type: 'string',

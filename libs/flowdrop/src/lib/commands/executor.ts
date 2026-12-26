@@ -45,6 +45,7 @@ import {
 } from '../layout/index.js';
 import {
   arrangeLaneWorkflow,
+  laneSizesChanged,
   formatLaneTidy,
   hasLanes,
   laneSetsOf,
@@ -1146,7 +1147,7 @@ export const COMMAND_HELP: Array<{
   {
     name: 'layout',
     syntax: 'layout auto [--direction horizontal|vertical]',
-    description: 'Auto-arrange all nodes'
+    description: 'Auto-arrange all nodes, then tidy up'
   },
   {
     name: 'layout',
@@ -1870,13 +1871,13 @@ function executeLaneAutoLayout(
   const { gapX } = layout.options;
   const buses = readBuses(workflow).size;
   const busGap = buses ? DEFAULT_LAYOUT_GAP_X + 40 * Math.min(buses, 5) : 0;
-  const { next, resized } = arrangeLaneWorkflow(workflow, context, {
+  const { next } = arrangeLaneWorkflow(workflow, context, {
     ...layout.options,
     gapX: Math.max(gapX, busGap)
   });
-  const drawn = redrawBuses(next, context);
-  writeLaneChange(context, workflow, drawn);
-  const also = resized ? ', lanes changed size' : '';
+  const done = thenTidy(redrawBuses(next, context), context);
+  writeLaneChange(context, workflow, done);
+  const also = laneSizesChanged(workflow, done) ? ', lanes changed size' : '';
   return {
     ok: true,
     message: `Auto-layout applied to ${workflow.nodes.length} nodes (horizontal)${also}`
@@ -1890,16 +1891,28 @@ function applyAutoLayout(
   command: Extract<Command, { type: 'auto_layout' }>,
   context: CommandContext
 ): CommandResult {
-  const placed = { ...workflow, nodes };
-  const drawn = redrawBuses(placed, context);
-  context.dispatch.batchUpdate({
-    nodes,
-    ...(drawn !== placed && { metadata: { buses: drawn.metadata?.buses } })
-  });
+  const drawn = redrawBuses({ ...workflow, nodes }, context);
+  // A Tidy up reads left to right, so it has no part in a top to bottom layout.
+  const done = command.direction === 'vertical' ? drawn : thenTidy(drawn, context);
+  writeLaneChange(context, workflow, done);
   return {
     ok: true,
     message: `Auto-layout applied to ${nodes.length} nodes (${command.direction ?? 'horizontal'})`
   };
+}
+
+/**
+ * Auto layout ends with a Tidy up: the drawing that Tidy would write, or the one given when it
+ * changes nothing or there are too many cards for it.
+ */
+function thenTidy(placed: Workflow, context: CommandContext): Workflow {
+  const layout = layoutOptionsFor({}, context);
+  if (!layout.ok) return placed;
+  const graph = layoutGraphOf(placed, context);
+  if (graph.cards.filter((card) => card.kind === 'card').length > MAX_SWEEP_CARDS) return placed;
+  if (hasLanes(placed)) return tidyLaneWorkflow(placed, context, layout.options).next;
+  const result = tidyGraph(graph, layout.options);
+  return result.accepted ? { ...placed, nodes: sweptNodes(placed.nodes, result) } : placed;
 }
 
 /**

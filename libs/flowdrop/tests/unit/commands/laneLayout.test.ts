@@ -410,18 +410,30 @@ describe('random drawings', () => {
     }
   }, 30_000);
 
-  it('tidy up right after auto layout moves few cards', () => {
-    let moved = 0;
+  it('auto layout ends with a tidy up, so a tidy right after it changes nothing', () => {
     for (let seed = 1; seed <= 100; seed++) {
       const view = open(drawing(seed));
       view.run({ type: 'auto_layout' });
-      const auto = places(view.now());
+      const auto = view.now();
       view.run(tidy);
-      if (JSON.stringify(places(view.now())) !== JSON.stringify(auto)) moved++;
+      expect(places(view.now()), `seed ${seed}`).toEqual(places(auto));
+      expect(stored(view.now()), `seed ${seed}`).toEqual(stored(auto));
     }
-    console.info(`tidy after auto layout moved cards in ${moved} of 100 drawings`);
-    expect(moved).toBeLessThan(10);
   }, 30_000);
+
+  it('auto layout with its tidy up is one undo step, with lanes and without', () => {
+    const plain = (seed: number) => {
+      const { metadata, ...rest } = drawing(seed);
+      const { swimlanes: _lanes, ...others } = metadata!;
+      return { ...rest, metadata: others } as Workflow;
+    };
+    for (const document of [drawing(3), plain(3)]) {
+      const view = open(document);
+      view.run({ type: 'auto_layout' });
+      expect(places(view.now())).not.toEqual(places(view.start));
+      expect(places(view.undoOnce())).toEqual(places(view.start));
+    }
+  });
 });
 
 /** `count` cards in five lanes, wired at random, every card anywhere. */

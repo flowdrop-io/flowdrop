@@ -221,6 +221,10 @@ export function tidyLaneWorkflow(
   };
 }
 
+/** Whether a lane or a set has another size. */
+export const laneSizesChanged = (before: Workflow, after: Workflow): boolean =>
+  sizes(before) !== sizes(after);
+
 /** Auto layout: every card and set anew. Buses are for the caller to draw again. */
 export function arrangeLaneWorkflow(
   workflow: Workflow,
