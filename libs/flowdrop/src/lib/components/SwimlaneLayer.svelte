@@ -147,34 +147,53 @@
     untrack(() => fd.workflow.adoptSwimlanes({ sizeOf: canvasCardSizes(fd, nodes) }));
   });
 
-  /** Every node's height as last measured, with the data it had then. */
-  const heights = new Map<string, { height: number; data: unknown }>();
-  let heightsLoad = -1;
+  /** Every node as last seen: its data and its measured height. */
+  const seen = new Map<string, { data: object; height?: number }>();
+  let seenLoad = -1;
+  /** Nodes that were just edited and may still be measured anew. */
+  const edited = new Map<string, symbol>();
+  /** Enough frames for a card to be drawn and measured after an edit. */
+  const FRAMES_TO_MEASURE = 5;
+
+  function afterFrames(count: number, run: () => void): void {
+    requestAnimationFrame(() => (count > 1 ? afterFrames(count - 1, run) : run()));
+  }
+
+  function noteEdit(id: string): void {
+    const edit = Symbol();
+    edited.set(id, edit);
+    afterFrames(FRAMES_TO_MEASURE, () => {
+      if (edited.get(id) === edit) edited.delete(id);
+    });
+  }
 
   // An edit can make a card larger where it is: a swap, or more ports by its
-  // settings. Its lane then grows. A new height with the old data is the view's.
+  // settings. Its lane then grows. Any other new height is the view's.
   $effect(() => {
     const { nodes } = workflow;
     const load = fd.workflow.loadGeneration;
-    // Told of new measures by this list.
-    const drawn = new Map(flow.nodes.map((node) => [node.id, node.measured?.height]));
     // Without lanes nothing is followed.
     if (untrack(() => sets.length) === 0) {
-      heightsLoad = -1;
+      seenLoad = -1;
       return;
     }
+    // Told of new measures by this list.
+    const drawn = new Map(flow.nodes.map((node) => [node.id, node.measured?.height]));
     // The first look at a load, or at new lanes, only notes what is there.
-    const first = heightsLoad !== load;
+    const first = seenLoad !== load;
     if (first && (!initialized.current || !nodes.every((node) => drawn.get(node.id)))) return;
-    if (first) heights.clear();
-    heightsLoad = load;
+    if (first) {
+      seen.clear();
+      edited.clear();
+    }
+    seenLoad = load;
     const larger: string[] = [];
     for (const { id, data } of nodes) {
-      const height = drawn.get(id);
-      const was = heights.get(id);
-      if (!height || was?.height === height) continue;
-      if (!first && (!was || (height > was.height && was.data !== data))) larger.push(id);
-      heights.set(id, { height, data });
+      const was = seen.get(id);
+      if (!first && was?.data !== data && !fd.workflow.isRestored(data)) noteEdit(id);
+      const height = drawn.get(id) || was?.height;
+      if (height && height > (was?.height ?? 0) && edited.has(id)) larger.push(id);
+      seen.set(id, { data, height });
     }
     if (larger.length === 0) return;
     untrack(() => {

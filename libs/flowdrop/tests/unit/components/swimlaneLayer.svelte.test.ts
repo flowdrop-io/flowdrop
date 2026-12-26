@@ -208,5 +208,68 @@ describe('SwimlaneLayer', () => {
       expect(size()).toBe(200);
       expect(fd.workflow.isDirty).toBe(false);
     });
+
+    const frames = async (count = 8) => {
+      for (let i = 0; i < count; i++) await new Promise((done) => requestAnimationFrame(done));
+      flushSync();
+    };
+    const rename = (label: string) => {
+      const { data } = fd.workflow.current!.nodes[0];
+      fd.workflow.updateNode('a', { data: { ...data, label } });
+      flushSync();
+    };
+    /** The view alone makes the card taller: a skin, a font. */
+    const redraw = () => {
+      flow.cardHeight = 400;
+      flushSync();
+    };
+    const step = (back: boolean) => {
+      if (back) fd.historyBindings.undo();
+      else fd.historyBindings.redo();
+      flushSync();
+    };
+
+    it('leaves the lane when the view makes it so a while after a rename', async () => {
+      show(one());
+      rename('Longer');
+      await frames();
+      redraw();
+      expect(size()).toBe(200);
+      step(true);
+      step(false);
+      expect(size()).toBe(200);
+    });
+
+    it('leaves the lane when the view makes it so after an undo of something else', async () => {
+      show(one());
+      fd.workflow.updateNode('a', { position: { x: 160, y: 60 } });
+      flushSync();
+      step(true);
+      redraw();
+      expect(size()).toBe(200);
+      expect(fd.workflow.isDirty).toBe(false);
+    });
+
+    it('grows the lane in the step that made it so and in each later one', () => {
+      show(one());
+      const { data } = fd.workflow.current!.nodes[0];
+      // Two commands in one task: nothing is measured in between.
+      fd.workflow.updateNode('a', { data: { ...data, label: 'Longer' } });
+      fd.workflow.updateNode('a', { position: { x: 160, y: 60 } });
+      flushSync();
+      redraw();
+      const grown = size();
+      expect(grown).toBeGreaterThanOrEqual(440);
+      step(true);
+      expect(size()).toBe(grown);
+      expect(fd.workflow.current!.nodes[0].data.label).toBe('Longer');
+      step(true);
+      expect(size()).toBe(200);
+      step(false);
+      expect(size()).toBe(grown);
+      step(false);
+      expect(size()).toBe(grown);
+      expect(fd.workflow.current!.nodes[0].position.x).toBe(160);
+    });
   });
 });

@@ -31,6 +31,7 @@ import { busId } from '../utils/bus/names.js';
 import { storedBuses } from '../utils/bus/read.js';
 import { reconcileBuses } from '../utils/bus/reconcile.js';
 import * as cards from '../utils/swimlanes/cards.js';
+import { cardSizes } from '../utils/swimlanes/sizes.js';
 import type { SizeOf } from '../utils/swimlanes/draft.js';
 import * as lanes from '../utils/swimlanes/edits.js';
 import { laneId, swimlanesId } from '../utils/swimlanes/names.js';
@@ -569,6 +570,17 @@ export class WorkflowStore {
     };
   }
 
+  /** Node data that undo or redo put back. */
+  readonly #restored = new WeakSet<object>();
+
+  /**
+   * Whether a node's data is as a restore from history left it, not an edit.
+   * @internal For the lane layer.
+   */
+  isRestored(data: object): boolean {
+    return this.#restored.has(data);
+  }
+
   /**
    * Set the restoring from history flag.
    *
@@ -725,6 +737,8 @@ export class WorkflowStore {
     this.#configEditKey = null;
     this.#restoringFromHistory = true;
     workflow = this.#setWorkflow(normalizeWorkflowMetadata(workflow));
+    // As the store holds them, so that they are the same objects later.
+    for (const node of this.#workflow?.nodes ?? []) this.#restored.add(node.data);
     // Decide clean/dirty before bumping, so the host sees one flip at most.
     const wasDirty = this.isDirty;
     const clean = this.#savedContent !== null && this.#contentKey(workflow) === this.#savedContent;
@@ -1314,13 +1328,37 @@ export class WorkflowStore {
   growSwimlanes(args: EditArgs<typeof cards.growLanes>): boolean {
     const current = this.#workflow;
     if (!current || this.#locked) return false;
+    if (this.#historyEnabled) this.#growInHistory(current, args);
     const next = cards.growLanes(current, args);
     if (next === current) return false;
-    const grown = this.#setWorkflow({ ...next, metadata: buildMetadata(next.metadata) });
-    if (this.#historyEnabled) this.#history.amend(grown);
+    this.#setWorkflow({ ...next, metadata: buildMetadata(next.metadata) });
     this.#bumpVersion();
     this.#notifyWorkflowChange('node_move');
     return true;
+  }
+
+  /**
+   * The lanes grow in every newest step that already has a card as it is now:
+   * the edit that changed it, and each one after.
+   */
+  #growInHistory(current: Workflow, { nodeIds, sizeOf }: EditArgs<typeof cards.growLanes>): void {
+    const dataOf = (workflow: Workflow) =>
+      new Map(workflow.nodes.map((node) => [node.id, node.data]));
+    const now = dataOf(current);
+    const texts = new Map(nodeIds.map((id) => [id, JSON.stringify(now.get(id))]));
+    this.#history.amendBack((state) => {
+      const then = dataOf(state);
+      const same = nodeIds.filter(
+        (id) => then.has(id) && JSON.stringify(then.get(id)) === texts.get(id)
+      );
+      if (same.length === 0) return null;
+      // A card that was removed since is not on the canvas to be measured.
+      const unmeasured = cardSizes(state.nodes);
+      return cards.growLanes(state, {
+        nodeIds: same,
+        sizeOf: (id) => (sizeOf(id).width ? sizeOf(id) : unmeasured(id))
+      });
+    });
   }
 
   /**

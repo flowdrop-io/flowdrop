@@ -171,14 +171,16 @@ export class HistoryService {
   }
 
   /**
-   * Rewrite the state of the last step, for what follows from that step a moment
-   * later. Nothing while a transaction is open: its commit takes the state as it
-   * then is.
+   * Rewrite the newest steps, for what follows from an edit a moment later:
+   * newest first, until `change` returns null.
    */
-  amend(workflow: Workflow): void {
-    const top = this.undoStack.at(-1);
-    if (this.inTransaction || !top) return;
-    top.snapshot = this.cloneWorkflow(workflow);
+  amendBack(change: (state: Workflow) => Workflow | null): void {
+    for (let index = this.undoStack.length - 1; index >= 0; index--) {
+      const entry = this.undoStack[index];
+      const next = change(entry.snapshot);
+      if (!next) break;
+      if (next !== entry.snapshot) entry.snapshot = this.cloneWorkflow(next);
+    }
     this.notifyChange();
   }
 
