@@ -7,6 +7,7 @@
 
 import type { Box } from '../../layout/arrange.js';
 import type { Workflow, WorkflowLane, WorkflowSwimlanes } from '../../types/index.js';
+import { followSets } from './buses.js';
 import { centreOf, laneAt, type LaneRef, type Point } from './geometry.js';
 import { ownNodes, readSwimlanes } from './read.js';
 import { putSwimlanes } from './write.js';
@@ -105,7 +106,8 @@ export function moveNode(draft: Draft, nodeId: string, dx: number, dy: number): 
 
 /**
  * The workflow with what the draft changed, or the workflow itself when that is
- * nothing. Edges stay, and a node that did not move is the same object.
+ * nothing. Edges stay, and a node that did not move is the same object. A bus
+ * on a set or lane that moved goes along.
  */
 export function commit(workflow: Workflow, draft: Draft): Workflow {
   let moved = false;
@@ -124,5 +126,5 @@ export function commit(workflow: Workflow, draft: Draft): Workflow {
       result = putSwimlanes(result, id, set);
     }
   }
-  return result;
+  return followSets(result, before, draft.sets);
 }

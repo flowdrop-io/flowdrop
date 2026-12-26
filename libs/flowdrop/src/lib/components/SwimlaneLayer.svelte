@@ -341,11 +341,13 @@
     press = null;
     preview = null;
     if (!done) return;
+    if (!done.refused) run(done.action, sizeOf);
+    // What the drag showed ends here, kept or not.
+    showSaved();
     if (done.refused) {
-      showSaved();
       say(msg.overlap);
       showInfo({ title: msg.overlap, body: msg.overlapBody });
-    } else run(done.action, sizeOf);
+    }
   }
 
   /** The set the pointer is over, with the strip below it where "+ Lane" is. */

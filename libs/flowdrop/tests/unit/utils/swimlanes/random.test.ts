@@ -18,11 +18,18 @@ import {
   resizeLane,
   resizeSwimlanes
 } from '$lib/utils/swimlanes/edits.js';
-import { centreOf, laneAt, overlaps, swimlanesBox } from '$lib/utils/swimlanes/geometry.js';
+import type { Box } from '$lib/layout/arrange.js';
+import {
+  centreOf,
+  laneAt,
+  laneBoxes,
+  overlaps,
+  swimlanesBox
+} from '$lib/utils/swimlanes/geometry.js';
 import { laneId, swimlanesId } from '$lib/utils/swimlanes/names.js';
 import { readSwimlanes } from '$lib/utils/swimlanes/read.js';
 import { reconcileSwimlanes } from '$lib/utils/swimlanes/reconcile.js';
-import type { Workflow, WorkflowSwimlanes } from '$lib/types/index.js';
+import type { BusPoint, Workflow, WorkflowSwimlanes } from '$lib/types/index.js';
 import { expectSafe, node, workflow } from './fixtures.js';
 
 /** Cards of different heights, by the number in their id. */
@@ -109,6 +116,54 @@ function checkAir(before: Workflow, after: Workflow): void {
 /** Whether the last edit moved a set by hand, which may go anywhere. */
 let byHand = false;
 
+/** Add a bus with a pin inside a lane, or across two, or reaching out of the set. */
+function addBus(document: Workflow, random: ReturnType<typeof seeded>, n: number): Workflow {
+  const sets = [...readSwimlanes(document).values()];
+  if (sets.length === 0) return document;
+  const one = random.pick(sets);
+  const box = random.pick([...laneBoxes(one).values()]);
+  const [x, y] = [box.left + 20, box.top + 20];
+  const end: BusPoint = random.pick([
+    [x + 40, y],
+    [x, box.bottom + 20],
+    [box.right + 60, y]
+  ]);
+  const bus = { label: 'Bus', path: [[x, y], end], pins: [{ for: 'n1', at: [x, y] }] };
+  const buses = { ...document.metadata!.buses, [`bus_${n}`]: bus };
+  return { ...document, metadata: { ...document.metadata!, buses: buses as never } };
+}
+
+const contains = (box: Box, [x, y]: BusPoint) =>
+  x >= box.left && x <= box.right && y >= box.top && y < box.bottom;
+
+/** A bus moves as one piece: with its lane, else its set, else not at all. */
+function checkBuses(before: Workflow, after: Workflow): void {
+  const [was, now] = [readSwimlanes(before), readSwimlanes(after)];
+  for (const [id, old] of Object.entries(before.metadata?.buses ?? {})) {
+    const bus = after.metadata!.buses![id];
+    const by = [bus.path[0][0] - old.path[0][0], bus.path[0][1] - old.path[0][1]];
+    const shifted = ([x, y]: BusPoint): BusPoint => [x + by[0], y + by[1]];
+    expect(bus.path, id).toEqual(old.path.map(shifted));
+    expect(bus.pins![0].at, id).toEqual(shifted(old.pins![0].at));
+    const home = [...was].find(([, one]) =>
+      old.path.every((point) => contains(swimlanesBox(one), point))
+    );
+    if (!home) {
+      expect(by, `${id} is on no set`).toEqual([0, 0]);
+      continue;
+    }
+    const [setId, one] = home;
+    const next = now.get(setId);
+    if (!next) continue;
+    const rows = [...laneBoxes(one)].find(([, box]) =>
+      old.path.every((point) => contains(box, point))
+    );
+    const lane = rows && next.lanes.length >= one.lanes.length ? rows : undefined;
+    const top = lane ? laneBoxes(next).get(lane[0])!.top - lane[1].top : next.at[1] - one.at[1];
+    expect(by, `${id} went along`).toEqual([next.at[0] - one.at[0], top]);
+  }
+}
+
 /** One random edit; many of them are refused, which is part of it. */
 function step(document: Workflow, random: ReturnType<typeof seeded>): Workflow {
   const { int, pick, next } = random;
@@ -179,10 +234,12 @@ describe('random edits', () => {
       );
       for (let i = 0; i < 200; i++) {
         byHand = false;
+        if (i % 7 === 0) document = addBus(document, random, i);
         const after = step(document, random);
         expectSafe(document, after);
         check(after);
         if (!byHand) checkAir(document, after);
+        checkBuses(document, after);
         document = after;
       }
       // A swapped node: the new one is as large, so it has the same number.

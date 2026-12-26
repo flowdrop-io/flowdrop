@@ -882,6 +882,14 @@
     });
   }
 
+  /** What a drag of the lanes shows before it is saved. */
+  let lanePreview = $state.raw<Workflow | null>(null);
+
+  function showLanes(workflow: Workflow): void {
+    showPositions(workflow);
+    lanePreview = workflow === fd.workflow.current ? null : workflow;
+  }
+
   /** Settle cards just put somewhere, already in the store; the caller pushes the history. */
   function settleCards(ids: string[], leadId: string, sizeOf: SizeOf = laneSizes()): void {
     if (swimlanes.length === 0) return;
@@ -2464,7 +2472,7 @@
                   tool !== 'bus' &&
                   tool !== 'lanes'}
                 grips={tool === 'move'}
-                onshow={showPositions}
+                onshow={showLanes}
               />
               {#if laneDrag}
                 <SwimlaneDrop
@@ -2476,7 +2484,7 @@
               {#if busesDrawn}
                 <BusLayer
                   bind:this={busLayer}
-                  workflow={fd.workflow.current}
+                  workflow={lanePreview ?? fd.workflow.current}
                   editable={canvasEditable &&
                     props.editorMode !== 'test' &&
                     tool !== 'bus' &&

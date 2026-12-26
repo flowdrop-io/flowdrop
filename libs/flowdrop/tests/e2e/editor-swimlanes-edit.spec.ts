@@ -24,7 +24,8 @@ import {
   sets,
   shape,
   title,
-  zoomOf
+  zoomOf,
+  onScreen
 } from './helpers/lane-helpers';
 import { setupEditorApiMocks } from './helpers/editor-helpers';
 
@@ -510,4 +511,38 @@ test.describe('the Lanes tool', () => {
     await expect(tool(page)).toHaveAttribute('aria-pressed', 'false');
     await expect(sets(page)).toHaveCount(2);
   });
+});
+
+test('a bus inside a set moves along, live, and one undo puts it back', async ({ page }) => {
+  await openLanes(page);
+  await page.getByRole('button', { name: 'Bus', exact: true }).click();
+  const from = await onScreen(page, 300, 230);
+  const to = await onScreen(page, 900, 230);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await page.mouse.up();
+  const bus = page.getByTestId('bus-path');
+  await expect(bus).toHaveCount(1);
+  const path = async () =>
+    Object.values(
+      ((await saved(page)).metadata as unknown as { buses: Record<string, { path: number[][] }> })
+        .buses
+    )[0].path;
+  const before = await path();
+  const shown = await box(bus);
+
+  await grab(page, await centre(title(page, 'Order handling')), 0, -100);
+  await expect.poll(async () => (await box(bus)).y).toBeLessThan(shown.y - 40);
+  await page.mouse.up();
+  expect(await path()).toEqual(before.map(([x, y]) => [x, y - 100]));
+
+  await title(page, 'Order handling').focus();
+  await page.keyboard.press('Shift+ArrowUp');
+  const byKey = await path();
+  expect(byKey[0][1]).toBeLessThan(before[0][1] - 100);
+
+  await undo(page);
+  await undo(page);
+  expect(await path()).toEqual(before);
 });

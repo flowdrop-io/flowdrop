@@ -170,6 +170,32 @@ describe('WorkflowStore: drawn lanes', () => {
     });
   });
 
+  it('takes the bus in a set along, and one undo puts it all back', () => {
+    const source = chat();
+    const buses = {
+      one: {
+        label: 'Bus',
+        path: [
+          [380, 100],
+          [500, 100]
+        ]
+      }
+    };
+    load({ ...source, metadata: { ...source.metadata!, buses: buses as never } });
+    const before = now();
+
+    store().moveSwimlanes({ setId: 's', sizeOf, by: { x: 0, y: 100 } });
+
+    expect(store().current!.metadata!.buses!.one.path).toEqual([
+      [380, 200],
+      [500, 200]
+    ]);
+    expect(entries()).toBe(2);
+    fd.historyBindings.undo();
+    expect(now()).toEqual(before);
+    expect(store().current!.metadata!.buses).toEqual(buses);
+  });
+
   describe('dropCards', () => {
     it('a drag is one step: move, join, grow and push', () => {
       load(chat());
