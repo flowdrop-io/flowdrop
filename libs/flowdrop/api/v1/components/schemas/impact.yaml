@@ -220,6 +220,14 @@ WorkflowCopyResponse:
             triggersSwitchedOff:
               type: boolean
               description: True when triggers carried over from the original start switched off.
+            warnings:
+              type: array
+              description: |
+                What the backend reports about the copy it has just written, for
+                example a step that will be refused at run time until approved.
+                Present only when there are warnings.
+              items:
+                $ref: './response.yaml#/SaveWarning'
 
 WorkflowRefusedResponse:
   type: object
