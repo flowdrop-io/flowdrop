@@ -171,6 +171,18 @@ export class HistoryService {
   }
 
   /**
+   * Rewrite the state of the last step, for what follows from that step a moment
+   * later. Nothing while a transaction is open: its commit takes the state as it
+   * then is.
+   */
+  amend(workflow: Workflow): void {
+    const top = this.undoStack.at(-1);
+    if (this.inTransaction || !top) return;
+    top.snapshot = this.cloneWorkflow(workflow);
+    this.notifyChange();
+  }
+
+  /**
    * Undo the last change
    *
    * Returns the previous workflow state, or null if at the beginning of history.

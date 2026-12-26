@@ -147,6 +147,41 @@
     untrack(() => fd.workflow.adoptSwimlanes({ sizeOf: canvasCardSizes(fd, nodes) }));
   });
 
+  /** Every node's height as last measured, with the data it had then. */
+  const heights = new Map<string, { height: number; data: unknown }>();
+  let heightsLoad = -1;
+
+  // An edit can make a card larger where it is: a swap, or more ports by its
+  // settings. Its lane then grows. A new height with the old data is the view's.
+  $effect(() => {
+    const { nodes } = workflow;
+    const load = fd.workflow.loadGeneration;
+    // Told of new measures by this list.
+    const drawn = new Map(flow.nodes.map((node) => [node.id, node.measured?.height]));
+    // Without lanes nothing is followed.
+    if (untrack(() => sets.length) === 0) {
+      heightsLoad = -1;
+      return;
+    }
+    // The first look at a load, or at new lanes, only notes what is there.
+    const first = heightsLoad !== load;
+    if (first && (!initialized.current || !nodes.every((node) => drawn.get(node.id)))) return;
+    if (first) heights.clear();
+    heightsLoad = load;
+    const larger: string[] = [];
+    for (const { id, data } of nodes) {
+      const height = drawn.get(id);
+      const was = heights.get(id);
+      if (!height || was?.height === height) continue;
+      if (!first && (!was || (height > was.height && was.data !== data))) larger.push(id);
+      heights.set(id, { height, data });
+    }
+    if (larger.length === 0) return;
+    untrack(() => {
+      if (fd.workflow.growSwimlanes({ nodeIds: larger, sizeOf: sizes() })) showSaved();
+    });
+  });
+
   const sizes = () => canvasCardSizes(fd, fd.workflow.current?.nodes ?? []);
   const setOf = (setId: string) => readSwimlanes(workflow).get(setId);
 

@@ -162,6 +162,21 @@ export function takeOutOfLanes(
 }
 
 /**
+ * Cards that became larger where they are: their lanes grow to hold them. No
+ * card changes lanes.
+ */
+export function growLanes(
+  workflow: Workflow,
+  args: { nodeIds: string[]; sizeOf: SizeOf }
+): Workflow {
+  const draft = draftOf(workflow, args.sizeOf);
+  const before = copyDraft(draft);
+  const touched = args.nodeIds.flatMap((id) => laneOf(draft, id)?.setId ?? []);
+  settle(draft, before, touched);
+  return commit(workflow, draft);
+}
+
+/**
  * On load, position wins over the lists: every card joins the lane its centre is
  * on, or leaves. No position or size changes.
  */

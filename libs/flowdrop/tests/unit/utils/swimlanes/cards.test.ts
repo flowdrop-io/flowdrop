@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   adoptPositions,
+  growLanes,
   dropCards,
   followSwimlaneSwap,
   putInLane,
@@ -177,5 +178,28 @@ describe('followSwimlaneSwap', () => {
     const document = chat();
     expect(run(followSwimlaneSwap, document, { from: 'l1', to: 'n' })).toBe(document);
     expect(run(followSwimlaneSwap, document, { from: 'a1', to: 'a1' })).toBe(document);
+  });
+});
+
+describe('growLanes', () => {
+  const tall = () => ({ width: 200, height: 300 });
+
+  it('grows the lane of a card that is now taller, and moves no card of that lane', () => {
+    const before = chat();
+    const after = growLanes(before, {
+      nodeIds: ['a1'],
+      sizeOf: (id) => (id === 'a1' ? tall() : sizeOf(id))
+    });
+    expect(sizes(after)![0]).toBeGreaterThanOrEqual(320);
+    expect(at(after, 'a1')).toEqual(at(before, 'a1'));
+    expect(lists(after)).toEqual(lists(before));
+    // The lane below moves down with its card.
+    expect(at(after, 'b1')![1]).toBeGreaterThan(at(before, 'b1')![1]);
+  });
+
+  it('is the workflow itself when everything fits, or the card is in no lane', () => {
+    const before = chat();
+    expect(growLanes(before, { nodeIds: ['a1'], sizeOf })).toBe(before);
+    expect(growLanes(before, { nodeIds: ['l1'], sizeOf: tall })).toBe(before);
   });
 });

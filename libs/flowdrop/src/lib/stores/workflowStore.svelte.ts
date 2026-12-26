@@ -1308,6 +1308,22 @@ export class WorkflowStore {
   }
 
   /**
+   * After an edit that made cards larger, once they are measured: their lanes
+   * grow, as part of that edit and of its undo step.
+   */
+  growSwimlanes(args: EditArgs<typeof cards.growLanes>): boolean {
+    const current = this.#workflow;
+    if (!current || this.#locked) return false;
+    const next = cards.growLanes(current, args);
+    if (next === current) return false;
+    const grown = this.#setWorkflow({ ...next, metadata: buildMetadata(next.metadata) });
+    if (this.#historyEnabled) this.#history.amend(grown);
+    this.#bumpVersion();
+    this.#notifyWorkflowChange('node_move');
+    return true;
+  }
+
+  /**
    * Once after a load, when the cards are measured: position wins over the lists.
    * Part of loading, not an edit: the workflow stays clean, undo starts from the
    * result and the host is not told. Refused once something was edited.
