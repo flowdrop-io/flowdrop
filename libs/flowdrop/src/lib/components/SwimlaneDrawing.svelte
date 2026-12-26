@@ -148,9 +148,10 @@
       ></div>
     {/if}
   </div>
-  {#each set.lanes as lane (lane.id)}
+  {#each set.lanes as lane, i (lane.id)}
     <div
       class="fd-swimlanes__lane"
+      class:fd-swimlanes__lane--last={i === set.lanes.length - 1}
       class:fd-swimlanes__lane--group={group}
       role="group"
       aria-label={msg.lane({ name: lane.label || msg.unnamedLane, count: lane.nodes.length })}
@@ -312,7 +313,7 @@
   }
 
   /* The fills keep inside the rounded corners of the border. */
-  .fd-swimlanes__lane:last-of-type {
+  .fd-swimlanes__lane--last {
     border-radius: 0 0 var(--fd-swimlane-radius) var(--fd-swimlane-radius);
   }
 
@@ -446,6 +447,21 @@
   .fd-swimlanes__add:focus-within {
     opacity: 1;
     pointer-events: auto;
+  }
+
+  /* At least 24 px on screen to press at, however far out the view is; unseen. */
+  .fd-swimlanes__add :global(button) {
+    position: relative;
+  }
+
+  .fd-swimlanes__add :global(button)::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 0;
+    width: 100%;
+    height: max(100%, calc(24 * var(--fd-swimlane-px) / var(--fd-swimlane-add-scale)));
+    transform: translateY(-50%);
   }
 
   /* The title gives way only while the button is there. */
