@@ -777,15 +777,14 @@
    * Called continuously during drag if proximity connect is enabled.
    * Uses port-to-port distance via the port coordinate store.
    */
-  function handleNodeDrag({
-    targetNode,
-    nodes: draggedNodes,
-    event
-  }: {
+  function handleNodeDrag(drag: {
     targetNode: WorkflowNodeType | null;
     nodes: WorkflowNodeType[];
     event: MouseEvent | TouchEvent;
   }): void {
+    // After a drag it gave up, xyflow may not tell the start of the next one.
+    if (!dragRunning) handleNodeDragStart(drag);
+    const { targetNode, nodes: draggedNodes, event } = drag;
     applyMagnet(draggedNodes, event);
     showLaneDrag(event);
     if (!getEditorSettings().proximityConnect || !targetNode || !canvasEditable) {
@@ -836,7 +835,15 @@
    * Still in 'dragging' state — sync effect suppressed.
    * Syncs final positions to store, pushes history, then transitions to idle.
    */
-  function handleNodeDragStop(): void {
+  function handleNodeDragStop({
+    targetNode,
+    nodes: draggedNodes
+  }: {
+    targetNode: WorkflowNodeType | null;
+    nodes: WorkflowNodeType[];
+  }): void {
+    // A drag that was never told as started has no record of its cards.
+    const unstarted = !dragRunning;
     dragRunning = false;
     portCoordNodeToUpdate = null;
 
@@ -866,7 +873,8 @@
 
     // Sync flowNodes/flowEdges → store
     syncFlowToStore();
-    endLaneDrag();
+    if (unstarted) settleDropped(targetNode, draggedNodes);
+    else endLaneDrag();
 
     // Push history AFTER the drag completed
     const storeValue = fd.workflow.current;
@@ -994,6 +1002,13 @@
     });
     if (!moved) return;
     sayLanes(drag.ids, drag.leadId, () => settleCards(drag.ids, drag.leadId, drag.sizeOf));
+  }
+
+  /** Settle the cards of a drop there is no drag record for. */
+  function settleDropped(target: WorkflowNodeType | null, dropped: WorkflowNodeType[]): void {
+    const ids = dropped.map((n) => n.id);
+    const leadId = target?.id ?? ids[0];
+    if (leadId) sayLanes(ids, leadId, () => settleCards(ids, leadId));
   }
 
   /** The lane that lists a node, by name. */

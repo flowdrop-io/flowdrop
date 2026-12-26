@@ -4,7 +4,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import {
   box,
   card,
@@ -74,13 +74,8 @@ test('an undo of something else during a drag leaves nothing behind after the dr
   expect(position(after, 'pick.1')).toEqual(position(before, 'pick.1'));
 });
 
-test('a second finger ends a card drag: nothing stays, nothing moved', async ({
-  page,
-  context
-}) => {
-  await openLanes(page);
-  const before = await saved(page);
-  const was = await box(card(page, 'take.1'));
+/** Drag a card and end the drag with a second finger. */
+async function giveUpByASecondFinger(page: Page, context: BrowserContext): Promise<void> {
   const touch = await context.newCDPSession(page);
   const from = await cardGrip(page, 'take.1');
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) =>
@@ -96,8 +91,41 @@ test('a second finger ends a card drag: nothing stays, nothing moved', async ({
   await send('touchStart', [[from.x, from.y + 120], second]);
   await send('touchMove', [[from.x, from.y + 140], second]);
   await send('touchEnd', []);
+}
+
+test('a second finger ends a card drag: nothing stays, nothing moved', async ({
+  page,
+  context
+}) => {
+  await openLanes(page);
+  const before = await saved(page);
+  const was = await box(card(page, 'take.1'));
+  await giveUpByASecondFinger(page, context);
 
   await expectNoDragLeft(page);
   await expect.poll(async () => (await box(card(page, 'take.1'))).y).toBeCloseTo(was.y, 0);
   expect(position(await saved(page), 'take.1')).toEqual(position(before, 'take.1'));
+});
+
+test('the drag after one that was given up moves the card to its new lane', async ({
+  page,
+  context
+}) => {
+  await openLanes(page);
+  await giveUpByASecondFinger(page, context);
+  await expectNoDragLeft(page);
+  await still(page);
+  // No sooner than a person could: the canvas ignores a press right after a drag.
+  await page.waitForTimeout(500);
+
+  await grab(page, await cardGrip(page, 'take.1'), 0, 220);
+  await expect(page.getByText(/^Into /)).toBeVisible();
+  const into = (await page.getByText(/^Into /).textContent())!.trim().slice('Into '.length);
+  await page.mouse.up();
+
+  await expectNoDragLeft(page);
+  const lane = Object.values((await saved(page)).metadata.swimlanes!)
+    .flatMap((set) => set.lanes)
+    .find((entry) => entry.nodes.includes('take.1'));
+  expect(lane?.label).toBe(into);
 });
