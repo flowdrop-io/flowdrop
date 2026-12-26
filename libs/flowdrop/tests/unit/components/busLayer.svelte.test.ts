@@ -45,6 +45,7 @@ class Flow {
   /** Nothing in hand: no wire dragged out of a port, none clicked. */
   connection = { inProgress: false };
   clickConnectStartHandle = null;
+  unselectNodesAndEdges(): void {}
 
   constructor(nodes: WorkflowNode[]) {
     for (const n of nodes) this.put(n, n.position);
@@ -322,5 +323,61 @@ describe('BusLayer', () => {
     expect(lit()).toEqual([]);
     vi.useRealTimers();
     unmount(follower);
+  });
+});
+
+describe('BusLayer, a name being typed', () => {
+  it('saves it when the lock arrives', () => {
+    unmount(layer!);
+    document.body.innerHTML = '';
+    fd.workflow.initialize(twoBuses());
+    layer = mount(BusLayer, {
+      target: document.body,
+      props: { workflow: fd.workflow.current!, follow, editable: true },
+      context: new Map([[FLOWDROP_INSTANCE_KEY, fd]])
+    });
+    flushSync();
+    document
+      .querySelector('[data-bus-name="one"]')!
+      .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    flushSync();
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((item) => item.textContent?.includes('Rename'))!
+      .click();
+    flushSync();
+    const field = document.querySelector<HTMLInputElement>('.fd-bus__name input, input')!;
+    field.value = 'Article fields';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+
+    fd.lock.set({ reasons: [{ kind: 'in_use', message: 'Used.' }], actions: [] });
+    flushSync();
+
+    const buses = fd.workflow.current!.metadata.buses as Record<string, { label?: string }>;
+    expect(JSON.stringify(buses)).toContain('Article fields');
+  });
+});
+
+describe('BusLayer, a right-click on a bus name', () => {
+  const rightClick = (): boolean => {
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    document.querySelector('[data-bus-name="one"]')!.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it('leaves the browser its menu when there is nothing to edit', () => {
+    expect(rightClick()).toBe(false);
+  });
+
+  it('takes it over on a canvas that can be edited', () => {
+    unmount(layer!);
+    document.body.innerHTML = '';
+    layer = mount(BusLayer, {
+      target: document.body,
+      props: { workflow: twoBuses(), follow, editable: true },
+      context: new Map([[FLOWDROP_INSTANCE_KEY, fd]])
+    });
+    flushSync();
+    expect(rightClick()).toBe(true);
   });
 });

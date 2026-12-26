@@ -307,3 +307,102 @@ describe('SwimlaneLayer', () => {
     });
   });
 });
+
+describe('SwimlaneLayer, a name being typed', () => {
+  const lock = { reasons: [{ kind: 'in_use', message: 'Used.' }], actions: [] };
+
+  for (const [what, laneId] of [
+    ['lane', 'l1'],
+    ['lane set', undefined]
+  ] as const) {
+    it(`saves the name of a ${what} when the lock arrives`, () => {
+      show(misplaced(), { editable: true });
+      (layer as unknown as { rename: (setId: string, laneId?: string) => void }).rename(
+        's1',
+        laneId
+      );
+      flushSync();
+      const field = document.querySelector<HTMLInputElement>(
+        '[data-testid="swimlane-name-input"]'
+      )!;
+      field.value = 'Sales';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      flushSync();
+
+      fd.lock.set(lock);
+      flushSync();
+
+      const saved = fd.workflow.current!.metadata.swimlanes as Record<
+        string,
+        { label?: string; lanes: { label?: string }[] }
+      >;
+      expect(laneId ? saved.s1.lanes[0].label : saved.s1.label).toBe('Sales');
+    });
+  }
+});
+
+describe('SwimlaneLayer, a drag whose release is lost', () => {
+  const pointer = (type: string, x: number, y: number, buttons: number) =>
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      buttons,
+      clientX: x,
+      clientY: y
+    });
+
+  function startDrag() {
+    const onshow = vi.fn();
+    const domNode = document.body.appendChild(document.createElement('div'));
+    const capture = vi.fn();
+    Object.assign(domNode, {
+      setPointerCapture: capture,
+      releasePointerCapture: vi.fn(),
+      hasPointerCapture: () => capture.mock.calls.length > 0
+    });
+    Object.assign(flow, { domNode, unselectNodesAndEdges: () => {} });
+    fd.workflow.initialize(misplaced());
+    layer = mount(SwimlaneLayer, {
+      target: domNode,
+      props: {
+        get workflow() {
+          return fd.workflow.current!;
+        },
+        editable: true,
+        onshow
+      },
+      context: new Map([[FLOWDROP_INSTANCE_KEY, fd]])
+    });
+    flushSync();
+    const saved = JSON.stringify(fd.workflow.current!.metadata.swimlanes);
+    const title = document.querySelector('[data-lane-part="s1"]')!;
+    title.dispatchEvent(pointer('pointerdown', 10, 10, 1));
+    window.dispatchEvent(pointer('pointermove', 90, 90, 1));
+    flushSync();
+    return { onshow, capture, saved };
+  }
+
+  it('holds the pointer once it drags, so the release reaches it', () => {
+    const { capture } = startDrag();
+    expect(capture).toHaveBeenCalledWith(1);
+  });
+
+  it('is called off by a move with no button down', () => {
+    const { onshow, saved } = startDrag();
+
+    window.dispatchEvent(pointer('pointermove', 200, 200, 0));
+    flushSync();
+    // The lanes are back where they are saved, and follow no more.
+    expect(onshow).toHaveBeenLastCalledWith(fd.workflow.current);
+    onshow.mockClear();
+    window.dispatchEvent(pointer('pointermove', 300, 300, 0));
+    window.dispatchEvent(pointer('pointerup', 300, 300, 0));
+    flushSync();
+
+    expect(onshow).not.toHaveBeenCalled();
+    expect(JSON.stringify(fd.workflow.current!.metadata.swimlanes)).toBe(saved);
+  });
+});

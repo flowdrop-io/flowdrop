@@ -777,6 +777,8 @@
     lanePreview = null;
     arrowMoved = false;
     if (machine.current === 'dragging') machine.send('STOP_DRAG');
+    // A card still being placed must not hold the sync off for the new workflow.
+    if (machine.current === 'dropping') machine.send('DROP_CANCELLED');
   }
   /** What xyflow last moved the cards by. */
   let lastDragEvent: MouseEvent | TouchEvent | null = null;
@@ -790,19 +792,23 @@
     if (!dragRunning || ('touches' in event && event.touches.length > 0)) return;
     // After xyflow's own handlers, which tell of an ordinary drop.
     setTimeout(() => {
-      if (!dragRunning) return;
-      dragRunning = false;
-      portCoordNodeToUpdate = null;
-      lastMagnet = null;
-      straightGuides = [];
-      laneDrag = null;
-      if (currentProximityCandidates.length > 0) {
-        flowEdges = ProximityConnectHelper.removePreviewEdges(flowEdges);
-        currentProximityCandidates = [];
-      }
-      showPositions(fd.workflow.current);
-      machine.send('STOP_DRAG');
+      if (dragRunning) giveUpDrag();
     });
+  }
+
+  /** End a drag with nothing saved: the cards show where they are. */
+  function giveUpDrag(): void {
+    dragRunning = false;
+    portCoordNodeToUpdate = null;
+    lastMagnet = null;
+    straightGuides = [];
+    laneDrag = null;
+    if (currentProximityCandidates.length > 0) {
+      flowEdges = ProximityConnectHelper.removePreviewEdges(flowEdges);
+      currentProximityCandidates = [];
+    }
+    showPositions(fd.workflow.current);
+    if (machine.current === 'dragging') machine.send('STOP_DRAG');
   }
 
   /** Guide lines along the wires a dragged node has snapped straight. */
@@ -928,6 +934,8 @@
     nodes: WorkflowNodeType[];
   }): void {
     if (deafToDrags) return showPositions(fd.workflow.current);
+    // Locked while the card was held: the store refuses the move.
+    if (fd.workflow.locked) return giveUpDrag();
     // A drag that was never told as started has no record of its cards.
     const unstarted = !dragRunning;
     dragRunning = false;
@@ -1171,6 +1179,24 @@
     arrowMoved = false;
     const storeValue = fd.workflow.current;
     if (storeValue) fd.workflow.pushHistory('Move node', storeValue);
+  }
+
+  // Undo and redo, from wherever they are asked, first give a held arrow's move
+  // its step: without it they would go back one step too far.
+  $effect(() => {
+    fd.historyBindings.setBeforeNavigateCallback(() => {
+      endArrowMove();
+      fd.workflow.finalizeNodeConfig();
+    });
+    return () =>
+      fd.historyBindings.setBeforeNavigateCallback(() => fd.workflow.finalizeNodeConfig());
+  });
+
+  // The Console undoes through the history itself, so the move also ends when
+  // the keyboard or the pointer goes elsewhere.
+  function endArrowMoveElsewhere(event: FocusEvent): void {
+    const target = event.target as Element | null;
+    if (!target?.closest?.('.svelte-flow__node, .svelte-flow__selection-wrapper')) endArrowMove();
   }
 
   /** Controls that have the arrow keys for themselves. */
@@ -1435,6 +1461,7 @@
     // off while a node is added (see its permissions), so every placement
     // goes through it, not only a sidebar drop.
     machine.send('START_DROP');
+    const load = fd.workflow.loadGeneration;
 
     const newNode = NodeOperationsHelper.createNodeFromDrop(nodeTypeData, position, flowNodes);
 
@@ -1456,8 +1483,11 @@
     const done = (async () => {
       await tick();
 
+      if (history) await settleNewCard(newNode.id);
+      // Another workflow was loaded meanwhile: this card and the `dropping`
+      // state are gone with the old one.
+      if (fd.workflow.loadGeneration !== load) return;
       if (history) {
-        await settleNewCard(newNode.id);
         const storeValue = fd.workflow.current;
         if (storeValue) {
           fd.workflow.pushHistory('Add node', storeValue);
@@ -1473,10 +1503,12 @@
   /** A new card joins the lane it landed on, once it is measured. */
   async function settleNewCard(id: string): Promise<void> {
     if (swimlanes.length === 0) return;
+    const load = fd.workflow.loadGeneration;
     for (let frame = 0; frame < 10 && fd.measureNode && !fd.measureNode(id); frame++) {
       await new Promise(requestAnimationFrame);
     }
-    settleCards([id], id);
+    // A workflow loaded meanwhile may have a card of the same id, which did not move.
+    if (fd.workflow.loadGeneration === load) settleCards([id], id);
   }
 
   /**
@@ -1598,8 +1630,10 @@
     flowNodes = flowNodes.map((n) => (n.id === id ? { ...n, data: { ...n.data, label } } : n));
     syncFlowToStore();
     if (outcome === 'add' && swimlanes.length > 0) {
+      const load = fd.workflow.loadGeneration;
       await tick();
       await settleNewCard(id);
+      if (fd.workflow.loadGeneration !== load) return;
     }
     const storeValue = fd.workflow.current;
     if (storeValue) {
@@ -2177,6 +2211,8 @@
   // store still accepts it. (A node's own label is saved by the caption's blur,
   // which the lock store triggers right after.)
   $effect(() => fd.lock.onBeforeLock(() => tagEdit && commitTagEdit()));
+  // So does a held arrow's move get its step, which a locked store would refuse.
+  $effect(() => fd.lock.onBeforeLock(endArrowMove));
 
   // A name being typed never outlives edit mode, its workflow, or its port (undo).
   $effect(() => {
@@ -2582,7 +2618,11 @@
   onkeydown={handleKeydown}
   onkeyup={endArrowMove}
   onblur={endArrowMove}
-  onpointerdowncapture={() => (deafToDrags = false)}
+  onfocusincapture={endArrowMoveElsewhere}
+  onpointerdowncapture={() => {
+    deafToDrags = false;
+    endArrowMove();
+  }}
   onmousedowncapture={() => (deafToDrags = false)}
   onmouseupcapture={releaseDrag}
   ontouchendcapture={releaseDrag}
