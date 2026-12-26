@@ -4728,6 +4728,7 @@ components:
         - id
         - label
         - size
+        - nodes
       additionalProperties: true
     WorkflowSwimlanes:
       type: object

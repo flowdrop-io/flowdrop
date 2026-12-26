@@ -123,3 +123,9 @@ describe('the fold text', () => {
     expect(used({ count: 2, problems: 0, duration: '' })).toBe('Used 2 tools');
   });
 });
+
+describe('tool verbs', () => {
+  it.each(['set_lanes', 'move_to_lane'])('%s has its own label', (tool) => {
+    expect(verbs).toHaveProperty(tool);
+  });
+});

@@ -283,7 +283,7 @@ describe('Workflow JSON Schema', () => {
       expect($defs.WorkflowSwimlanes.properties.lanes.items.$ref).toBe('#/$defs/WorkflowLane');
       expect($defs.WorkflowSwimlanes.properties.lanes.minItems).toBe(1);
       // a list that is empty may be left out on the way
-      expect($defs.WorkflowLane.required).toEqual(['id', 'label', 'size']);
+      expect($defs.WorkflowLane.required).toEqual(['id', 'label', 'size', 'nodes']);
       expect($defs.WorkflowSwimlanes.additionalProperties).toBe(true);
       expect($defs.WorkflowLane.additionalProperties).toBe(true);
     });

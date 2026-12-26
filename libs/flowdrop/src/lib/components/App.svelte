@@ -93,6 +93,8 @@
   import {
     globalSaveWorkflow,
     showCarriedSaveWarnings,
+    dismissSaveWarnings,
+    dismissStaleSaveWarnings,
     globalExportWorkflow,
     saveRefusal
   } from '$lib/services/globalSave.js';
@@ -667,6 +669,13 @@
   $effect(() => {
     fd.nodeTypes.set(nodes);
   });
+  // A notice about a saved workflow does not stay over another one, or
+  // behind an editor that is gone.
+  $effect(() => {
+    void fd.workflow.current;
+    untrack(() => dismissStaleSaveWarnings(fd));
+  });
+  onDestroy(() => dismissSaveWarnings(fd));
   // Warnings of a "Save as a copy" that loaded this page: shown when the copy is here.
   const loadedWorkflowId = $derived(fd.workflow.current?.id);
   $effect(() => {

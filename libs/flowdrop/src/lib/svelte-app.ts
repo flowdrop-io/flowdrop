@@ -63,7 +63,8 @@ import {
   globalSaveWorkflow,
   globalExportWorkflow,
   type GlobalSaveOptions,
-  type SaveRefusalOutcome
+  type SaveRefusalOutcome,
+  dismissSaveWarnings
 } from './services/globalSave.js';
 
 import type { NavbarAction, NavbarBranding } from './types/navbar.js';
@@ -531,6 +532,8 @@ function acquireInstance(instanceId?: string): { fd: FlowDropInstance; isDefault
  * behavior where module stores survived unmount and a later mount reused them.
  */
 function releaseInstance(fd: FlowDropInstance, isDefault: boolean): void {
+  // Toasts outlive the mount that showed them.
+  dismissSaveWarnings(fd);
   if (isDefault) {
     fd.workflow.setOnDirtyStateChange(null);
     fd.workflow.setOnWorkflowChange(null);
