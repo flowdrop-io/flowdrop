@@ -7,163 +7,85 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Upgrading (hosts).** Nothing has to change. What you will notice:
+
+- An editable canvas has a toolbox on its left edge (Move view, Select area, Bus, Lanes) and an Auto layout
+  button. `showToolbox: false` hides the toolbox.
+- The Assistant and WebMCP offer eight more tools: `bus_create`, `bus_put`, `bus_take_off`, `bus_plug`,
+  `bus_rename`, `bus_delete`, `set_lanes` and `move_to_lane`.
+- A backend that stores only the workflow members it knows must also keep `metadata.buses` and
+  `metadata.swimlanes`, or the drawings are gone after a reload. Nodes and edges are not affected. Ids contain no
+  dots and lists are lists, so Drupal configuration storage takes the data as it is.
+- `onWorkflowChange` reports a change of a drawing as `metadata`, or as `node_move` when nodes moved with it.
+- A host that replaces the nodes and the edges of a workflow does so in one call (`batchUpdate`). Emptying one
+  first also empties the lanes and buses.
+- `layout auto` and Tidy up give other results than in 2.20.0; see Changed.
+
 ### Added
 
+- **Drawn bus.** A path on the canvas that carries many wires. Drop an output on it to start a line, drop an input
+  on it to take a line, or plug it into a node with dynamic inputs to give the node one input per line. It is a
+  drawing, saved in `metadata.buses`: the workflow holds only ordinary edges, so nothing changes for an engine
+  that runs it. Deleting a bus, unplugging a node or taking a line off keeps the connections, as plain wires.
+  - Wires that are there already go on with "Put on bus". A button beside the zoom controls shows the plain wires.
+  - In the Console: `bus list`, `create`, `put`, `take`, `plug`, `rename` and `delete`.
+  - `NodeExtensions.bus.config` holds config values a node type wants set when a bus is first plugged into it.
+- **Drawn lanes (swimlanes).** Rows on the canvas that hold nodes, to show who or what a part of a workflow belongs
+  to. One lane without a name is a box around a group. They are a drawing too, saved in `metadata.swimlanes`: they
+  assign, order and approve nothing. Lanes grow with their nodes, a bus inside them moves along, and Tidy up and
+  Auto layout keep every node in its lane.
+  - In the Console: `lanes`, `lanes set`, `put`, `take`, `rename`, `remove` and `tidy`. `add_node` takes a `lane`.
+- Both can be drawn and changed with the keyboard alone, are one undo step per action, are kept in drafts and are
+  compared after a save conflict. Export to Agent Spec leaves them out, without a warning.
+- **Following a line.** Pointing at a wire lights every wire that leaves the same output, on every bus that
+  carries it, and fades the rest. A selected wire keeps its line until Esc. Also read only and in Test mode.
 - **Save warnings.** A backend may accept a save and still report `data.warnings` (`code`, `message`, optional
-  `locator` and `url`) on create and update. The editor lists them in a warning notice that stays until closed,
-  with each `url` as a link that opens in a new tab, and hands them to `onAfterSave` as an optional second
-  argument (`{ warnings }`). Backends that send no `warnings` behave as before.
-  - "Save as a copy" reads them from the copy's response too: the same notice, and `copy.warnings` for
-    `onSavedAsCopy`. A host that leaves the page takes the notice with it, so it should show them there.
-  - Without `onSavedAsCopy`, the editor carries the warnings across the page load to the copy (`sessionStorage`,
-    five minutes, needs the copy's `id`) and shows the notice once when the copy has loaded.
-  - The default `save` tool of a mount (WebMCP and the chat panel) answers with them in `data.warnings`.
-- **Following a line.** Pointing at any wire, plain or on a bus, lights every wire that leaves the same output,
-  on every bus that carries it, and fades the rest; a selected wire keeps its line until Esc. With or without a
-  bus, also read only and in Test mode.
-- Drawn lanes and the bus without a drag or sight: lanes can be drawn with two clicks, their menus size them
-  ("Taller", "Shorter", "Longer"), each menu is named after what it is for, names are read once, the bus name and
-  its lines button take a press over at least 24 px, and far out a focused lane still shows its name.
-- **Drawn bus.** A path on the canvas that carries many wires. Drop an output on it to start a line, drop an
-  input on it to take a line, plug it into a node with dynamic inputs to give the node one input per line.
-  It is a drawing: the workflow holds only ordinary port-to-port edges, so nothing changes for an engine that
-  runs the workflow, and an editor that does not know buses shows plain wires. All of it is saved in the bus,
-  which lists the wires it draws: drawing, changing or deleting a bus changes no edge.
-  - Taking a line adds a wire and removes none, as a plain connection does. The wires of an input that takes
-    two lines lie on each other: a click or right-click on them lists both.
-  - Clicking a port and then the bus connects them too. While the workflow has a bus, a click on the empty
-    canvas or a card puts the clicked port down.
-  - Plugging in uses what the node already has: a wire from a line's output into a dynamic input joins the
-    bus, and an unused input made for the line is wired again, before a new input is added.
-  - Drafts keep the buses, and comparing your version with the saved one after a save conflict shows when
-    they differ.
-  - Tidy up leaves the bus where it is and opens a lane for it between the columns, every card staying on its side.
-    "Tidy node" keeps the card off the bus too.
-  - `layout auto` draws every bus anew around the cards it placed: up and down between the columns, level over or
-    under the rows, whichever gives the shortest and clearest wires. Pins go with the old path. It is one undo step.
-  - Pointing at a wire of a bus follows its line: the output, its part of the bus and every input that takes it
-    stay lit and the rest fades. A click keeps it until Esc or a click on the empty canvas. It works on a
-    read-only canvas too.
-  - Wires leaving a bus end in an arrowhead, and every wire meets the bus at a slant that leans the way its data
-    runs, so a joint does not look like a crossing. Beside a card the wires to a level bus nest, each in its own
-    column, so they do not lie on or cross each other.
-  - Wires that are there already can go on too: right-click a wire (or press Shift+F10 on it) and choose
-    "Put on bus"; with several wires selected, all that can go on do, and the menu says how many stay and why.
-    "Take off the bus", on the menu of a wire at the bus or of a cable, makes plain wires of them again. It is
-    the same edge throughout. A wire is on one bus at a time: put on another, it leaves the first.
-  - The cable of a plugged-in node carries what plugging in gave it. A wire connected or put on the bus one by
-    one keeps its own way to the bus, also into a plugged-in node, so unplugging leaves it alone.
-  - A button beside the zoom controls switches the canvas between buses and the plain wires they stand for. It
-    changes the view only, also on a read-only canvas and in Test mode, and shows while the workflow has a bus.
-  - Ends and straight pieces can be moved, wire points pinned, the bus renamed or deleted (its wires stay).
-    Each action is one undo step.
-  - Everything works from the keyboard. With the Bus tool a cursor appears on the canvas: arrows move and
-    draw (Shift for bigger steps), Enter or Space places the start, Enter finishes, Esc cancels. A bus is one
-    tab stop whose description says which output goes to which input; Enter opens its menu, with "Reshape"
-    and "Wires". The port menu has "Put on bus" and "Take a line from bus", the node menu "Plug into bus".
-    Menu entries that are not available can be reached, so their reason is read out.
-  - Buses in the Console, the AI Assistant and WebMCP: `bus list`, `bus create ["<name>"] with <wire>, …`,
-    `bus put … on <bus>`, `bus take … off`, `bus plug <bus> into <node>`, `bus rename` and `bus delete` (tools
-    `bus_create`, `bus_put`, `bus_take_off`, `bus_plug`, `bus_rename`, `bus_delete`, and `inspect` with
-    "buses"). A wire is an output with all its wires (`node.1:out`) or one of them (`node.1:out>other.1:in`).
-    The command says what goes on a new bus and the editor finds its path. `list edges` and the workflow
-    state sent to the Assistant say which bus a wire is on, and `connect` says when the output is on a bus;
-    it does not put the new wire there.
-- **Drawn lanes (swimlanes).** Rows on the canvas that hold nodes, to show who or what a part of a workflow
-  belongs to. A set of lanes has a title and one or more named lanes; with one unnamed lane it is a plain box
-  around a group. It is a drawing: lanes assign, order and approve nothing, no edge and no node changes, and
-  an engine that runs the workflow does not see them. All of it is saved in `metadata.swimlanes`, where each
-  lane lists the nodes it holds.
-  - Pick **Lanes** in the toolbox and drag a box around the nodes. From the keyboard, arrows move a cursor,
-    Enter places a corner, arrows size the box and Enter finishes. A new set cannot lie on another.
-  - A node dragged onto a lane is in it, and one dragged off is not. The label at the pointer says which before
-    you let go. Lanes grow to hold their nodes, and push away what they would cover. The node menu has "Move to
-    lane" and "Take out of the lanes".
-  - Drag the title to move a set with its nodes, a lane name to reorder, a lower or right edge to resize. "+ Lane",
-    at the right end of the title bar, adds one. The menu renames, adds, moves, tidies and removes. Removing lanes keeps the nodes. Each action is
-    one undo step.
-  - From the keyboard: arrows move a focused title, Shift and arrows resize a focused lane, Alt and up or down
-    reorder it, F2 renames, Enter opens the menu, Delete removes. Changes are read out.
-  - A drawn bus moves with its lanes and nodes.
-  - Drafts keep the lanes, and comparing your version with the saved one after a save conflict shows when they
-    differ.
-- **Tidy up and `layout auto` keep nodes in their lanes.** Lanes are resized to fit, and what lies below a set
-  that got shorter moves up with it. "Tidy this lane" and "Tidy these lanes" arrange only those, and "Tidy node"
-  keeps a node in its lane. A lane also grows when a swap or new settings make a node in it taller.
-- **Lanes for agents.** New tools `set_lanes` (one set of lanes, described as a whole; the editor places the
-  nodes) and `move_to_lane`; `add_node` takes an optional `lane`, and `inspect` takes "lanes". The workflow
-  state sent to the Assistant lists the sets, their lanes and node ids, without sizes or places. Commands that
-  add or move nodes say when this changed a lane. With "AI Assistant layout changes" off, `set_lanes` and
-  `lanes tidy` are skipped.
-- **Lanes in the Console:** `lanes`, `lanes set "<set>" with "<lane>": <node>, …; …`, `lanes put … in <lane>`,
-  `lanes take … out`, `lanes rename`, `lanes remove` and `lanes tidy`.
-- **`Workflow.metadata.swimlanes`**, with the types `WorkflowSwimlanes` and `WorkflowLane`, in the JSON schema
-  and the OpenAPI description.
-- **Workflow store methods for lanes:** `addSwimlanes`, `addLane`, `removeLane`, `removeSwimlanes`,
-  `renameSwimlanes`, `renameLane`, `reorderLane`, `moveSwimlanes`, `resizeLane`, `resizeSwimlanes`, `putInLane`,
-  `takeOutOfLanes`, `dropCards`, `growSwimlanes` and `adoptSwimlanes`.
-
-  **Upgrading (hosts):** a host that does nothing sees a **Lanes** tool in the toolbox of an editable canvas
-  (`showToolbox: false` hides the toolbox) and the two new tools for the Assistant and WebMCP. Workflows without
-  lanes are saved, laid out and answered as before. A backend that stores only the workflow members it knows
-  must also keep `metadata.swimlanes`, or the lanes are gone after a reload; nodes and edges are not affected.
-  Export to Agent Spec leaves out lanes and drawn buses, without a warning.
-  A change to lanes is reported to the host as a `node_move`. Set and lane ids contain no dots and node lists
-  are lists, so Drupal configuration storage takes the data as it is.
-
-- **Auto layout button** beside Tidy up: `layout auto`, then the view fits the result. One undo step.
-- **Auto layout ends with a Tidy up,** from the button, the Console and the tools alike, with and without lanes,
-  still as one undo step, so a Tidy up right after it changes nothing. Over 120 nodes, and top to bottom, it is
-  left as before.
-- **Tidy up a selection.** With two or more nodes selected, the broom, Shift+S, Shift+Alt+T and "Tidy n nodes" arrange
-  those as a group; all others stay where they are. Console: `layout beautify only <nodeId> ...`; tools:
+  `locator` and `url`). The editor lists them in a notice that stays until closed, and hands them to `onAfterSave`
+  as a second argument (`{ warnings }`), to `onSavedAsCopy` as `copy.warnings`, and to the `onWarnings` option of
+  `globalSaveWorkflow`. The `save` tool answers with them in `data.warnings`. After "Save as a copy" without
+  `onSavedAsCopy` they are shown once the copy has loaded.
+- **Auto layout button** beside Tidy up. One undo step, then the view fits the result.
+- **Tidy up a selection.** With two or more nodes selected, the broom, Shift+S and Shift+Alt+T arrange those as a
+  group and leave the others where they are. Console: `layout beautify only <nodeId> ...`; tools:
   `beautify_layout` with `nodeIds`.
-- **Canvas toolbox** on the left edge of an editable canvas: Move view (the default, a plain drag pans and
-  Shift+drag selects, as before), Select area, Bus and Lanes. The `showToolbox` option of `mountFlowDropApp` and
-  `mountWorkflowEditor`, and the prop of the same name on `<App>` (default `true`), hides it.
-- **`Workflow.metadata.buses`**, with the types `WorkflowBus`, `WorkflowBusLine`, `WorkflowBusPlug`,
-  `WorkflowBusPin` and `BusPoint`.
-- **Workflow store methods for buses:** `addBus`, `reshapeBus`, `renameBus`, `removeBus`, `addBusLine`,
-  `takeBusLine`, `removeBusLine`, `plugBus`, `unplugBus`, `putWiresOnBus` and `takeWiresOffBus`.
-- **`NodeExtensions.bus.config`**: config values a node type wants set when a bus is first plugged into it
-  (for example an output mode that keeps the line names).
-
-  **Upgrading (hosts):** the toolbox appears by default. A backend that stores only the workflow members it
-  knows must also keep `metadata.buses`. Bus ids and line names contain no dots, and `plugs` and `pins` are
-  lists, so Drupal configuration storage takes the data as it is.
+- **Types:** `WorkflowBus`, `WorkflowBusLine`, `WorkflowBusPlug`, `WorkflowBusPin`, `BusPoint`, `WorkflowSwimlanes`
+  and `WorkflowLane`, also in the JSON schema and the OpenAPI description.
+- **Workflow store methods.** Buses: `addBus`, `reshapeBus`, `renameBus`, `removeBus`, `addBusLine`, `takeBusLine`,
+  `removeBusLine`, `plugBus`, `unplugBus`, `leaveOutBusLines`, `putWiresOnBus` and `takeWiresOffBus`. Lanes:
+  `addSwimlanes`, `addLane`, `removeLane`, `removeSwimlanes`, `renameSwimlanes`, `renameLane`, `reorderLane`,
+  `moveSwimlanes`, `resizeLane`, `resizeSwimlanes`, `putInLane` and `takeOutOfLanes`.
+- The details of a toast can hold a link: `{ text, link: { label, href } }`.
 
 ### Changed
 
-- In the Graphite skin, drawn lanes and the bus look like the rest of the editor: card-coloured title bars, quiet
-  lane tints, a light bus with a thin outline, and the accent colour for selection, drop targets and the tool
-  in use. Their lines have at least 3:1 contrast.
-- Graphite's plain data wires are one step darker in light mode, for 3:1 on the canvas.
+- **`layout auto` ends with a Tidy up,** still one undo step, up to 120 nodes and from left to right. It draws
+  every bus anew around the nodes, puts nodes without wires in rows under the flow, and lays separate flows out
+  one by one. Ports are reordered where that cuts crossings.
+- **Tidy up and `layout auto` count how far a wire runs,** so a node is no longer sent a page down to straighten one
+  wire. Tidy up leaves nodes without wires where they are.
+- Graphite's plain data wires are one step darker in light mode, for 3:1 contrast on the canvas.
 
 ### Fixed
 
-- In high contrast mode cards have a visible edge.
-- The wordmark's name is on the image itself, not on a plain element inside it.
-- The arrow keys on selected cards are an edit now: the move is saved, marked as unsaved and can be undone. It
-  only changed the canvas before. In Test mode the arrow keys move no card. This holds with the focus on
-  something inside a card too, and each move is said to screen readers.
-- A card drag that the canvas gives up (a second finger, an undo that removes the dragged card) leaves the
-  cards where they are saved.
-- **Tidy up and `layout auto` no longer scatter the cards.** Both count how far a wire runs, so a card is not sent a
-  page down to straighten one wire. Loose cards are not taken for the start of the flow: Tidy up leaves them in their
-  place, `layout auto` puts them in rows under it. Separate flows are laid out one by one, a note stays beside its
-  card and does not push cards away, and Tidy up after `layout auto` finds nothing to do.
+- **The arrow keys on selected nodes are an edit now:** the move is saved, marked as unsaved and can be undone. It
+  only changed the canvas before. They move no node in Test mode, together with Ctrl, Cmd or Alt, or from a
+  control in a node that uses them itself, such as a slider, a list or tabs. For other controls, the class `nokey`
+  on an element keeps its keys.
+- **Backspace no longer deletes wires that do not look selected.** A selected wire could stay selected unseen.
+- `beautify_layout` with an empty `nodeIds` is refused. It tidied the whole workflow.
 - `layout auto` puts every node that only feeds others on the left. It started from one of them and moved the
-  others past the last column, so their wires ran backwards. A horizontal layout is also tidied before it is
-  shown: rows line up, and ports are reordered where that cuts crossings.
+  others past the last column, so their wires ran backwards.
 - **The save and export helpers keep workflow metadata.** `WorkflowOperationsHelper.saveWorkflow` and
-  `exportWorkflow` rebuilt `metadata` from the schema version and the two dates, dropping every other member.
-  `WorkflowAdapter.importWorkflow` and the in-memory `updateWorkflow` of the storage service did the same
-  and now keep every member too. `updateWorkflow` takes a given `metadata` as the whole of it, so a removed
-  member stays removed; `author` and `tags` are kept when left out.
+  `exportWorkflow`, `WorkflowAdapter.importWorkflow` and the in-memory `updateWorkflow` of the storage service
+  dropped every member but the schema version and the two dates. `updateWorkflow` takes a given `metadata` as the
+  whole of it, so a removed member stays removed; `author` and `tags` are kept when left out.
 - **A node with wired dynamic inputs or outputs can be swapped from the canvas.** Confirming the swap did
-  nothing. The swap panel now lists the connections that cannot be kept, and says why when a swap is refused.
+  nothing. The panel now lists the connections that cannot be kept, and says why when a swap is refused.
 - **Swapping from the canvas keeps what follows a port without a wire,** such as an interface binding, as
-  swapping from the console does.
+  swapping from the Console does.
+- A node drag that the canvas gives up (a second finger, an undo that removes the dragged node) leaves the
+  nodes where they are saved.
+- In high contrast mode nodes have a visible edge.
 
 ## [2.20.0] - 2026-12-15
 
