@@ -25,7 +25,6 @@
   import Icon from '@iconify/svelte';
   import NodeConfigButton from './NodeConfigButton.svelte';
   import NodeProblemMark from './NodeProblemMark.svelte';
-  import { wiredHandleIds } from '../../utils/wiredHandles.js';
   import { getPortColorToken, getCategoryColorToken } from '$lib/utils/colors.js';
   import { getNodeIcon } from '../../utils/icons.js';
   import { computeShapeGeometry } from '../../utils/nodeGeometry.js';
@@ -306,7 +305,7 @@
   );
   const diameter = $derived(geometry.height);
   /** Handle ids with an edge on them: the zoom tiers hide the open ones. */
-  const wired = $derived(wiredHandleIds(fd.workflow.edges, props.id));
+  const wired = $derived(fd.workflow.wiredHandles(props.id));
   function arcX(y: number, direction: 'input' | 'output'): number {
     const r = diameter / 2;
     const inset = r - Math.sqrt(Math.max(r * r - (y - r) ** 2, 0));

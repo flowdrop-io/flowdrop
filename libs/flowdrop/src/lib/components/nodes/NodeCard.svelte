@@ -28,7 +28,6 @@
   import NodeTip from './NodeTip.svelte';
   import NodeProblemMark from './NodeProblemMark.svelte';
   import { getNodeProblem } from '../../utils/nodeProblem.js';
-  import { wiredHandleIds } from '../../utils/wiredHandles.js';
   import { getPortColorToken, getDataTypeConfig } from '../../utils/colors.js';
   import { portShape, SHAPE_GLYPH } from '../../utils/portShape.js';
   import type { NodeGeometry } from '../../utils/nodeGeometry.js';
@@ -110,7 +109,7 @@
   }
 
   /** Handle ids of this node's wired ports. */
-  const wiredHandles = $derived(wiredHandleIds(fd.workflow.edges, id));
+  const wiredHandles = $derived(fd.workflow.wiredHandles(id));
 
   /**
    * Whether a port is connected for display: wired by an edge, published on

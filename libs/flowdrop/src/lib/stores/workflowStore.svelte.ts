@@ -29,6 +29,7 @@ import {
 import * as bus from '../utils/bus/edits.js';
 import { busId } from '../utils/bus/names.js';
 import { storedBuses } from '../utils/bus/read.js';
+import { indexWiredHandles } from '../utils/wiredHandles.js';
 import { reconcileBuses } from '../utils/bus/reconcile.js';
 import * as cards from '../utils/swimlanes/cards.js';
 import { cardSizes } from '../utils/swimlanes/sizes.js';
@@ -49,6 +50,8 @@ type WorkflowMetadata = Workflow['metadata'];
  * Keys this library does not know (a host such as the Drupal module stores its
  * own, for example `orchestrator_settings`) are kept, so a save sends them back.
  */
+const NO_HANDLES: ReadonlySet<string> = new Set();
+
 function buildMetadata(
   existing?: Partial<WorkflowMetadata> & { version?: string },
   updates?: Partial<WorkflowMetadata>
@@ -242,6 +245,9 @@ export class WorkflowStore {
   #editVersion = $state<number>(0);
   #loadGeneration = 0;
 
+  /** Read once by all cards, so that each does not walk every edge for itself. */
+  #wiredHandles = $derived.by(() => indexWiredHandles(this.#workflow?.edges ?? []));
+
   /**
    * Edit version captured at the last successful save.
    * When #editVersion === #savedVersion, the workflow is clean.
@@ -388,6 +394,14 @@ export class WorkflowStore {
         updateNumber: 0
       }
     );
+  }
+
+  /**
+   * The handle ids of one node that have an edge on them.
+   * @internal For the node cards.
+   */
+  wiredHandles(nodeId: string): ReadonlySet<string> {
+    return this.#wiredHandles.get(nodeId) ?? NO_HANDLES;
   }
 
   /** The workflow format string. */

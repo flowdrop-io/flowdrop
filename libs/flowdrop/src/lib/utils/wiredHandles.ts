@@ -18,3 +18,20 @@ export function wiredHandleIds(
   }
   return set;
 }
+
+/** {@link wiredHandleIds} of every node with a wire, in one pass over the edges. */
+export function indexWiredHandles(
+  edges: Parameters<typeof wiredHandleIds>[0]
+): Map<string, Set<string>> {
+  const byNode = new Map<string, Set<string>>();
+  const add = (nodeId: string, handle: string) => {
+    const set = byNode.get(nodeId);
+    if (set) set.add(handle);
+    else byNode.set(nodeId, new Set([handle]));
+  };
+  for (const edge of edges) {
+    if (edge.sourceHandle) add(edge.source, edge.sourceHandle);
+    if (edge.targetHandle) add(edge.target, edge.targetHandle);
+  }
+  return byNode;
+}
