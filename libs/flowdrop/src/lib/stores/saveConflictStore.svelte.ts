@@ -9,7 +9,8 @@
  * @module stores/saveConflictStore
  */
 
-import type { Workflow } from '../types/index.js';
+import type { Workflow, WorkflowNode } from '../types/index.js';
+import type { SizeOf } from '../utils/swimlanes/draft.js';
 import type { Messages } from '../messages/index.js';
 import { compareWorkflows, type WorkflowComparison } from '../utils/workflowCompare.js';
 import { adoptPositions } from '../utils/swimlanes/cards.js';
@@ -18,14 +19,15 @@ import { cardSizes } from '../utils/swimlanes/sizes.js';
 import { apiToasts, dismissToast, showError } from '../services/toastService.js';
 import type { WorkflowStore } from './workflowStore.svelte.js';
 
+type SizesOf = (nodes: readonly WorkflowNode[]) => SizeOf;
+
 /**
  * The saved version with its lane lists as loading it would make them, so that
- * what loading corrects does not count as a difference. The cards are not on a
- * canvas, so their sizes are estimates.
+ * what loading corrects does not count as a difference.
  */
-function asLoaded(saved: Workflow): Workflow {
+function asLoaded(saved: Workflow, sizesOf: SizesOf): Workflow {
   const known = reconcileSwimlanes(saved);
-  return adoptPositions(known, { sizeOf: cardSizes(known.nodes) });
+  return adoptPositions(known, { sizeOf: sizesOf(known.nodes) });
 }
 
 /** What a refused save hands over. */
@@ -44,6 +46,8 @@ export interface SaveConflictDeps {
   /** Asks the Doctor to check the editor's workflow again. */
   schedule: () => void;
   messages: () => Messages;
+  /** The canvas's card sizes; without it they are estimates. */
+  sizesOf?: SizesOf;
 }
 
 const TOAST_ID = 'flowdrop:save-conflict';
@@ -163,7 +167,7 @@ export class SaveConflictStore {
       const loaded = await this.#load();
       if (!loaded || !mine) return;
       this.theirs = loaded;
-      this.comparison = compareWorkflows(mine, asLoaded(loaded));
+      this.comparison = compareWorkflows(mine, asLoaded(loaded, this.#deps.sizesOf ?? cardSizes));
     } finally {
       this.#busy = false;
     }

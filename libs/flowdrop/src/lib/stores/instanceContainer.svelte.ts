@@ -14,6 +14,7 @@
  * @module stores/instanceContainer
  */
 
+import { canvasCardSizes } from '../helpers/laneSizes.js';
 import { defaultMessages, type Messages } from '../messages/index.js';
 import type { NodeMetadata } from '../types/index.js';
 import type { HostHooks } from '../webmcp/types.js';
@@ -451,7 +452,8 @@ export function createFlowDropInstance(options: CreateInstanceOptions = {}): Flo
       workflow,
       loadWorkflow: (id) => api.client.loadWorkflow(id),
       schedule: () => doctor.schedule(),
-      messages: () => readMessages()
+      messages: () => readMessages(),
+      sizesOf: (nodes) => canvasCardSizes({ measureNode: measureNodeFn }, nodes)
     }),
     approvalGate: null,
     skinScope: null,

@@ -17,7 +17,11 @@ vi.mock('$lib/services/toastService.js', () => ({
   showError: vi.fn()
 }));
 
-function setup(loaded: () => Promise<unknown>, mine = createTestWorkflow({ id: 'wf-1' })) {
+function setup(
+  loaded: () => Promise<unknown>,
+  mine = createTestWorkflow({ id: 'wf-1' }),
+  sizesOf?: () => () => { width: number; height: number }
+) {
   const acknowledgeServer = vi.fn();
   const retry = vi.fn().mockResolvedValue(true);
   const loadWorkflow = vi.fn(loaded);
@@ -29,6 +33,7 @@ function setup(loaded: () => Promise<unknown>, mine = createTestWorkflow({ id: '
     },
     loadWorkflow,
     schedule: vi.fn(),
+    sizesOf,
     messages: () => defaultMessages
   } as never);
   return { store, acknowledgeServer, retry, loadWorkflow };
@@ -115,6 +120,23 @@ describe('SaveConflictStore compare', () => {
     // Saved with the card listed in the lane it does not lie on, and with a step
     // that is gone: loading put both right in ours.
     const { store } = setup(async () => doc(['gone'], ['n']), doc(['n'], []));
+    store.report({ currentRevision: '1', retry: vi.fn() });
+    await store.compare();
+    expect(store.comparison?.swimlanesChanged).toBe(false);
+  });
+
+  it('goes by the size the canvas has for a card', async () => {
+    // Low in lane A: a taller guess would put its middle in lane B.
+    const low = () => {
+      const workflow = doc(['n'], []);
+      workflow.nodes[0].position = { x: 100, y: 215 };
+      return workflow;
+    };
+    const { store } = setup(
+      async () => low(),
+      low(),
+      () => () => ({ width: 200, height: 20 })
+    );
     store.report({ currentRevision: '1', retry: vi.fn() });
     await store.compare();
     expect(store.comparison?.swimlanesChanged).toBe(false);
