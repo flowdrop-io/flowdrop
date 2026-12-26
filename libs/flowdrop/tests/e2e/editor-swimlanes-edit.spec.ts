@@ -40,6 +40,24 @@ test.beforeEach(async ({ page }, testInfo) => {
 const laneHint = (page: Page) => page.getByRole('tooltip', { name: /^(Into |Out of )/ });
 
 test.describe('cards', () => {
+  test('the card does not tell about itself while it is dragged', async ({ page }) => {
+    await openLanes(page);
+    const tip = page.getByRole('tooltip', { name: /Double-click to configure/ });
+    const grip = await cardGrip(page, 'take.1');
+    await page.mouse.move(grip.x, grip.y);
+    await expect(tip).toBeVisible();
+    await page.mouse.down();
+    await expect(tip).toHaveCount(0);
+    await page.mouse.up();
+
+    // Pressed before the tip has opened: it does not open during the drag.
+    await page.mouse.move(5, 5);
+    await grab(page, grip, 0, 200);
+    await page.waitForTimeout(600);
+    await expect(tip).toHaveCount(0);
+    await page.mouse.up();
+  });
+
   test('the lit lane stays quiet: a light fill and a thin outline', async ({ page }) => {
     await openLanes(page);
     await grab(page, await cardGrip(page, 'take.1'), 0, 400);

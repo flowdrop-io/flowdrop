@@ -235,8 +235,10 @@
     );
   }
 
-  function showNodeTip(event: Event): void {
+  function showNodeTip(event: MouseEvent): void {
     clearTimeout(tipTimer);
+    // A button is down: cards are being dragged, and the tip would hide them.
+    if (event.buttons) return;
     const anchor = (event.currentTarget as HTMLElement).getBoundingClientRect();
     tipTimer = setTimeout(() => {
       tip = {
@@ -264,6 +266,7 @@
   class:flowdrop-workflow-node--error={error}
   class:flowdrop-workflow-node--problem-error={problemSeverity === 'error'}
   ondblclick={onconfig}
+  onpointerdown={hideTip}
   onmouseup={() => {
     isHandleInteraction = false;
   }}
