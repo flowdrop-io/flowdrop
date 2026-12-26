@@ -928,3 +928,27 @@ describe('tidying around a drawn bus', () => {
     expect(gap(run(start(true), 'layout beautify').workflow)).toBe(60);
   });
 });
+
+describe('beautify_layout with an empty selection', () => {
+  it('is refused and moves nothing', () => {
+    const fd = createFlowDropInstance({ id: 'empty-selection' });
+    const node = (id: string, x: number) =>
+      ({
+        id,
+        type: 'universalNode',
+        position: { x, y: x },
+        data: { label: id, config: {}, metadata: { id: 'n', name: 'n', inputs: [], outputs: [] } }
+      }) as unknown as WorkflowNode;
+    fd.workflow.initialize({
+      id: 'w',
+      name: 'w',
+      nodes: [node('a.1', 3), node('b.1', 7)],
+      edges: []
+    } as unknown as Workflow);
+    const before = fd.workflow.current;
+    const context = createStoreCommandContext([], undefined, fd)!;
+    const result = executeCommand({ type: 'beautify_layout', nodeIds: [] }, context);
+    expect(result).toMatchObject({ ok: false, code: 'INVALID_ARGUMENT' });
+    expect(fd.workflow.current).toBe(before);
+  });
+});

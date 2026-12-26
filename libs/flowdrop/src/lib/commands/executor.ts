@@ -2113,7 +2113,11 @@ function executeSweepLayout(
   const dryRun = command.dryRun === true;
   const graph = layoutGraphOf(workflow, context);
   let only: Set<string> | undefined;
-  if (command.nodeIds?.length) {
+  // An empty selection is not the whole workflow.
+  if (command.nodeIds?.length === 0) {
+    return { ok: false, error: 'No nodes to tidy.', code: 'INVALID_ARGUMENT' };
+  }
+  if (command.nodeIds) {
     only = new Set();
     for (const id of command.nodeIds) {
       const node = resolveNode(id, workflow.nodes);

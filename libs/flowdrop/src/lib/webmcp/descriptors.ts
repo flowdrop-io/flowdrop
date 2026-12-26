@@ -548,7 +548,7 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
       nodeIds: {
         type: 'array',
         items: { type: 'string' },
-        description: 'Default: all.'
+        description: 'Default: all. Not empty.'
       },
       dryRun: {
         type: 'boolean',
