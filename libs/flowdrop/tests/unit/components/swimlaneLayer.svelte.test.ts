@@ -209,6 +209,27 @@ describe('SwimlaneLayer', () => {
       expect(fd.workflow.isDirty).toBe(false);
     });
 
+    it('takes a node put back as a new object, only moved, for no edit', () => {
+      show(one());
+      const current = fd.workflow.current!;
+      const [first] = current.nodes;
+      // As a canvas sync does: the same content in new objects, with its callbacks.
+      fd.workflow.updateWorkflow({
+        ...current,
+        nodes: [
+          {
+            ...first,
+            position: { x: 160, y: 60 },
+            data: { ...first.data, onConfigOpen: () => {} }
+          }
+        ]
+      });
+      flushSync();
+      flow.cardHeight = 400;
+      flushSync();
+      expect(size()).toBe(200);
+    });
+
     const frames = async (count = 8) => {
       for (let i = 0; i < count; i++) await new Promise((done) => requestAnimationFrame(done));
       flushSync();

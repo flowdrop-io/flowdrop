@@ -49,6 +49,7 @@
   import { getInstance } from '../stores/getInstance.svelte.js';
   import { ownNodes, readSwimlanes } from '../utils/swimlanes/read.js';
   import { canvasCardSizes } from '../helpers/laneSizes.js';
+  import { sameNodeData } from '../utils/unchangedNodes.js';
   import { swimlaneTags, TAG_HEIGHT } from '../utils/swimlanes/tags.js';
   import { m } from '../messages/index.js';
 
@@ -201,7 +202,9 @@
     const grown: string[] = [];
     for (const { id, data } of nodes) {
       const was = seen.get(id);
-      if (!first && was?.data !== data && !fd.workflow.isRestored(data)) noteEdit(id);
+      // By content: the store wraps a node anew when only its position changed.
+      const changed = !was || !sameNodeData(was.data, data);
+      if (!first && changed && !fd.workflow.isRestored(data)) noteEdit(id);
       const height = drawn.get(id) || was?.height;
       if (height && height > (was?.height ?? 0) && edited.has(id)) {
         larger.push(id);
