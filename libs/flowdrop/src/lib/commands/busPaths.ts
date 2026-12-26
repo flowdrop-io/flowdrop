@@ -7,7 +7,7 @@
 
 import type { BusPoint, Workflow } from '../types/index.js';
 import { fromWorkflow, type LayoutGraph } from '../layout/index.js';
-import { autoBusPath, parkedPath } from '../utils/bus/autoPath.js';
+import { autoBusPath, BUS_BUDGET, parkedPath } from '../utils/bus/autoPath.js';
 import { reshapeBus } from '../utils/bus/edits.js';
 import { edgeBus, readBuses } from '../utils/bus/read.js';
 import { busGeometry, busScenes, type BusCard } from '../utils/bus/scene.js';
@@ -66,11 +66,19 @@ export function redrawBuses(workflow: Workflow, context: CommandContext, only?: 
   const drawn = scenes.filter((scene) => only === undefined || scene.id === only);
   const taken = scenes.filter((scene) => !drawn.includes(scene)).map((scene) => scene.path);
   let result = workflow;
+  /** Work and wires still to come: each bus may use its share, and what the ones before it left. */
+  let left = BUS_BUDGET;
+  let wires = drawn.reduce((sum, { ends }) => sum + ends.length, 0);
   // The busiest first: the others find their way around it.
   for (const scene of drawn.sort((a, b) => b.ends.length - a.ends.length)) {
     const { ends, obstacles } = busGeometry(scene, workflow.nodes, card, card);
+    const share = Math.floor((left * scene.ends.length) / Math.max(1, wires));
+    const budget = { left: share };
     // A bus with nothing on it has no place of its own: it goes under the cards.
-    const path = autoBusPath(ends, obstacles, taken) ?? parkedPath(scene.path, obstacles, taken);
+    const path =
+      autoBusPath(ends, obstacles, taken, budget) ?? parkedPath(scene.path, obstacles, taken);
+    left -= share - Math.max(0, budget.left);
+    wires -= scene.ends.length;
     taken.push(path);
     result = reshapeBus(result, { busId: scene.id, path, pins: [] });
   }
