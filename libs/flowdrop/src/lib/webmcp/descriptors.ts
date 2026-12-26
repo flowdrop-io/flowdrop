@@ -322,8 +322,7 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
         },
         position: {
           ...position,
-          description:
-            'Optional canvas position; auto-placed when omitted. With lane: kept if it is in that lane, else the node is put in the lane and the result says so.'
+          description: 'Optional canvas position; auto-placed when omitted or outside lane.'
         },
         lane: { type: 'string', description: 'Lane to put it in, as for move_to_lane.' }
       },
