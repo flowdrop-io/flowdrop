@@ -587,3 +587,34 @@ describe('what set_lanes takes away', () => {
     expect(said(result)).not.toContain('Removed lane');
   });
 });
+
+describe('lanes without a label', () => {
+  const unnamed = () => {
+    const document = chat();
+    const set = (
+      document.metadata!.swimlanes as Record<string, { label: string; lanes: { label: string }[] }>
+    ).s;
+    set.label = '';
+    return { document, set };
+  };
+
+  it('go by the name the canvas shows, when one has it', () => {
+    const { document } = unnamed();
+    const view = open(document);
+    const result = view.run({ type: 'lanes_rename', target: 'Lanes', name: 'Order' });
+    expect(said(result)).toContain('Order');
+    expect(view.run({ type: 'move_to_lane', nodeIds: ['b.1'], lane: 'A' }).ok).toBe(true);
+  });
+
+  it('find a lone unnamed lane by "Lane", and name the ids when two read so', () => {
+    const { document, set } = unnamed();
+    set.lanes[1].label = '';
+    const view = open(document);
+    expect(view.run({ type: 'move_to_lane', nodeIds: ['a.1'], lane: 'Lane' }).ok).toBe(true);
+    set.lanes[0].label = '';
+    const both = open(document);
+    expect(said(both.run({ type: 'move_to_lane', nodeIds: ['a.1'], lane: 'Lane' }))).toContain(
+      'More than one lane is "Lane". Say which: s / a, s / b.'
+    );
+  });
+});

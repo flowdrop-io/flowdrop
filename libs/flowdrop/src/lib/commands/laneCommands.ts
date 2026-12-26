@@ -6,6 +6,7 @@
  * @module commands/laneCommands
  */
 
+import { defaultMessages } from '../messages/defaults.js';
 import type { Workflow, WorkflowNode, WorkflowSwimlanes } from '../types/index.js';
 import type { Box } from '../layout/arrange.js';
 import { tidyWithLanes } from '../layout/swimlanes.js';
@@ -40,7 +41,7 @@ import {
   SET_GAP,
   swimlanesBox
 } from '../utils/swimlanes/geometry.js';
-import { laneId, swimlanesId } from '../utils/swimlanes/names.js';
+import { laneId, swimlanesId, laneName } from '../utils/swimlanes/names.js';
 import { ownNodes, readSwimlanes, storedSwimlanes } from '../utils/swimlanes/read.js';
 import { settle } from '../utils/swimlanes/settle.js';
 import { layoutGraphOf } from './busPaths.js';
@@ -92,8 +93,12 @@ interface Lane {
   laneId: string;
   set: string;
   name: string;
+  /** What the canvas calls the lane and its set when they have no label. */
+  shown: { set: string; name: string };
   nodes: string[];
 }
+
+const shownSet = (set: WorkflowSwimlanes) => set.label || defaultMessages.swimlanes.unnamed;
 
 const lanesOf = (workflow: Workflow): Lane[] =>
   setsOf(workflow).flatMap(([setId, set]) =>
@@ -102,6 +107,10 @@ const lanesOf = (workflow: Workflow): Lane[] =>
       laneId: lane.id,
       set: setName(setId, set),
       name: nameOfLane(setId, set, lane),
+      shown: {
+        set: shownSet(set),
+        name: laneName(set, lane, defaultMessages.swimlanes)
+      },
       nodes: lane.nodes
     }))
   );
@@ -143,8 +152,10 @@ const known = (workflow: Workflow) => {
 /** The lane meant by a name, an id or `Set / Lane`. */
 function findLane(workflow: Workflow, wanted: string): Checked<Lane> {
   const all = lanesOf(workflow);
-  const isSet = (lane: Lane, set: string) => same(lane.set, set) || lane.setId === set.trim();
-  const isLane = (lane: Lane, name: string) => same(lane.name, name) || lane.laneId === name.trim();
+  const isSet = (lane: Lane, set: string) =>
+    same(lane.set, set) || lane.setId === set.trim() || same(lane.shown.set, set);
+  const isLane = (lane: Lane, name: string) =>
+    same(lane.name, name) || lane.laneId === name.trim() || same(lane.shown.name, name);
   let found = all.filter((lane) => same(lane.name, wanted));
   if (found.length === 0) found = all.filter((lane) => lane.laneId === wanted.trim());
   for (let at = wanted.indexOf('/'); found.length === 0 && at >= 0; ) {
@@ -152,6 +163,8 @@ function findLane(workflow: Workflow, wanted: string): Checked<Lane> {
     found = all.filter((lane) => isSet(lane, set) && isLane(lane, name));
     at = wanted.indexOf('/', at + 1);
   }
+  // Last, the name on the canvas of a lane that has none.
+  if (found.length === 0) found = all.filter((lane) => same(lane.shown.name, wanted));
   if (found.length === 1) return { ok: true, value: found[0] };
   if (found.length === 0) return no(`There is no lane "${wanted}". ${known(workflow)}`);
   // By name, unless two read the same: then by id.
@@ -163,11 +176,13 @@ function findLane(workflow: Workflow, wanted: string): Checked<Lane> {
   return no(`More than one lane is "${wanted}". Say which: ${listCapped(choices)}.`);
 }
 
-/** The sets of this name, else the one with this id. */
+/** The sets of this name, else the one with this id, else those shown under it. */
 function findSets(workflow: Workflow, wanted: string): [string, WorkflowSwimlanes][] {
   const all = setsOf(workflow);
   const named = all.filter(([id, set]) => same(setName(id, set), wanted));
-  return named.length ? named : all.filter(([id]) => id === wanted.trim());
+  if (named.length) return named;
+  const byId = all.filter(([id]) => id === wanted.trim());
+  return byId.length ? byId : all.filter(([, set]) => same(shownSet(set), wanted));
 }
 
 /** A set, or a lane: what `lanes rename`, `remove` and `tidy` name. */
