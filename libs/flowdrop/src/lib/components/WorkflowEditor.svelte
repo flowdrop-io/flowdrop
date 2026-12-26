@@ -792,19 +792,23 @@
     if (!dragRunning || ('touches' in event && event.touches.length > 0)) return;
     // After xyflow's own handlers, which tell of an ordinary drop.
     setTimeout(() => {
-      if (!dragRunning) return;
-      dragRunning = false;
-      portCoordNodeToUpdate = null;
-      lastMagnet = null;
-      straightGuides = [];
-      laneDrag = null;
-      if (currentProximityCandidates.length > 0) {
-        flowEdges = ProximityConnectHelper.removePreviewEdges(flowEdges);
-        currentProximityCandidates = [];
-      }
-      showPositions(fd.workflow.current);
-      machine.send('STOP_DRAG');
+      if (dragRunning) giveUpDrag();
     });
+  }
+
+  /** End a drag with nothing saved: the cards show where they are. */
+  function giveUpDrag(): void {
+    dragRunning = false;
+    portCoordNodeToUpdate = null;
+    lastMagnet = null;
+    straightGuides = [];
+    laneDrag = null;
+    if (currentProximityCandidates.length > 0) {
+      flowEdges = ProximityConnectHelper.removePreviewEdges(flowEdges);
+      currentProximityCandidates = [];
+    }
+    showPositions(fd.workflow.current);
+    if (machine.current === 'dragging') machine.send('STOP_DRAG');
   }
 
   /** Guide lines along the wires a dragged node has snapped straight. */
@@ -930,6 +934,8 @@
     nodes: WorkflowNodeType[];
   }): void {
     if (deafToDrags) return showPositions(fd.workflow.current);
+    // Locked while the card was held: the store refuses the move.
+    if (fd.workflow.locked) return giveUpDrag();
     // A drag that was never told as started has no record of its cards.
     const unstarted = !dragRunning;
     dragRunning = false;
@@ -2205,6 +2211,8 @@
   // store still accepts it. (A node's own label is saved by the caption's blur,
   // which the lock store triggers right after.)
   $effect(() => fd.lock.onBeforeLock(() => tagEdit && commitTagEdit()));
+  // So does a held arrow's move get its step, which a locked store would refuse.
+  $effect(() => fd.lock.onBeforeLock(endArrowMove));
 
   // A name being typed never outlives edit mode, its workflow, or its port (undo).
   $effect(() => {

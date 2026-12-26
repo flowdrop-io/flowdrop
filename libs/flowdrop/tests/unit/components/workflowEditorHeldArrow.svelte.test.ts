@@ -115,3 +115,22 @@ describe('WorkflowEditor, undo and redo while an arrow is held', () => {
     });
   }
 });
+
+describe('WorkflowEditor, a lock while an arrow is held', () => {
+  it('keeps the move as an undo step', async () => {
+    const { fd, moveAndHold, x } = await open('held-lock');
+    const { first, held } = await moveAndHold();
+
+    fd.lock.set({ reasons: [{ kind: 'in_use', message: 'Used.' }], actions: [] });
+    key('keyup', 'ArrowRight', window);
+    await settle();
+    fd.lock.clear();
+    await settle();
+
+    expect(x()).toBe(held);
+    fd.historyBindings.undo();
+    await settle();
+    expect(x()).toBe(first);
+    fd.destroy();
+  });
+});
