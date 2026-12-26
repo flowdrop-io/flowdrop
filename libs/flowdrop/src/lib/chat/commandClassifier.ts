@@ -20,6 +20,7 @@ const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set<Command['type']>([
   'info',
   'get_config',
   'inspect_node_layout',
+  'lanes_list',
   'bus_list',
   'interface_list',
   'ports_list',
@@ -33,7 +34,7 @@ const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set<Command['type']>([
  *
  * The read-only set is the listing and inspecting commands: the node, edge
  * and type lists, `describe_type`, `search_types`, `info`, `get_config`,
- * `inspect_node_layout`, `bus_list`, `interface_list`, `ports_list`, `workflow_get`,
+ * `inspect_node_layout`, `lanes_list`, `bus_list`, `interface_list`, `ports_list`, `workflow_get`,
  * `playground_get` and `help`. All other commands, including the view
  * commands, are considered mutating and return true.
  *
@@ -50,7 +51,7 @@ export function isMutatingCommand(commandType: string): boolean {
  * Viewport commands (`canvas fitview`, zoom, pan) are deliberately absent —
  * they only move the camera and leave the stored arrangement intact.
  */
-const LAYOUT_COMMANDS = new Set(['auto_layout', 'beautify_layout', 'beautify_node']);
+const LAYOUT_COMMANDS = new Set(['auto_layout', 'beautify_layout', 'beautify_node', 'lanes_tidy']);
 
 /**
  * Determine whether a DSL command type re-arranges existing node positions.

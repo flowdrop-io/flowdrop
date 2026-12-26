@@ -76,6 +76,13 @@ info <nodeId>                      — Get detailed node info (ports, config, co
 connect <nodeId>:<port> to <nodeId>:<port>         — Connect output port → input port.
 disconnect <nodeId>:<port> from <nodeId>:<port>     — Remove a specific connection.
 disconnect <nodeId>                                 — Remove ALL connections from a node.
+lanes                                               — List the drawn swimlanes with their nodes, and the nodes in no lane.
+lanes set "<set>" with "<lane>": <nodeId>, ...; "<lane>": <nodeId>, ... — Make or change one set of lanes, described as a whole; the editor places the nodes. Nodes not listed leave its lanes.
+lanes put <nodeId>[, <nodeId>...] in <lane>         — Move nodes to a lane (name, id or Set / Lane).
+lanes take <nodeId>[, <nodeId>...] out              — Take nodes out of the lanes.
+lanes rename <lane or set> to <name>                — Rename a lane or a set.
+lanes remove <lane or set>                          — Remove a lane or a set. The nodes stay.
+lanes tidy <lane or set>                            — Tidy up the nodes of a lane or a set.
 bus                                                 — List the drawn buses and what is on them.
 bus create ["<name>"] with <wire>[, <wire>...]      — Draw a bus that carries these existing wires. The editor finds its path. <wire> is <nodeId>:<port> (an output, all its wires) or <nodeId>:<port>><nodeId>:<port> (one wire).
 bus put <wire>[, <wire>...] on <bus>                — Put existing wires on a bus (its id or name). One on another bus moves.
@@ -84,6 +91,8 @@ bus plug <bus> into <nodeId>                        — Give a node with dynamic
 bus rename <bus> to <name>                          — Rename a bus.
 bus delete <bus>                                    — Remove a bus. Its wires stay.
 ```
+
+Lanes are a drawing: they do not assign, order or approve anything. Change them only when asked.
 
 ### Querying
 

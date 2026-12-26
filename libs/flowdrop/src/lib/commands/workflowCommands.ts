@@ -32,6 +32,14 @@ import {
   resolveNode,
   toShortId
 } from './helpers.js';
+import {
+  andThen,
+  describeLanes,
+  laneChanges,
+  settleCards,
+  writeLaneChange
+} from './laneCommands.js';
+import { hasLanes } from './laneLayout.js';
 import type {
   Command,
   CommandContext,
@@ -62,19 +70,29 @@ export function executeDuplicateNode(
       `${toShortId(source.id)} has no node type, so it cannot be duplicated.`
     );
   }
-  const { position } = node;
-  context.dispatch.addNode(node);
+  let { position } = node;
+  let lanes: DuplicateNodeResultData['lanes'];
+  let changes = '';
+  if (!hasLanes(workflow)) {
+    context.dispatch.addNode(node);
+  } else {
+    const added = { ...workflow, nodes: [...workflow.nodes, node] };
+    const next = settleCards(added, [node.id], context);
+    position = next.nodes.find((entry) => entry.id === node.id)!.position;
+    lanes = describeLanes(next);
+    changes = laneChanges(workflow, next);
+    if (next.metadata === added.metadata) context.dispatch.addNode({ ...node, position });
+    else writeLaneChange(context, workflow, next);
+  }
 
   const data: DuplicateNodeResultData = {
     nodeId: toShortId(node.id),
     sourceNodeId: toShortId(source.id),
-    position
+    position,
+    ...(lanes && { lanes })
   };
-  return {
-    ok: true,
-    message: `Duplicated ${data.sourceNodeId} as ${data.nodeId}. Its interface bindings and wires were not copied.`,
-    data
-  };
+  const said = `Duplicated ${data.sourceNodeId} as ${data.nodeId}. Its interface bindings and wires were not copied.`;
+  return { ok: true, message: andThen(said, changes), data };
 }
 
 // ============================================================================

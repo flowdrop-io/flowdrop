@@ -6,11 +6,13 @@
 
 import type { Workflow } from '../types/index.js';
 import { describeBuses } from '../commands/busCommands.js';
+import { describeLanes } from '../commands/laneCommands.js';
 import { edgeBus, readBuses } from '../utils/bus/read.js';
 
 export function assistantWorkflowState(workflow: Workflow) {
   const onBus = readBuses(workflow);
   const buses = describeBuses(workflow);
+  const lanes = describeLanes(workflow);
   return {
     nodes: workflow.nodes.map((n) => ({
       id: n.id,
@@ -27,6 +29,8 @@ export function assistantWorkflowState(workflow: Workflow) {
       ...edgeBus(e, onBus)
     })),
     // What the drawn buses carry; where they run is the editor's business.
-    ...(buses.length > 0 && { buses })
+    ...(buses.length > 0 && { buses }),
+    // Which steps belong together; no sizes or places.
+    ...(lanes && { lanes })
   };
 }

@@ -10,6 +10,8 @@
 import type { Command } from './types.js';
 
 type FieldKind =
+  | 'stringOrNull'
+  | 'lanes'
   | 'string'
   | 'number'
   | 'boolean'
@@ -57,7 +59,10 @@ const CHAT_EDITS: Record<
 
 /** One entry per command type, so a new command cannot be added without its rules. */
 const RULES: Record<Command['type'], FieldRules> = {
-  add_node: { required: { nodeTypeId: 'string' }, optional: { position: 'point' } },
+  add_node: {
+    required: { nodeTypeId: 'string' },
+    optional: { position: 'point', lane: 'string' }
+  },
   delete_node: { required: NODE_ID },
   rename_node: { required: { ...NODE_ID, label: 'string' } },
   set_config: {
@@ -126,6 +131,12 @@ const RULES: Record<Command['type'], FieldRules> = {
     required: { ...NODE_ID, port: 'string', position: 'number' },
     optional: { side: SIDE }
   },
+  lanes_list: {},
+  set_lanes: { required: { name: 'string', lanes: 'lanes' } },
+  move_to_lane: { required: { nodeIds: 'strings', lane: 'stringOrNull' } },
+  lanes_rename: { required: { target: 'string', name: 'string' } },
+  lanes_remove: { required: { target: 'string' } },
+  lanes_tidy: { required: { target: 'string' } },
   bus_list: {},
   bus_create: { required: { wires: 'strings' }, optional: { name: 'string' } },
   bus_put: { required: { bus: 'string', wires: 'strings' } },
@@ -181,6 +192,20 @@ function matches(value: unknown, kind: FieldKind): boolean {
       return (
         Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === 'string')
       );
+    case 'stringOrNull':
+      return value === null || typeof value === 'string';
+    case 'lanes':
+      return (
+        Array.isArray(value) &&
+        value.every((lane) => {
+          const entry = lane as { name?: unknown; nodes?: unknown } | null;
+          return (
+            typeof entry?.name === 'string' &&
+            Array.isArray(entry.nodes) &&
+            entry.nodes.every((node) => typeof node === 'string')
+          );
+        })
+      );
     case 'target': {
       if (value === null) return true;
       const target = value as { nodeId?: unknown; port?: unknown } | undefined;
@@ -209,6 +234,8 @@ function describe(kind: FieldKind): string {
   if (Array.isArray(kind)) return `one of ${kind.map((k) => `"${k}"`).join(', ')}`;
   if (kind === 'strings') return 'a non-empty list of strings';
   if (kind === 'point') return 'an { x, y } object of numbers';
+  if (kind === 'stringOrNull') return 'a string or null';
+  if (kind === 'lanes') return 'a list of { name, nodes } lanes';
   if (kind === 'target') return 'a { nodeId, port } object or null';
   if (kind === 'chatEdit')
     return 'a chat edit object (kind input, limit, reply, sub_replies, off or move_turns) with its fields';

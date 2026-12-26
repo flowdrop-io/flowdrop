@@ -96,6 +96,19 @@ function wireList(raw: string): string[] {
     .filter(Boolean);
 }
 
+const nodeList = (raw: string): string[] => raw.split(/[\s,]+/).filter(Boolean);
+
+/** A lane or set as typed: each part of `Set / Lane` may be quoted. */
+const laneRef = (raw: string): string => raw.split(' / ').map(unquote).join(' / ');
+
+/** `"<lane>": node, node; "<lane>": node`, as the pattern of `lanes set` accepts it. */
+function laneList(raw: string): { name: string; nodes: string[] }[] {
+  return [...raw.matchAll(/\s*("[^"]*"|[^:;"]+):([^;]*);?/g)].map((part) => ({
+    name: unquote(part[1]),
+    nodes: nodeList(part[2])
+  }));
+}
+
 /** A free-text value: `"…"` is JSON-unquoted (so `""` is empty), anything else is verbatim. */
 function textValue(raw: string | undefined): string {
   const value = (raw ?? '').trim();
@@ -356,6 +369,42 @@ const rules: ParserRule[] = [
       ...(/--dry-run/i.test(m[2]) ? { dryRun: true } : {}),
       ...gapFlags(m[2])
     })
+  },
+  // lanes [list]
+  {
+    pattern: /^lanes(?:\s+list)?$/i,
+    parse: () => ({ type: 'lanes_list' })
+  },
+  // lanes set "<set>" with "<lane>": <node>, <node>; "<lane>": <node>
+  {
+    pattern:
+      /^lanes\s+set\s+("[^"]*"|\S+)\s+with\s+((?:\s*(?:"[^"]*"|[^:;"]+):[^;]*)(?:;\s*(?:"[^"]*"|[^:;"]+):[^;]*)*;?)$/i,
+    parse: (m) => ({ type: 'set_lanes', name: unquote(m[1]), lanes: laneList(m[2]) })
+  },
+  // lanes put <node>[, <node>...] in <lane>
+  {
+    pattern: /^lanes\s+put\s+(\S.*?)\s+in\s+(\S.*)$/i,
+    parse: (m) => ({ type: 'move_to_lane', nodeIds: nodeList(m[1]), lane: laneRef(m[2]) })
+  },
+  // lanes take <node>[, <node>...] out
+  {
+    pattern: /^lanes\s+take\s+(\S.*?)\s+out$/i,
+    parse: (m) => ({ type: 'move_to_lane', nodeIds: nodeList(m[1]), lane: null })
+  },
+  // lanes rename <lane or set> to <name>
+  {
+    pattern: /^lanes\s+rename\s+(".*?"|\S.*?)\s+to\s+(\S.*)$/i,
+    parse: (m) => ({ type: 'lanes_rename', target: laneRef(m[1]), name: unquote(m[2]) })
+  },
+  // lanes remove <lane or set>
+  {
+    pattern: /^lanes\s+remove\s+(\S.*)$/i,
+    parse: (m) => ({ type: 'lanes_remove', target: laneRef(m[1]) })
+  },
+  // lanes tidy <lane or set>
+  {
+    pattern: /^lanes\s+tidy\s+(\S.*)$/i,
+    parse: (m) => ({ type: 'lanes_tidy', target: laneRef(m[1]) })
   },
   // bus [list]
   {
@@ -742,6 +791,7 @@ export function parseCommand(input: string): ParseResult {
     'move',
     'layout',
     'canvas',
+    'lanes',
     'bus',
     'interface',
     'ports',

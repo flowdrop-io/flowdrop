@@ -142,6 +142,8 @@ describe('toToolDefinitions', () => {
         "beautify_layout",
         "inspect_node_layout (ro)",
         "beautify_node",
+        "set_lanes",
+        "move_to_lane",
         "bus_create",
         "bus_put",
         "bus_take_off",
@@ -189,7 +191,8 @@ describe('toToolDefinitions', () => {
     // duplicate, workflow, playground) took it to about 25 kB, and folding the
     // reads into `inspect` and dropping the Console-only tools brought it back
     // under 24 kB on 2026-11-18. The bus tools took it to about 25.5 kB on
-    // 2026-12-25. A jump past 26 kB means a schema grew and the
+    // 2026-12-25; the lane tools to about 25.9 kB, with shorter descriptions, on
+    // 2026-12-26. A jump past 26 kB means a schema grew and the
     // plan's "hash it client-side" fallback (§5) is due.
     expect(bytes).toBeGreaterThan(8_000);
     expect(bytes).toBeLessThan(26_000);

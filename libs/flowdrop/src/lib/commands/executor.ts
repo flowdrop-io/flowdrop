@@ -51,6 +51,23 @@ import {
   leavesRoom,
   tidyLaneWorkflow
 } from './laneLayout.js';
+import {
+  andThen,
+  clearOfLanes,
+  describeLanes,
+  executeLanesList,
+  executeLanesRemove,
+  executeLanesRename,
+  executeMoveToLane,
+  executeSetLanes,
+  laneChanges,
+  laneForNewCard,
+  laneSizes,
+  settleCards,
+  tidyTarget,
+  writeLaneChange
+} from './laneCommands.js';
+import { putInLane } from '../utils/swimlanes/cards.js';
 import type { LayoutCard, LayoutMetrics, LayoutOptions, SweepResult } from '../layout/index.js';
 import type { ConfigProperty, ConfigSchema, Branch, DynamicPort } from '../types/index.js';
 import type {
@@ -239,7 +256,12 @@ function executeAddNode(
     };
   }
 
-  const position = command.position ?? computeAutoPosition(workflow.nodes);
+  const lanes = hasLanes(workflow);
+  // The lane is looked up first, so a wrong name adds nothing.
+  const lane = command.lane === undefined ? undefined : laneForNewCard(workflow, command.lane);
+  if (lane && !lane.ok) return lane.result;
+
+  let position = command.position ?? computeAutoPosition(workflow.nodes);
   const nodeId = generateNodeId(metadata.node_type_id, workflow.nodes);
   const config = extractConfigDefaults(metadata.configSchema);
 
@@ -255,21 +277,40 @@ function executeAddNode(
     }
   };
 
-  context.dispatch.addNode(node);
-
   const shortId = toShortId(nodeId);
+  let said = `Added ${metadata.name} as ${shortId}`;
+  let described: AddNodeResultData['lanes'];
+  if (!lanes) {
+    context.dispatch.addNode(node);
+  } else {
+    if (!command.position && !lane) node.position = clearOfLanes(workflow, node, context);
+    const added = { ...workflow, nodes: [...workflow.nodes, node] };
+    const next = lane
+      ? putInLane(added, {
+          nodeIds: [nodeId],
+          setId: lane.value.setId,
+          laneId: lane.value.laneId,
+          sizeOf: laneSizes(added, context)
+        })
+      : settleCards(added, [nodeId], context);
+    position = next.nodes.find((entry) => entry.id === nodeId)!.position;
+    described = describeLanes(next);
+    const changes = laneChanges(workflow, next);
+    said = andThen(said, changes || 'It is in no lane.');
+    // Lanes that did not change leave one new node, added as any other.
+    if (next.metadata === added.metadata) context.dispatch.addNode({ ...node, position });
+    else writeLaneChange(context, workflow, next);
+  }
+
   const resultData: AddNodeResultData = {
     nodeId: shortId,
     type: command.nodeTypeId,
     label: metadata.name,
-    position
+    position,
+    ...(described && { lanes: described })
   };
 
-  return {
-    ok: true,
-    message: `Added ${metadata.name} as ${shortId}`,
-    data: resultData
-  };
+  return { ok: true, message: said, data: resultData };
 }
 
 function executeDeleteNode(
@@ -1146,6 +1187,42 @@ export const COMMAND_HELP: Array<{
       'Copy a node with its config, offset by two grid cells; wires and interface bindings are not copied'
   },
   {
+    name: 'lanes',
+    syntax: 'lanes [list]',
+    description: 'List the drawn lanes with their nodes, and the nodes in no lane'
+  },
+  {
+    name: 'lanes',
+    syntax: 'lanes set "<set>" with "<lane>": <nodeId>, <nodeId>; "<lane>": <nodeId>',
+    description:
+      'Make or change one set of lanes, described as a whole; the editor places the nodes. Nodes not listed leave its lanes. Lanes are a drawing: they do not assign, order or approve anything'
+  },
+  {
+    name: 'lanes',
+    syntax: 'lanes put <nodeId>[, <nodeId>...] in <lane>',
+    description: 'Move nodes to a lane, given by name, id or Set / Lane'
+  },
+  {
+    name: 'lanes',
+    syntax: 'lanes take <nodeId>[, <nodeId>...] out',
+    description: 'Take nodes out of the lanes'
+  },
+  {
+    name: 'lanes',
+    syntax: 'lanes rename <lane or set> to <name>',
+    description: 'Rename a lane or a set'
+  },
+  {
+    name: 'lanes',
+    syntax: 'lanes remove <lane or set>',
+    description: 'Remove a lane or a set; the nodes stay'
+  },
+  {
+    name: 'lanes',
+    syntax: 'lanes tidy <lane or set>',
+    description: 'Tidy up the nodes of a lane or a set, which shrinks to fit them'
+  },
+  {
     name: 'bus',
     syntax: 'bus [list]',
     description: 'List the drawn buses with the outputs on them and the inputs that take them'
@@ -1597,6 +1674,9 @@ function executeSwapNode(
     configReset: preview.configReset
   };
 
+  const after = context.getWorkflow() ?? workflow;
+  if (hasLanes(workflow)) resultData.lanes = describeLanes(after);
+
   // Cap the inline list — a badly mismatched swap can drop dozens of edges,
   // and the full list is always available in resultData.droppedEdgeDetails
   const MAX_NAMED_DROPPED_EDGES = 5;
@@ -1611,7 +1691,10 @@ function executeSwapNode(
 
   return {
     ok: true,
-    message: `Swapped ${toShortId(node.id)} → ${toShortId(preview.newNodeId)} (${command.newTypeId})${droppedMsg}`,
+    message: andThen(
+      `Swapped ${toShortId(node.id)} → ${toShortId(preview.newNodeId)} (${command.newTypeId})${droppedMsg}`,
+      hasLanes(workflow) ? laneChanges(workflow, after) : ''
+    ),
     data: resultData
   };
 }
@@ -1634,13 +1717,27 @@ function executeMoveNode(
     };
   }
 
-  context.dispatch.updateNode(node.id, {
-    position: command.position
-  });
+  const to = `Moved ${toShortId(node.id)} to`;
+  if (!hasLanes(workflow)) {
+    context.dispatch.updateNode(node.id, { position: command.position });
+    return { ok: true, message: `${to} (${command.position.x}, ${command.position.y})` };
+  }
 
+  // With lanes a moved card settles like a dropped one.
+  const moved = {
+    ...workflow,
+    nodes: workflow.nodes.map((entry) =>
+      entry.id === node.id ? { ...entry, position: command.position } : entry
+    )
+  };
+  const next = settleCards(moved, [node.id], context);
+  const { x, y } = next.nodes.find((entry) => entry.id === node.id)!.position;
+  writeLaneChange(context, workflow, next);
+  const described = describeLanes(next)!;
   return {
     ok: true,
-    message: `Moved ${toShortId(node.id)} to (${command.position.x}, ${command.position.y})`
+    message: andThen(`${to} (${x}, ${y})`, laneChanges(workflow, next)),
+    data: { lanes: described }
   };
 }
 
@@ -1778,25 +1875,12 @@ function executeLaneAutoLayout(
     gapX: Math.max(gapX, busGap)
   });
   const drawn = redrawBuses(next, context);
-  dispatchLanes(context, workflow, drawn);
+  writeLaneChange(context, workflow, drawn);
   const also = resized ? ', lanes changed size' : '';
   return {
     ok: true,
     message: `Auto-layout applied to ${workflow.nodes.length} nodes (horizontal)${also}`
   };
-}
-
-/** Cards, lanes and buses that changed, as one undo step. */
-function dispatchLanes(context: CommandContext, before: Workflow, after: Workflow): void {
-  const { swimlanes, buses } = after.metadata ?? {};
-  const metadata = {
-    ...(swimlanes !== before.metadata?.swimlanes && { swimlanes }),
-    ...(buses !== before.metadata?.buses && { buses })
-  };
-  context.dispatch.batchUpdate({
-    nodes: after.nodes,
-    ...(Object.keys(metadata).length > 0 && { metadata })
-  });
 }
 
 /** Write the new places, and the buses drawn anew for them, as one undo step. */
@@ -2061,7 +2145,7 @@ function executeSweepLayout(
     };
     const lines = formatLaneTidy(workflow, found, dryRun);
     const message = shortenLayoutIds(lines, workflow.nodes);
-    if (!dryRun && found.changed) dispatchLanes(context, workflow, found.next);
+    if (!dryRun && found.changed) writeLaneChange(context, workflow, found.next);
     return { ok: true, message, data };
   }
   const result = tidyGraph(graph, layout.options, only);
@@ -2229,6 +2313,25 @@ export function executeCommand(command: Command, context: CommandContext): Comma
       return executeCanvasPanTo(command, context);
     case 'canvas_reset_view':
       return executeCanvasResetView(context);
+    case 'lanes_list':
+      return executeLanesList(context);
+    case 'move_to_lane':
+      return executeMoveToLane(command, context);
+    case 'set_lanes': {
+      const layout = layoutOptionsFor({}, context);
+      return layout.ok ? executeSetLanes(command, context, layout.options) : layout.result;
+    }
+    case 'lanes_rename':
+      return executeLanesRename(command, context);
+    case 'lanes_remove':
+      return executeLanesRemove(command, context);
+    case 'lanes_tidy': {
+      const workflow = context.getWorkflow();
+      if (!workflow) return { ok: false, error: 'No workflow loaded', code: 'NO_WORKFLOW' };
+      const target = tidyTarget(command, workflow);
+      if (!target.ok) return target.result;
+      return executeBeautifyLayout({ type: 'beautify_layout', lanes: target.value }, context);
+    }
     case 'bus_list':
       return executeBusList(context);
     case 'bus_create':

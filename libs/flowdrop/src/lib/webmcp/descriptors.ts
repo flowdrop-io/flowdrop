@@ -64,6 +64,8 @@ export const EXPOSED_COMMAND_TYPES = [
   'beautify_layout',
   'inspect_node_layout',
   'beautify_node',
+  'set_lanes',
+  'move_to_lane',
   'bus_create',
   'bus_put',
   'bus_take_off',
@@ -94,6 +96,7 @@ export { VIEW_COMMAND_TYPES };
  * Playground chat binding.
  */
 export const INSPECT_COMMAND_TYPES = [
+  'lanes_list',
   'bus_list',
   'interface_list',
   'ports_list',
@@ -120,8 +123,13 @@ export const SPLIT_COMMAND_TYPES = [
  * - `interface_pull`, `interface_move` and `ports_move` are conveniences for a
  *   person at the Console (copy fields from a port, reorder): an agent sets
  *   the fields itself and order is cosmetic.
+ * - `lanes_rename`, `lanes_remove` and `lanes_tidy` are Console shorthands:
+ *   `set_lanes` describes a whole set, names and all, and arranges it.
  */
 export const EXCLUDED_COMMAND_TYPES = [
+  'lanes_rename',
+  'lanes_remove',
+  'lanes_tidy',
   'clear',
   'help',
   'interface_pull',
@@ -149,7 +157,7 @@ export const COMPOSITE_VERBS = [
 // ============================================================================
 
 const NODE_ID_DESCRIPTION =
-  'Node id in short form, e.g. "http_request.1" — the `nodeId` values returned by list_nodes and add_node. Full ids are accepted too.';
+  'Node id, e.g. "http_request.1", as list_nodes and add_node return it (full ids work too).';
 
 /**
  * The recommended call order, appended to the tools where it applies —
@@ -215,7 +223,7 @@ const gapArg = (between: string): ToolSchemaProperty => ({
   type: 'integer',
   minimum: 0,
   multipleOf: LAYOUT_GRID,
-  description: `Gap in px to keep between cards ${between}; a multiple of 20 (the layout grid, whatever the editor's grid size is). Default: the editor's layout gap setting.`
+  description: `Px between cards ${between}, a multiple of 20 whatever the grid size. Default: the editor setting.`
 });
 
 const sideArg: ToolSchemaProperty = { type: 'string', enum: ['input', 'output'] };
@@ -315,16 +323,19 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
         position: {
           ...position,
           description: 'Optional canvas position; auto-placed when omitted.'
-        }
+        },
+        lane: { type: 'string', description: 'Lane to put it in, as for move_to_lane.' }
       },
       ['nodeTypeId']
     ),
     build: (a) => ({
       type: 'add_node',
       nodeTypeId: a.nodeTypeId as string,
-      ...(a.position ? { position: a.position as Pos } : {})
+      ...(a.position ? { position: a.position as Pos } : {}),
+      ...(a.lane !== undefined ? { lane: a.lane as string } : {})
     }),
-    summarize: (c) => `Add node ${c.nodeTypeId}${c.position ? ` at ${at(c.position)}` : ''}`
+    summarize: (c) =>
+      `Add node ${c.nodeTypeId}${c.lane !== undefined ? ` to lane ${q(c.lane)}` : c.position ? ` at ${at(c.position)}` : ''}`
   },
   delete_node: {
     description: 'Delete a node and every edge attached to it.',
@@ -371,7 +382,7 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
   },
   set_config: {
     description:
-      'Set one configuration value on a node. A value outside the enum, of the wrong type, or under a key the schema does not declare is stored with a warning that names the allowed values / keys — fatal only when strict.' +
+      'Set one configuration value on a node. A value or key the schema does not allow (enum, type, unknown key) is stored with a warning naming what is allowed; fatal only when strict.' +
       CALL_ORDER,
     inputSchema: object(
       {
@@ -473,7 +484,7 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
   },
   describe_type: {
     description:
-      'Describe one node type before using it: input and output ports (id, data type, required), config keys (type, enum, default, description), and — when the host publishes them — the confirmation policy (`ask` means a run pauses for a person at this node), what you may do with it (`can`) and host guidance (`agent`). Call this before add_node and set_config.',
+      'Describe one node type: input and output ports (id, data type, required), config keys (type, enum, default, description), and, if the host publishes them, the confirmation policy (`ask`: a run pauses for a person here), what you may do with it (`can`) and host guidance (`agent`). Call before add_node and set_config.',
     inputSchema: object(
       {
         nodeTypeId: {
@@ -532,7 +543,7 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
   },
   beautify_layout: {
     description:
-      'Tidy the layout: all nodes, or only nodeIds. Moves nodes: every connected node into its column, overlaps and tight spacing cleared, ports reordered, wires straight and short. Prints the steps and the score, or that nothing improved. Refuses more than 120 nodes (code TOO_LARGE): tidy fewer at a time. gapX / gapY set the spacing to keep between cards for this call (default: the layout gap settings of the editor). One undo step.',
+      'Tidy the layout: all nodes, or only nodeIds. Moves connected nodes into columns, clears overlaps and tight spacing, reorders ports, straightens and shortens wires. Prints the steps and score, or that nothing improved. Over 120 nodes is refused (TOO_LARGE): tidy fewer. One undo step.',
     inputSchema: object({
       nodeIds: {
         type: 'array',
@@ -557,7 +568,7 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
   },
   inspect_node_layout: {
     description:
-      'Report how one node sits on the canvas: for each wire, whether it is straight or off by how many pixels, plus crossings, overlaps and spacing. Changes nothing. Run it before beautify_node to see what is wrong. gapX / gapY set the spacing to judge against for this call (default: the layout gap settings of the editor).',
+      'Report how one node sits on the canvas: for each wire, whether it is straight or off by how many pixels, plus crossings, overlaps and spacing. Changes nothing. Run it before beautify_node to see what is wrong.',
     inputSchema: object(
       { nodeId: nodeId(), gapX: gapArg('side by side'), gapY: gapArg('stacked') },
       ['nodeId']
@@ -571,7 +582,7 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
   },
   beautify_node: {
     description:
-      'Tidy the layout of ONE node; no other node moves (notes and captions are never moved either, cards just keep clear of them). Strategies: column (x into its column), ports (reorder connected ports to cut crossings), align (y that straightens a wire), clear (y out of overlaps), all (those four in turn, the default). It says what changed and the score, or why nothing improved. Call inspect_node_layout first; use dryRun to preview without applying. gapX / gapY set the spacing to keep between cards for this call (default: the layout gap settings of the editor). One undo step.',
+      'Tidy ONE node; no other node, note or caption moves. Strategies: column (x into its column), ports (reorder ports to cut crossings), align (y that straightens a wire), clear (y out of overlaps), all (the four in turn, default). Says what changed and the score, or why nothing improved. Call inspect_node_layout first. One undo step.',
     inputSchema: object(
       {
         nodeId: nodeId(),
@@ -598,6 +609,60 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
     }),
     summarize: (c) =>
       `${c.dryRun ? 'Preview beautify of' : 'Beautify'} ${c.nodeId}${c.strategy ? ` (${c.strategy})` : ''}`
+  },
+  set_lanes: {
+    description:
+      'Make or change one set of swimlanes, described as a whole. The editor places everything. Nodes not listed leave the set; lanes [] removes it, nodes stay. Lanes are a drawing and do not assign, order or approve: change them only when asked.',
+    inputSchema: object(
+      {
+        name: { type: 'string', description: 'Name or id of the set.' },
+        lanes: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              nodes: { type: 'array', items: { type: 'string' } }
+            },
+            required: ['name', 'nodes'],
+            additionalProperties: false
+          }
+        }
+      },
+      ['name', 'lanes']
+    ),
+    build: (a) => ({
+      type: 'set_lanes',
+      name: a.name as string,
+      lanes: a.lanes as { name: string; nodes: string[] }[]
+    }),
+    summarize: (c) =>
+      c.lanes.length
+        ? `Set the lanes of ${q(c.name)}: ${c.lanes.map((lane) => lane.name).join(', ')}`
+        : `Remove the lanes of ${q(c.name)}`
+  },
+  move_to_lane: {
+    description:
+      'Move nodes to a swimlane, or out of all lanes with lane null. Only when asked: lanes are a drawing.',
+    inputSchema: object(
+      {
+        nodeIds: { type: 'array', items: { type: 'string' } },
+        lane: {
+          description: 'Lane id, name, or "Set / Lane"; null takes them out.',
+          anyOf: [{ type: 'string' }, { type: 'null' }]
+        }
+      },
+      ['nodeIds', 'lane']
+    ),
+    build: (a) => ({
+      type: 'move_to_lane',
+      nodeIds: a.nodeIds as string[],
+      lane: a.lane as string | null
+    }),
+    summarize: (c) =>
+      c.lane === null
+        ? `Take ${c.nodeIds.join(', ')} out of the lanes`
+        : `Move ${c.nodeIds.join(', ')} to lane ${q(c.lane)}`
   },
   bus_create: {
     description:
@@ -842,10 +907,13 @@ const COMPOSITES: Record<
 > = {
   inspect: {
     description:
-      'Read editor state: "buses" (what is on each), "interface" (entries, bindings), "ports" (of node nodeId), "workflow" (name, description, format) or "playground" (the chat binding).',
+      'Read editor state: "lanes" (their nodes), "buses" (what is on each), "interface" (entries, bindings), "ports" (of node nodeId), "workflow" (name, description, format) or "playground" (chat binding).',
     inputSchema: object(
       {
-        what: { type: 'string', enum: ['buses', 'interface', 'ports', 'workflow', 'playground'] },
+        what: {
+          type: 'string',
+          enum: ['lanes', 'buses', 'interface', 'ports', 'workflow', 'playground']
+        },
         nodeId: nodeId('The node, for what "ports".')
       },
       ['what']
@@ -853,6 +921,8 @@ const COMPOSITES: Record<
     readOnly: true,
     build: (a) => {
       switch (a.what) {
+        case 'lanes':
+          return { type: 'lanes_list' };
         case 'buses':
           return { type: 'bus_list' };
         case 'interface':
@@ -1195,6 +1265,10 @@ const OTHER_SUMMARIES: {
     command: Extract<Command, { type: K }>
   ) => string;
 } = {
+  lanes_list: () => 'List the lanes',
+  lanes_rename: (c) => `Rename ${q(c.target)} to ${q(c.name)}`,
+  lanes_remove: (c) => `Remove ${q(c.target)} from the lanes`,
+  lanes_tidy: (c) => `Tidy ${q(c.target)}`,
   bus_list: () => 'List the buses',
   interface_list: () => 'List the interface',
   ports_list: (c) => `List ports of ${c.nodeId}`,

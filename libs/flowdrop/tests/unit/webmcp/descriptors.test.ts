@@ -802,6 +802,8 @@ describe('describeCommand', () => {
         inspect_node_layout: { nodeId: 'a.1' },
         beautify_node: { nodeId: 'a.1', strategy: 'ports', dryRun: true, gapX: 120, gapY: 40 },
         view: { action: 'fit_view' },
+        set_lanes: { name: 'x', lanes: [{ name: 'y', nodes: ['a.1'] }] },
+        move_to_lane: { nodeIds: ['a.1'], lane: null },
         bus_create: { wires: ['a.1:o'], name: 'x' },
         bus_put: { bus: 'x', wires: ['a.1:o'] },
         bus_take_off: { wires: ['a.1:o'] },

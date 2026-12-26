@@ -1,0 +1,506 @@
+/**
+ * Unit Test — the lane commands, and what the other commands do with lanes. Run
+ * through the executor and a real store, so that "one undo step" is what a
+ * person gets.
+ */
+
+import { describe, expect, it } from 'vitest';
+import { createFlowDropInstance } from '$lib/stores/instanceContainer.svelte.js';
+import { createStoreCommandContext } from '$lib/commands/storeIntegration.svelte.js';
+import { executeCommand } from '$lib/commands/executor.js';
+import { parseCommand } from '$lib/commands/parser.js';
+import { validateCommand } from '$lib/commands/validate.js';
+import { describeLanes } from '$lib/commands/laneCommands.js';
+import { assistantWorkflowState } from '$lib/chat/workflowState.js';
+import { isDocumentChange, isMutatingCommand } from '$lib/chat/commandClassifier.js';
+import { layoutGraphOf } from '$lib/commands/busPaths.js';
+import { centreOf, laneAt, overlaps, swimlanesBox } from '$lib/utils/swimlanes/geometry.js';
+import { readSwimlanes } from '$lib/utils/swimlanes/read.js';
+import type { Command, CommandResult } from '$lib/commands/types.js';
+import type { Workflow, WorkflowEdge, WorkflowNode } from '$lib/types/index.js';
+import {
+  at,
+  lane,
+  lists,
+  node as bare,
+  set,
+  stored,
+  workflow
+} from '../utils/swimlanes/fixtures.js';
+
+const SIZE = { width: 200, height: 100 };
+const TYPE = { ...bare('task', 0, 0).data.metadata, node_type_id: 'task', name: 'Task' };
+
+/** A card with a port on each side. */
+function node(id: string, x: number, y: number): WorkflowNode {
+  const made = bare(id, x, y);
+  made.data.metadata.node_type_id = 'task';
+  const port = (name: string, type: 'input' | 'output') => ({
+    id: name,
+    name,
+    type,
+    dataType: 'string'
+  });
+  Object.assign(made.data.metadata, {
+    inputs: [port('in', 'input')],
+    outputs: [port('out', 'output')]
+  });
+  return made;
+}
+
+const wire = (source: string, target: string): WorkflowEdge => ({
+  id: `${source}>${target}`,
+  source,
+  target,
+  sourceHandle: `${source}-output-out`,
+  targetHandle: `${target}-input-in`
+});
+
+/** Set `Chat` with lane `A` (a.1) over lane `B` (b.1), and `l.1` loose beside it. */
+function chat(): Workflow {
+  return {
+    ...workflow([node('a.1', 140, 60), node('b.1', 140, 260), node('l.1', 900, 100)], {
+      s: {
+        ...set([{ ...lane('a', 200, ['a.1']), mood: 1 } as never, lane('b', 200, ['b.1'])]),
+        color: 'red'
+      }
+    }),
+    edges: [wire('a.1', 'b.1')]
+  };
+}
+
+function plain(): Workflow {
+  return {
+    ...workflow([node('a.1', 100, 100), node('b.1', 400, 100), node('l.1', 700, 100)]),
+    edges: [wire('a.1', 'b.1')]
+  };
+}
+
+function open(document: Workflow) {
+  const fd = createFlowDropInstance({ id: `lanes-${Math.random().toString(36).slice(2)}` });
+  fd.workflow.initialize(document);
+  const context = createStoreCommandContext([TYPE], undefined, fd)!;
+  context.measureNode = () => SIZE;
+  const now = () => fd.workflow.current!;
+  return {
+    fd,
+    now,
+    start: now(),
+    run: (command: Command) => executeCommand(command, context),
+    say: (line: string) => {
+      const parsed = parseCommand(line);
+      if (!parsed.ok) throw new Error(parsed.error);
+      return executeCommand(parsed.command, context);
+    },
+    graph: () => layoutGraphOf(now(), context),
+    undo: () => fd.historyBindings.undo()
+  };
+}
+
+/** What a command says, refused or not. */
+const said = (result: CommandResult) => (result.ok ? result.message : result.error);
+
+const picture = (document: Workflow) => ({
+  places: document.nodes.map((n) => [n.id, n.position.x, n.position.y]),
+  lanes: document.metadata?.swimlanes ?? {}
+});
+
+/** Every listed card lies on its lane, sets are apart, and no loose card is on one. */
+function expectSound(view: ReturnType<typeof open>): void {
+  const document = view.now();
+  const sets = readSwimlanes(document);
+  const boxes = new Map(
+    view.graph().cards.map((card) => {
+      const { x, y } = document.nodes.find((n) => n.id === card.id)!.position;
+      return [card.id, { left: x, top: y, right: x + card.width, bottom: y + card.height }];
+    })
+  );
+  const listed = new Set<string>();
+  for (const [setId, one] of sets) {
+    for (const entry of one.lanes) {
+      for (const id of entry.nodes) {
+        expect(listed.has(id), `${id} is in one lane`).toBe(false);
+        listed.add(id);
+        expect(laneAt(sets, centreOf(boxes.get(id)!)), `${id} is in its lane`).toEqual({
+          setId,
+          laneId: entry.id
+        });
+      }
+    }
+    for (const [otherId, other] of sets) {
+      if (otherId !== setId) {
+        expect(overlaps(swimlanesBox(one), swimlanesBox(other)), 'sets overlap').toBe(false);
+      }
+    }
+  }
+  for (const [id, box] of boxes) {
+    if (listed.has(id)) continue;
+    for (const one of sets.values()) {
+      expect(overlaps(box, swimlanesBox(one)), `${id} is on a set`).toBe(false);
+    }
+  }
+}
+
+describe('what the assistant is told', () => {
+  it('names sets, lanes and their nodes, and no sizes or places', () => {
+    expect(assistantWorkflowState(chat()).lanes).toEqual({
+      sets: [
+        {
+          id: 's',
+          name: 'Chat',
+          lanes: [
+            { id: 'a', name: 'A', nodes: ['a.1'] },
+            { id: 'b', name: 'B', nodes: ['b.1'] }
+          ]
+        }
+      ],
+      inNoLane: ['l.1']
+    });
+  });
+
+  it('has no lanes key without lanes', () => {
+    expect(assistantWorkflowState(plain())).not.toHaveProperty('lanes');
+    expect(describeLanes(plain())).toBeUndefined();
+  });
+
+  it('is what inspect "lanes" answers, in words and data', () => {
+    const view = open(chat());
+    const result = view.run({ type: 'lanes_list' });
+    expect(said(result)).toBe('s "Chat"\n  "A": a.1\n  "B": b.1\nIn no lane: l.1');
+    expect(result).toMatchObject({ data: { lanes: describeLanes(chat()) } });
+    expect(said(open(plain()).run({ type: 'lanes_list' }))).toBe('This workflow has no lanes.');
+    expect(isMutatingCommand('lanes_list')).toBe(false);
+    expect(isDocumentChange({ type: 'set_lanes' })).toBe(true);
+  });
+});
+
+describe('set_lanes', () => {
+  const two = [
+    { name: 'Sales', nodes: ['a.1', 'l.1'] },
+    { name: 'Warehouse', nodes: ['b.1'] }
+  ];
+
+  it('makes a set where its nodes were, arranged, as one undo step', () => {
+    const view = open(plain());
+    const result = view.run({ type: 'set_lanes', name: 'Order', lanes: two });
+    expect(said(result)).toBe(
+      'Set "Order": Sales, Warehouse, with 3 steps. a.1, l.1 are now in "Sales". b.1 is now in "Warehouse".'
+    );
+    expectSound(view);
+    expect(view.now().edges).toBe(view.start.edges);
+    expect(describeLanes(view.now())!.inNoLane).toEqual([]);
+    view.undo();
+    expect(picture(view.now())).toEqual(picture(view.start));
+  });
+
+  it('keeps the id and the unknown members of a lane that keeps its name', () => {
+    const view = open(chat());
+    view.run({
+      type: 'set_lanes',
+      name: 'chat',
+      lanes: [
+        { name: 'new', nodes: ['b.1'] },
+        { name: 'a', nodes: ['a.1'] }
+      ]
+    });
+    const now = stored(view.now())!;
+    expect(now).toMatchObject({ color: 'red', label: 'Chat', at: [0, 0] });
+    expect(now.lanes[1]).toMatchObject({ id: 'a', label: 'a', mood: 1 });
+    expect(now.lanes[0].id).not.toBe('a');
+    expectSound(view);
+  });
+
+  it('moves a node in from another set, and takes unlisted ones off the set', () => {
+    const view = open(chat());
+    view.run({ type: 'set_lanes', name: 'Other', lanes: [{ name: 'x', nodes: ['l.1'] }] });
+    const result = view.run({
+      type: 'set_lanes',
+      name: 'Chat',
+      lanes: [{ name: 'A', nodes: ['a.1', 'l.1'] }]
+    });
+    expect(said(result)).toContain('No longer in a lane: b.1.');
+    expect(said(result)).toContain('l.1 is now in "A".');
+    expect(said(result)).toContain('The set "Other" has no steps in it now.');
+    expectSound(view);
+  });
+
+  it('removes the set with no lanes, and the cards stay', () => {
+    const view = open(chat());
+    const result = view.run({ type: 'set_lanes', name: 'Chat', lanes: [] });
+    expect(said(result)).toBe(
+      'Removed the lanes of "Chat". The steps stay where they were. No longer in a lane: a.1, b.1.'
+    );
+    expect(view.now().metadata?.swimlanes).toBeUndefined();
+    expect(view.now().nodes).toBe(view.start.nodes);
+  });
+
+  it('writes nothing when it changes nothing', () => {
+    const view = open(plain());
+    view.run({ type: 'set_lanes', name: 'Order', lanes: two });
+    const after = view.now();
+    const result = view.run({ type: 'set_lanes', name: 'Order', lanes: two });
+    expect(said(result)).toBe('The lanes of "Order" are like that already.');
+    expect(view.now()).toBe(after);
+  });
+
+  it('refuses double names, a node listed twice and unknown names', () => {
+    const view = open(chat());
+    const refused = (lanes: { name: string; nodes: string[] }[]) =>
+      said(view.run({ type: 'set_lanes', name: 'Chat', lanes }));
+    expect(
+      refused([
+        { name: 'A', nodes: [] },
+        { name: 'a', nodes: [] }
+      ])
+    ).toBe('Two lanes are called "a".');
+    expect(
+      refused([
+        { name: 'A', nodes: ['a.1'] },
+        { name: 'B', nodes: ['a.1'] }
+      ])
+    ).toBe('a.1 is listed twice. A node is in one lane.');
+    expect(refused([{ name: 'A', nodes: ['z.1'] }])).toContain('z.1');
+    expect(said(view.run({ type: 'set_lanes', name: 'No', lanes: [] }))).toBe(
+      'There is no set "No". The sets: Chat.'
+    );
+    expect(view.now()).toBe(view.start);
+  });
+
+  it('refuses a locked editor', () => {
+    const view = open(chat());
+    view.fd.workflow.setLocked(true);
+    expect(view.run({ type: 'set_lanes', name: 'Chat', lanes: [] })).toMatchObject({
+      ok: false,
+      code: 'LOCKED'
+    });
+    expect(view.run({ type: 'move_to_lane', nodeIds: ['a.1'], lane: null }).ok).toBe(false);
+    expect(view.run({ type: 'lanes_list' }).ok).toBe(true);
+  });
+});
+
+describe('move_to_lane', () => {
+  it('moves by name, id or Set / Lane and says so, as one undo step', () => {
+    for (const ref of ['b', 'B', 'Chat / B', 's / b']) {
+      const view = open(chat());
+      const result = view.run({ type: 'move_to_lane', nodeIds: ['a.1'], lane: ref });
+      expect(said(result), ref).toBe('a.1 is now in "B".');
+      expectSound(view);
+      view.undo();
+      expect(picture(view.now())).toEqual(picture(view.start));
+    }
+  });
+
+  it('takes nodes out with null', () => {
+    const view = open(chat());
+    const result = view.run({ type: 'move_to_lane', nodeIds: ['a.1', 'b.1'], lane: null });
+    expect(said(result)).toBe(
+      'No longer in a lane: a.1, b.1. The set "Chat" has no steps in it now.'
+    );
+    expectSound(view);
+  });
+
+  it('says when there is nothing to do, and names the lanes when refusing', () => {
+    const view = open(chat());
+    expect(said(view.run({ type: 'move_to_lane', nodeIds: ['a.1'], lane: 'A' }))).toBe(
+      'a.1 is in "A" already.'
+    );
+    expect(said(view.run({ type: 'move_to_lane', nodeIds: ['l.1'], lane: null }))).toBe(
+      'None of them is in a lane.'
+    );
+    expect(said(view.run({ type: 'move_to_lane', nodeIds: ['a.1'], lane: 'C' }))).toBe(
+      'There is no lane "C". The lanes: A, B.'
+    );
+    expect(view.now()).toBe(view.start);
+  });
+
+  it('asks which when two sets have a lane of that name', () => {
+    const view = open(chat());
+    view.run({ type: 'set_lanes', name: 'Other', lanes: [{ name: 'A', nodes: ['l.1'] }] });
+    expect(said(view.run({ type: 'move_to_lane', nodeIds: ['b.1'], lane: 'A' }))).toBe(
+      'More than one lane is "A". Say which: Chat / A, Other / A.'
+    );
+    const result = view.run({ type: 'move_to_lane', nodeIds: ['b.1'], lane: 'Other / A' });
+    expect(said(result)).toContain('b.1 is now in "Other / A".');
+    expectSound(view);
+  });
+});
+
+describe('the commands that move or add nodes', () => {
+  it('add_node with a lane puts the node there, as one undo step', () => {
+    const view = open(chat());
+    const result = view.run({ type: 'add_node', nodeTypeId: 'task', lane: 'B' });
+    expect(said(result)).toBe('Added Task as task.1. task.1 is now in "B".');
+    expectSound(view);
+    view.undo();
+    expect(picture(view.now())).toEqual(picture(view.start));
+  });
+
+  it('add_node without one stays clear of the lanes and says so', () => {
+    const view = open({ ...chat(), nodes: [node('a.1', 140, 60), node('b.1', 140, 260)] });
+    const result = view.run({ type: 'add_node', nodeTypeId: 'task' });
+    expect(said(result)).toBe('Added Task as task.1. It is in no lane.');
+    expectSound(view);
+  });
+
+  it('add_node at a position on a lane joins it', () => {
+    const view = open(chat());
+    const result = view.run({ type: 'add_node', nodeTypeId: 'task', position: { x: 380, y: 280 } });
+    expect(said(result)).toBe('Added Task as task.1. task.1 is now in "B".');
+    expectSound(view);
+  });
+
+  it('add_node with an unknown lane adds nothing', () => {
+    const view = open(chat());
+    expect(view.run({ type: 'add_node', nodeTypeId: 'task', lane: 'C' }).ok).toBe(false);
+    expect(view.now()).toBe(view.start);
+    expect(open(plain()).run({ type: 'add_node', nodeTypeId: 'task', lane: 'C' }).ok).toBe(false);
+  });
+
+  it('move_node settles like a drag, as one undo step', () => {
+    const view = open(chat());
+    const result = view.run({ type: 'move_node', nodeId: 'a.1', position: { x: 900, y: 600 } });
+    expect(said(result)).toContain('No longer in a lane: a.1.');
+    expect(lists(view.now())).toEqual([[], ['b.1']]);
+    expectSound(view);
+    view.undo();
+    expect(picture(view.now())).toEqual(picture(view.start));
+  });
+
+  it('duplicate settles the copy and says which lane it is in', () => {
+    const view = open(chat());
+    const result = view.run({ type: 'duplicate_node', nodeId: 'a.1' });
+    expect(said(result)).toContain('task.1 is now in "A".');
+    expectSound(view);
+    view.undo();
+    expect(picture(view.now())).toEqual(picture(view.start));
+  });
+
+  it('answers as before without lanes', () => {
+    const view = open(plain());
+    expect(said(view.run({ type: 'add_node', nodeTypeId: 'task' }))).toBe('Added Task as task.1');
+    expect(at(view.now(), 'task.1')).toEqual([950, 100]);
+    const moved = view.run({ type: 'move_node', nodeId: 'a.1', position: { x: 5, y: 5 } });
+    expect(moved).toEqual({ ok: true, message: 'Moved a.1 to (5, 5)' });
+  });
+});
+
+describe('the Console', () => {
+  it('reads every lanes line', () => {
+    const cases: [string, Command][] = [
+      ['lanes', { type: 'lanes_list' }],
+      ['lanes list', { type: 'lanes_list' }],
+      [
+        'lanes set "Order handling" with "Sales": a.1, b.1; "Finance and accounting":; Shop: l.1',
+        {
+          type: 'set_lanes',
+          name: 'Order handling',
+          lanes: [
+            { name: 'Sales', nodes: ['a.1', 'b.1'] },
+            { name: 'Finance and accounting', nodes: [] },
+            { name: 'Shop', nodes: ['l.1'] }
+          ]
+        }
+      ],
+      [
+        'lanes put a.1, b.1 in Chat / "B"',
+        { type: 'move_to_lane', nodeIds: ['a.1', 'b.1'], lane: 'Chat / B' }
+      ],
+      ['lanes take a.1 out', { type: 'move_to_lane', nodeIds: ['a.1'], lane: null }],
+      [
+        'lanes rename "Order handling" to Orders',
+        { type: 'lanes_rename', target: 'Order handling', name: 'Orders' }
+      ],
+      ['lanes remove B', { type: 'lanes_remove', target: 'B' }],
+      ['lanes tidy Chat', { type: 'lanes_tidy', target: 'Chat' }]
+    ];
+    for (const [line, command] of cases) {
+      expect(parseCommand(line), line).toMatchObject({ ok: true, command });
+      expect(validateCommand(command), line).toBeNull();
+    }
+    expect(parseCommand('lanes set "x" with a.1').ok).toBe(false);
+  });
+
+  it('renames a lane and a set, and refuses a name that is taken', () => {
+    const view = open(chat());
+    expect(said(view.say('lanes rename A to Sales'))).toBe('Renamed lane "A" to "Sales".');
+    expect(said(view.say('lanes rename Chat to Talk'))).toBe('Renamed set "Chat" to "Talk".');
+    expect(said(view.say('lanes rename Sales to b'))).toBe('There is already a lane "b".');
+    expect(describeLanes(view.now())!.sets[0]).toMatchObject({ name: 'Talk' });
+  });
+
+  it('removes a lane, whose nodes go to the neighbour, and then the set', () => {
+    const view = open(chat());
+    expect(said(view.say('lanes remove A'))).toBe('Removed lane "A". a.1 is now in "B".');
+    expect(said(view.say('lanes remove Chat'))).toBe(
+      'Removed the lanes of "Chat". The steps stay where they were. No longer in a lane: a.1, b.1.'
+    );
+    expect(view.now().edges).toBe(view.start.edges);
+  });
+
+  it('tidies one lane or set', () => {
+    const view = open(chat());
+    expect(view.say('lanes tidy Chat').ok).toBe(true);
+    expectSound(view);
+    expect(said(view.say('lanes tidy C'))).toContain('There is no lane "C".');
+  });
+});
+
+describe('random commands', () => {
+  it('keep lists and places agreeing, leave the edges, and undo to the start', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      let state = seed;
+      const int = (below: number) => (state = (state * 48271) % 2147483647) % below;
+      const names = Array.from({ length: 8 }, (_, i) => `n.${i + 1}`);
+      const view = open({
+        ...workflow(names.map((id, i) => node(id, (i % 4) * 300, Math.floor(i / 4) * 220))),
+        edges: [wire('n.1', 'n.2'), wire('n.2', 'n.5')]
+      });
+      const pick = () => {
+        const ids = view.now().nodes.map((n) => n.id);
+        return ids[int(ids.length)];
+      };
+      const laneRef = () => ['L0', 'L1', 'S0 / L2', 'S1 / L0'][int(4)];
+      const some = () => [...new Set(Array.from({ length: 1 + int(4) }, pick))];
+      const step = (): Command => {
+        const [name, target] = [`S${int(3)}`, int(2) ? laneRef() : `S${int(3)}`];
+        const steps: (() => Command)[] = [
+          () => {
+            const ids = some();
+            const lanes = Array.from({ length: int(4) }, (_, i) => ({
+              name: `L${i}`,
+              nodes: ids.filter((_, n) => n % 3 === i)
+            }));
+            return { type: 'set_lanes', name, lanes };
+          },
+          () => ({ type: 'move_to_lane', nodeIds: some(), lane: int(3) ? laneRef() : null }),
+          () => ({ type: 'add_node', nodeTypeId: 'task', ...(int(2) && { lane: laneRef() }) }),
+          () => ({
+            type: 'move_node',
+            nodeId: pick(),
+            position: { x: int(80) * 20, y: int(80) * 20 }
+          }),
+          () => ({ type: 'duplicate_node', nodeId: pick() }),
+          () => ({ type: 'lanes_rename', target, name: `L${int(3)}x` }),
+          () => ({ type: 'lanes_remove', target }),
+          () => ({ type: 'lanes_tidy', target })
+        ];
+        // Half of them say whole sets, so that there is something to work on.
+        return steps[int(2) ? 0 : int(steps.length)]();
+      };
+      let written = 0;
+      for (let i = 0; i < 40; i++) {
+        const before = view.now();
+        const command = step();
+        const result = view.run(command);
+        if (view.now() !== before) written++;
+        else if (!result.ok) continue;
+        expect(view.now().edges, command.type).toBe(view.start.edges);
+        expectSound(view);
+      }
+      expect(written).toBeGreaterThan(10);
+      for (let i = 0; i < written; i++) view.undo();
+      expect(picture(view.now())).toEqual(picture(view.start));
+      expect(view.now().nodes).toHaveLength(8);
+    }
+  });
+});

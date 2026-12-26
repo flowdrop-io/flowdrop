@@ -22,6 +22,8 @@ export interface AddNodeCommand {
   type: 'add_node';
   nodeTypeId: string;
   position?: { x: number; y: number };
+  /** The lane to put it in: an id, a name or `Set / Lane`. */
+  lane?: string;
 }
 
 export interface DeleteNodeCommand {
@@ -332,6 +334,56 @@ export interface PortsMoveCommand {
   position: number;
 }
 
+/** List the drawn lanes and what is on them. */
+export interface LanesListCommand {
+  type: 'lanes_list';
+}
+
+/** Make or change one set of lanes, described as a whole; no lanes removes it. */
+export interface SetLanesCommand {
+  type: 'set_lanes';
+  /** A set name or id. */
+  name: string;
+  lanes: { name: string; nodes: string[] }[];
+}
+
+/** Put nodes in a lane, or with `lane: null` take them out of all. */
+export interface MoveToLaneCommand {
+  type: 'move_to_lane';
+  nodeIds: string[];
+  lane: string | null;
+}
+
+/** Rename a set or a lane (`Set / Lane` when the name is not enough). */
+export interface LanesRenameCommand {
+  type: 'lanes_rename';
+  target: string;
+  name: string;
+}
+
+/** Remove a set or a lane; the nodes stay. */
+export interface LanesRemoveCommand {
+  type: 'lanes_remove';
+  target: string;
+}
+
+/** Tidy the cards of a set or a lane. */
+export interface LanesTidyCommand {
+  type: 'lanes_tidy';
+  target: string;
+}
+
+/** The drawn lanes as the lane commands report them. */
+export interface LanesDescription {
+  sets: { id: string; name: string; lanes: { id: string; name: string; nodes: string[] }[] }[];
+  inNoLane: string[];
+}
+
+/** Result data for lanes_list and the commands that change lanes. */
+export interface LanesResultData {
+  lanes: LanesDescription;
+}
+
 /** List the drawn buses: what is on each and what takes it. */
 export interface BusListCommand {
   type: 'bus_list';
@@ -469,6 +521,12 @@ export type Command =
   | PortsListCommand
   | PortsExposureCommand
   | PortsMoveCommand
+  | LanesListCommand
+  | SetLanesCommand
+  | MoveToLaneCommand
+  | LanesRenameCommand
+  | LanesRemoveCommand
+  | LanesTidyCommand
   | BusListCommand
   | BusCreateCommand
   | BusPutCommand
@@ -539,6 +597,8 @@ export interface AddNodeResultData {
   type: string;
   label: string;
   position: { x: number; y: number };
+  /** Set when the workflow has lanes. */
+  lanes?: LanesDescription;
 }
 
 /** Result data for list_nodes — all IDs are DSL-format short IDs */
@@ -716,6 +776,8 @@ export interface SwapNodeResultData {
   /** Human-readable descriptions of each dropped edge, e.g. "node.1:text → node.2:message" */
   droppedEdgeDetails: string[];
   hasDataLoss: boolean;
+  /** Set when the workflow has lanes. */
+  lanes?: LanesDescription;
   configCarriedOver: string[];
   configReset: string[];
 }
@@ -784,6 +846,8 @@ export interface DuplicateNodeResultData {
   nodeId: string;
   sourceNodeId: string;
   position: { x: number; y: number };
+  /** Set when the workflow has lanes. */
+  lanes?: LanesDescription;
 }
 
 /** Result data for workflow_get */
@@ -830,6 +894,7 @@ export type CommandResultData =
   | LayoutResultData
   | InterfaceListResultData
   | PortsListResultData
+  | LanesResultData
   | BusListResultData
   | BusResultData
   | DuplicateNodeResultData
