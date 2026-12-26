@@ -94,8 +94,13 @@
   .fd-node-tip--hint {
     /* Over the card's own tip, which may open under the pointer during a drag. */
     z-index: 1001;
-    max-width: none;
+    max-width: min(420px, calc(100vw - 16px));
     white-space: nowrap;
+  }
+
+  .fd-node-tip--hint .fd-node-tip__head {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .fd-node-tip--pop {

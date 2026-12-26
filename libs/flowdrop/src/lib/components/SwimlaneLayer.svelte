@@ -104,6 +104,8 @@
   let menu = $state.raw<{ x: number; y: number; entries: CanvasMenuEntry[] } | null>(null);
   /** The set under the pointer. */
   let hovered = $state<string | null>(null);
+  /** The set a finger or pen last touched. */
+  let touched = $state<string | null>(null);
 
   const shown = $derived(preview?.workflow ?? workflow);
   /** Each listed node once, and only nodes there are, so the counts are true. */
@@ -366,19 +368,41 @@
     }
   }
 
-  /** The set the pointer is over, with the strip below it where "+ Lane" is. */
-  function hover(event: PointerEvent): void {
-    if (!editable || !grips) return;
+  /** The set under a point on screen, or else the one whose "+ Lane" strip it is. */
+  function setAt(event: PointerEvent): string | null {
     const { x, y } = screenToFlowPosition(
       { x: event.clientX, y: event.clientY },
       { snapToGrid: false }
     );
-    const below = 48 / flow.viewport.zoom;
-    const found = sets.find(([, set]) => {
-      const box = swimlanesBox(set);
-      return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom + below;
-    });
-    hovered = found?.[0] ?? null;
+    const within = (below: number) =>
+      sets.find(([, set]) => {
+        const box = swimlanesBox(set);
+        return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom + below;
+      });
+    return (within(0) ?? within(48 / flow.viewport.zoom))?.[0] ?? null;
+  }
+
+  function hover(event: PointerEvent): void {
+    // Without lanes nothing is measured on the pointer's way.
+    if (!editable || !grips || sets.length === 0) return;
+    hovered = setAt(event);
+  }
+
+  function touch(event: PointerEvent): void {
+    if (!editable || event.pointerType === 'mouse' || sets.length === 0) return;
+    touched = setAt(event);
+  }
+
+  /** "+ Lane" may be reached by the keys while it is out of view. */
+  function showAdd(event: FocusEvent, setId: string): void {
+    const set = setOf(setId);
+    if (!set || !(event.target as Element).matches(':focus-visible')) return;
+    const box = swimlanesBox(set);
+    const { zoom } = flow.viewport;
+    keepInView(flow.domNode, flow.viewport, setViewport, [
+      box.left + 40 / zoom,
+      box.bottom + 24 / zoom
+    ]);
   }
 
   function onkey(event: KeyboardEvent, grab: LaneGrab): void {
@@ -438,20 +462,47 @@
           },
           onrename: (grab) => rename(grab.setId, partLane(grab)),
           onfocus: (event, grab) => {
+            touched = setId;
             if (press || !(event.currentTarget as Element).matches(':focus-visible')) return;
             show(grab.setId, partLane(grab));
           },
-          onadd: () => add(setId)
+          onadd: () => add(setId),
+          onaddfocus: (event) => showAdd(event, setId),
+          touched: touched === setId
         }
       : undefined;
 
-  /** Where the field for a name goes, in flow px. */
+  /** The bottom edge is left to the zoom controls. */
+  const BOTTOM_INSET = 56;
+  const GAP = 8;
+  /** Room the field for a name takes on screen. */
+  const FIELD = { width: 200, height: 40 };
+
+  /** Where the field for a name goes, in flow px: at its part, but in the view. */
   const field = $derived.by(() => {
     const set = renaming && readSwimlanes(shown).get(renaming.setId);
     if (!renaming || !set) return null;
-    if (renaming.laneId === undefined) return { x: set.at[0] + 8, y: set.at[1] + LANE_TITLE / 2 };
-    const box = laneBoxes(set).get(renaming.laneId);
-    return box ? { x: box.left + 8, y: (box.top + box.bottom) / 2 } : null;
+    const box = renaming.laneId === undefined ? null : laneBoxes(set).get(renaming.laneId);
+    if (box === undefined) return null;
+    const at = box
+      ? { x: box.left + 8, y: (box.top + box.bottom) / 2 }
+      : { x: set.at[0] + 8, y: set.at[1] + LANE_TITLE / 2 };
+    const { x, y, zoom } = flow.viewport;
+    const within = (value: number, low: number, high: number) =>
+      Math.max(low, Math.min(value, high));
+    const left = within(
+      at.x * zoom + x,
+      (leftInset?.() ?? 0) + GAP,
+      flow.width - FIELD.width - GAP
+    );
+    const bar = toolbar?.();
+    const ceiling = bar && left < bar.right ? bar.bottom : 0;
+    const top = within(
+      at.y * zoom + y,
+      ceiling + FIELD.height / 2 + GAP,
+      flow.height - BOTTOM_INSET
+    );
+    return { x: (left - x) / zoom, y: (top - y) / zoom };
   });
 
   $effect(() => {
@@ -472,10 +523,6 @@
     event.stopPropagation();
     callOff();
   }
-
-  /** The bottom edge is left to the zoom controls. */
-  const BOTTOM_INSET = 56;
-  const GAP = 8;
 
   /** Which names of each set are out of view, and where their tags go. */
   const spots = $derived.by(() => {
@@ -511,6 +558,7 @@
   {onpointerup}
   onpointercancel={callOff}
   onpointerdowncapture={(event) => {
+    touch(event);
     // A second finger calls the drag off.
     if (press && event.pointerId !== press.pointerId) callOff();
   }}

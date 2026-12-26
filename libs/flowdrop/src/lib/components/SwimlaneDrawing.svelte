@@ -32,6 +32,9 @@
     onrename: (grab: LaneGrab) => void;
     onfocus: (event: FocusEvent, grab: LaneGrab) => void;
     onadd: () => void;
+    onaddfocus: (event: FocusEvent) => void;
+    /** The set was the last one touched, so a finger is offered a new lane. */
+    touched: boolean;
   }
 
   /** How a title or a name is found in the page. */
@@ -89,6 +92,7 @@
   class="fd-swimlanes"
   class:fd-swimlanes--refused={edit?.refused}
   class:fd-swimlanes--hovered={edit?.hovered}
+  class:fd-swimlanes--touched={edit?.touched}
   role="group"
   aria-label={title}
   style:left="{box.left}px"
@@ -194,7 +198,11 @@
         ></div>
       </div>
     {/if}
-    <div class="fd-swimlanes__add nodrag nopan" style:top="{height}px">
+    <div
+      class="fd-swimlanes__add nodrag nopan"
+      style:top="{height}px"
+      onfocusin={(event) => edit.onaddfocus(event)}
+    >
       <Button
         size="sm"
         variant="secondary"
@@ -405,10 +413,17 @@
     pointer-events: auto;
   }
 
+  /* A finger does not hover, and one button per set would cover the next title. */
   @media (pointer: coarse) {
-    .fd-swimlanes__add {
+    .fd-swimlanes--touched .fd-swimlanes__add {
       opacity: 1;
       pointer-events: auto;
+    }
+
+    /* Zoomed far out it would cover whole lanes. */
+    :global([data-fd-zoom='glyph']) .fd-swimlanes__add,
+    :global([data-fd-zoom='map']) .fd-swimlanes__add {
+      display: none;
     }
   }
 
