@@ -533,7 +533,20 @@ export function executeSetLanes(
     next === workflow
       ? `The lanes of "${title}" are like that already.`
       : `Set "${title}": ${lanes.map((lane) => lane.label || title).join(', ')}, with ${count}.`;
-  return done(context, workflow, next, andThen(said, laneChanges(workflow, next)));
+  // The one unnamed lane of a group box has no name to be missed by.
+  const gone = (old?.lanes ?? [])
+    .filter((was) => !lanes.some((lane) => lane.id === was.id))
+    .filter((was) => was.label || old!.lanes.length > 1)
+    .map((was) => `"${nameOfLane(setId, old!, was)}"`);
+  const removed = gone.length
+    ? `Removed lane${gone.length === 1 ? '' : 's'} ${gone.join(', ')}.`
+    : '';
+  return done(
+    context,
+    workflow,
+    next,
+    andThen(andThen(said, removed), laneChanges(workflow, next))
+  );
 }
 
 export function executeLanesRename(

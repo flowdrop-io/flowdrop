@@ -612,7 +612,7 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
   },
   set_lanes: {
     description:
-      'Make or change one set of swimlanes, described as a whole. The editor places everything. Nodes not listed leave the set; lanes [] removes it, nodes stay. Lanes are a drawing and do not assign, order or approve: change them only when asked.',
+      'Make or change one set of swimlanes, described as a whole. The editor places everything. Lanes not listed are removed, nodes not listed leave the set; lanes [] removes it, nodes stay. Lanes are a drawing and do not assign, order or approve: change them only when asked.',
     inputSchema: object(
       {
         name: { type: 'string', description: 'Name or id of the set.' },
@@ -638,7 +638,9 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
     }),
     summarize: (c) =>
       c.lanes.length
-        ? `Set the lanes of ${q(c.name)}: ${c.lanes.map((lane) => lane.name).join(', ')}`
+        ? `Set the lanes of ${q(c.name)} (a lane not listed is removed). ${c.lanes
+            .map((lane) => `${lane.name}: ${lane.nodes.join(', ') || 'no nodes'}`)
+            .join('; ')}`
         : `Remove the lanes of ${q(c.name)}`
   },
   move_to_lane: {

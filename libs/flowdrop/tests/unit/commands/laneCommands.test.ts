@@ -11,6 +11,7 @@ import { executeCommand } from '$lib/commands/executor.js';
 import { parseCommand } from '$lib/commands/parser.js';
 import { validateCommand } from '$lib/commands/validate.js';
 import { describeLanes } from '$lib/commands/laneCommands.js';
+import { describeCommand } from '$lib/webmcp/descriptors.js';
 import { assistantWorkflowState } from '$lib/chat/workflowState.js';
 import { isDocumentChange, isMutatingCommand } from '$lib/chat/commandClassifier.js';
 import { layoutGraphOf } from '$lib/commands/busPaths.js';
@@ -556,5 +557,33 @@ describe('long and quoted lines', () => {
     const result = parse('lanes put a.1 in "Pick / Pack"');
     expect(result.ok).toBe(true);
     if (result.ok) expect(view.run(result.command).ok).toBe(true);
+  });
+});
+
+describe('what set_lanes takes away', () => {
+  it('is said before and after', () => {
+    const view = open(chat());
+    const command = {
+      type: 'set_lanes' as const,
+      name: 'Chat',
+      lanes: [{ name: 'A', nodes: ['a.1', 'b.1'] }]
+    };
+    expect(describeCommand(command)).toBe(
+      'Set the lanes of "Chat" (a lane not listed is removed). A: a.1, b.1'
+    );
+    expect(said(view.run(command))).toContain('Removed lane "B".');
+  });
+
+  it('is not said when every lane stays', () => {
+    const view = open(chat());
+    const result = view.run({
+      type: 'set_lanes',
+      name: 'Chat',
+      lanes: [
+        { name: 'B', nodes: ['b.1'] },
+        { name: 'A', nodes: [] }
+      ]
+    });
+    expect(said(result)).not.toContain('Removed lane');
   });
 });
