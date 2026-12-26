@@ -225,6 +225,36 @@ describe('set_lanes', () => {
     expectSound(view);
   });
 
+  it('writes the port order the cards stand for, in the same undo step', () => {
+    const two = node('a.1', 100, 100);
+    const [out] = two.data.metadata.outputs;
+    two.data.metadata.outputs = [out, { ...out, id: 'other', name: 'other' }];
+    const document = {
+      ...workflow([two, node('b.1', 500, 100), node('c.1', 500, 400)]),
+      // The upper output feeds the lower lane.
+      edges: [wire('a.1', 'c.1'), { ...wire('a.1', 'b.1'), sourceHandle: 'a.1-output-other' }]
+    };
+    const view = open(document);
+    view.run({
+      type: 'set_lanes',
+      name: 'Order',
+      lanes: [
+        { name: 'From', nodes: ['a.1'] },
+        { name: 'A', nodes: ['b.1'] },
+        { name: 'B', nodes: ['c.1'] }
+      ]
+    });
+    const card = view.graph().cards.find(({ id }) => id === 'a.1')!;
+    expect(card.outputs.map(({ portId }) => portId)).toEqual(['other', 'out']);
+    const once = view.now();
+    expect(view.run({ type: 'beautify_layout' })).toMatchObject({ data: { changed: false } });
+    expect(view.now()).toBe(once);
+
+    view.undo();
+    expect(view.now().nodes).toEqual(view.start.nodes);
+    expect(view.now().metadata?.swimlanes).toBeUndefined();
+  });
+
   it('removes the set with no lanes, and the cards stay', () => {
     const view = open(chat());
     const result = view.run({ type: 'set_lanes', name: 'Chat', lanes: [] });
