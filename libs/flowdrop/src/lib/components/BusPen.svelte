@@ -27,7 +27,7 @@
   import { drawBus, EMPTY_DRAWING, finishDrawing, type BusDrawing } from '../utils/bus/drawing.js';
   import { busLabel } from '../utils/bus/names.js';
   import { BUS_GRID, pathLength, snapPoint } from '../utils/bus/path.js';
-  import { readBuses } from '../utils/bus/read.js';
+  import { readBuses, unreadableBuses } from '../utils/bus/read.js';
   import NodeTip from './nodes/NodeTip.svelte';
 
   interface Props {
@@ -184,6 +184,11 @@
     const path = finishDrawing(pen.points);
     if (!workflow || !path) {
       showInfo({ title: msg.tooShort, body: msg.tooShortBody });
+      return false;
+    }
+    if (unreadableBuses(workflow)) {
+      showInfo({ title: msg.unreadable, body: msg.unreadableBody });
+      ondone();
       return false;
     }
     const labels = [...readBuses(workflow).values()].map((bus) => bus.label);

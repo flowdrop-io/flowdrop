@@ -354,6 +354,9 @@ export const defaultMessages = {
     drawFinish: 'Click here to finish',
     tooShort: 'That was too short',
     tooShortBody: 'Make it a little longer.',
+    // The toast when the saved buses are of a kind this editor does not know.
+    unreadable: 'Buses cannot be changed',
+    unreadableBody: 'What is stored in metadata.buses cannot be read, so it is left as it is.',
     // Editing a bus: its menu, the name field and the points where wires meet it.
     rename: 'Rename',
     unpinAll: 'Unpin all wires',

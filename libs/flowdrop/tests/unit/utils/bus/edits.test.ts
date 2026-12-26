@@ -19,10 +19,10 @@ import {
   unplugBus
 } from '$lib/utils/bus/edits.js';
 import { plugOffers } from '$lib/utils/bus/offers.js';
-import { busAttachments, edgeBus, readBuses } from '$lib/utils/bus/read.js';
+import { busAttachments, edgeBus, readBuses, unreadableBuses } from '$lib/utils/bus/read.js';
 import { reconcileBuses } from '$lib/utils/bus/reconcile.js';
 import type { Workflow } from '$lib/types/index.js';
-import { drawnOn, edge, sketch, withBus } from './fixtures.js';
+import { drawnOn, edge, sketch, withBus, workflow } from './fixtures.js';
 
 const bus = (workflow: Workflow) => readBuses(workflow).get('bus')!;
 const plugs = (workflow: Workflow, id = 'bus') =>
@@ -866,5 +866,21 @@ describe('wires that are there already', () => {
     expect(bus(off).plugs).toEqual([]);
     expect(bus(off).pins).toEqual([]);
     expect(off.nodes).toBe(pinned.nodes);
+  });
+});
+
+describe('metadata.buses that cannot be read as a whole', () => {
+  it.each([[['from a later version']], ['text'], [7]])('%j is never replaced', (buses) => {
+    const document = workflow([], [], buses);
+    expect(unreadableBuses(document)).toBe(true);
+    const path: [number, number][] = [
+      [0, 0],
+      [0, 100]
+    ];
+    expect(addBus(document, { busId: 'bus', label: 'B', path })).toBe(document);
+  });
+
+  it.each([undefined, null, [], {}])('%j is empty, and takes a bus', (buses) => {
+    expect(unreadableBuses(workflow([], [], buses))).toBe(false);
   });
 });

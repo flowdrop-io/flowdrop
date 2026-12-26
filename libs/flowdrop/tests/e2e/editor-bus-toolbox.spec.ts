@@ -356,3 +356,22 @@ test.describe('Drawing a bus by touch', () => {
     await expect(paths(page)).toHaveCount(1);
   });
 });
+
+test.describe('Buses that cannot be read', () => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'Mobile Chrome', 'Editor requires desktop-width viewport');
+    await gotoEditor(page, 'bus-later');
+  });
+
+  test('a drawn bus is refused, and said', async ({ page }) => {
+    await tool(page, 'Bus').click();
+    const from = await spot(page);
+    await dragPath(page, from, { x: from.x + 240, y: from.y });
+
+    await expect(page.locator('.flowdrop-toast-headline').first()).toHaveText(
+      'Buses cannot be changed'
+    );
+    await expect(pen(page)).toHaveCount(0);
+    await expect(paths(page)).toHaveCount(0);
+  });
+});

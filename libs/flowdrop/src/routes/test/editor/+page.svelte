@@ -1929,6 +1929,11 @@
 
   const workflows: Record<string, Workflow> = {
     'bus-plain': busPlainWorkflow,
+    // Buses as a later version might store them: not a map.
+    'bus-later': {
+      ...busPlainWorkflow,
+      metadata: { ...plainMetadata, buses: 'from a later version' as never }
+    },
     'bus-shared': busSharedWorkflow,
     'bus-wires': busWiresWorkflow,
     'bus-wires-two': {

@@ -44,6 +44,7 @@ export async function gotoEditor(
     | 'inspector'
     | 'interface'
     | 'bus'
+    | 'bus-later'
     | 'bus-start'
     | 'bus-wires'
     | 'bus-wires-two' = 'simple'

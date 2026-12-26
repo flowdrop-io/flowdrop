@@ -6,7 +6,15 @@
  */
 
 import type { Workflow, WorkflowBus } from '../../types/index.js';
-import { isRecord, readLine, readPlug, storedBuses, storedLines, storedList } from './read.js';
+import {
+  isRecord,
+  readLine,
+  readPlug,
+  storedBuses,
+  storedLines,
+  storedList,
+  unreadableBuses
+} from './read.js';
 
 function isEmpty(value: unknown): boolean {
   if (Array.isArray(value)) return value.length === 0;
@@ -27,13 +35,15 @@ export function patchBus(
 
 /**
  * The workflow with one stored bus entry set, or removed when `entry` is
- * undefined. `metadata.buses` goes with the last bus.
+ * undefined. `metadata.buses` goes with the last bus. When it holds something
+ * that is no map of buses, nothing is written: it is not ours to replace.
  */
 export function putBus(
   workflow: Workflow,
   id: string,
   entry: Record<string, unknown> | undefined
 ): Workflow {
+  if (unreadableBuses(workflow)) return workflow;
   const buses = { ...storedBuses(workflow) };
   if (entry) buses[id] = entry;
   else delete buses[id];

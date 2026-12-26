@@ -127,6 +127,14 @@ export function storedList(entry: unknown, member: 'plugs' | 'pins'): unknown[] 
   return Array.isArray(value) ? value : [];
 }
 
+/** Whether something else than a map of buses is stored where the buses go. */
+export function unreadableBuses(workflow: Workflow): boolean {
+  const buses: unknown = workflow.metadata?.buses;
+  // PHP saves an empty map as `[]`: that one is empty, not unreadable.
+  const empty = Array.isArray(buses) && buses.length === 0;
+  return buses !== undefined && buses !== null && !empty && !isRecord(buses);
+}
+
 /** The stored bus entries as they are, readable or not. */
 export function storedBuses(workflow: Workflow): Record<string, unknown> {
   const buses: unknown = workflow.metadata?.buses;
