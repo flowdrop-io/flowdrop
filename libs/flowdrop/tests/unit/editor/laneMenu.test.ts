@@ -31,8 +31,8 @@ describe('buildLaneEntries', () => {
       b: set([lane('y', 200)], [0, 0])
     });
     expect(rows(buildLaneEntries(document, [], actions())).slice(1, 3)).toEqual([
-      ['Chat: Y', false],
-      ['Second: X', false]
+      ['Y (Chat)', false],
+      ['X (Second)', false]
     ]);
   });
 

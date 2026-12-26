@@ -485,7 +485,7 @@ export const defaultMessages = {
     out: 'Out of the lanes',
     // The menu of a step, or of several.
     moveTo: 'Move to lane',
-    inSet: (p: { set: string; lane: string }) => `${p.set}: ${p.lane}`,
+    inSet: (p: { set: string; lane: string }) => `${p.lane} (${p.set})`,
     takeOut: 'Take out of the lanes',
     // Said once, to a screen reader, after something happened.
     saidInto: (p: { name: string }) => `Moved to ${p.name}.`,
