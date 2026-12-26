@@ -383,3 +383,31 @@ describe('WorkflowStore: drawn lanes', () => {
     });
   });
 });
+
+describe('WorkflowStore: two nodes that grew', () => {
+  it('grows the lane of a step only for a node that was like this in it', () => {
+    const fd = createFlowDropInstance({ id: 'grown-in-history' });
+    fd.workflow.initialize(
+      workflow([node('a', 140, 60), node('b', 500, 60)], {
+        s: set([lane('l1', 200, ['a', 'b'])], [0, 0], 900)
+      })
+    );
+    const rename = (id: string) => {
+      const { data } = fd.workflow.nodes.find((n) => n.id === id)!;
+      fd.workflow.updateNode(id, { data: { ...data, label: 'Longer' } });
+    };
+    rename('a');
+    rename('b');
+    const height: Record<string, number> = { a: 300, b: 600 };
+    fd.workflow.growSwimlanes({
+      nodeIds: ['a', 'b'],
+      sizeOf: (id) => ({ width: 200, height: height[id] })
+    });
+    const size = () => fd.workflow.current!.metadata.swimlanes!.s.lanes[0].size;
+    expect(size()).toBeGreaterThanOrEqual(620);
+    fd.historyBindings.undo();
+    // Only `a` was already as tall as this.
+    expect(size()).toBeLessThan(600);
+    expect(size()).toBeGreaterThanOrEqual(320);
+  });
+});

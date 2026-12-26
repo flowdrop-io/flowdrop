@@ -1346,19 +1346,19 @@ export class WorkflowStore {
     const dataOf = (workflow: Workflow) =>
       new Map(workflow.nodes.map((node) => [node.id, node.data]));
     const now = dataOf(current);
-    const texts = new Map(nodeIds.map((id) => [id, JSON.stringify(now.get(id))]));
     this.#history.amendBack((state) => {
       const then = dataOf(state);
-      const same = nodeIds.filter(
-        (id) => then.has(id) && JSON.stringify(then.get(id)) === texts.get(id)
-      );
+      const isAsNow = (id: string) =>
+        then.has(id) && JSON.stringify(then.get(id)) === JSON.stringify(now.get(id));
+      const same = nodeIds.filter(isAsNow);
       if (same.length === 0) return null;
-      // A card that was removed since is not on the canvas to be measured.
-      const unmeasured = cardSizes(state.nodes);
+      // Sizes are measured off the canvas as it is now: not for a card that was
+      // otherwise in this step, or is gone since.
+      const assumed = cardSizes(state.nodes);
       return cards.growLanes(state, {
         nodeIds: same,
         grown: grown?.filter((id) => same.includes(id)),
-        sizeOf: (id) => (sizeOf(id).width ? sizeOf(id) : unmeasured(id))
+        sizeOf: (id) => (isAsNow(id) && sizeOf(id).width ? sizeOf(id) : assumed(id))
       });
     });
   }
