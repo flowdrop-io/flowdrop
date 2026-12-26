@@ -469,8 +469,38 @@
     const styledEdges = EdgeStylingHelper.updateEdgeStyles(workflow.edges, nodesWithCallbacks);
     return {
       nodes: nodesWithCallbacks,
-      edges: busesDrawn ? hideBusEdges(styledEdges, workflow) : styledEdges
+      edges: deselectHidden(busesDrawn ? hideBusEdges(styledEdges, workflow) : styledEdges)
     };
+  }
+
+  /**
+   * A wire that is not drawn (its bus draws it) is never selected: Backspace
+   * would delete it unseen. Everything that writes the canvas's wires, xyflow
+   * with its selection box included, goes through here.
+   */
+  function deselectHidden(edges: WorkflowEdge[]): WorkflowEdge[] {
+    if (!edges.some((edge) => edge.hidden && edge.selected)) return edges;
+    return edges.map((edge) =>
+      edge.hidden && edge.selected ? { ...edge, selected: false } : edge
+    );
+  }
+
+  /**
+   * The canvas owns selection. The store only holds the flags of its last
+   * structural sync, so rebuilding from it (any config edit, an undo) must not
+   * bring a stale selection back: two nodes would show the ring while the
+   * inspector names one, or Backspace would delete a wire nobody selected.
+   * What the canvas has not seen yet keeps the store's flag.
+   */
+  function keepSelection<T extends { id: string; selected?: boolean }>(
+    derived: T[],
+    canvas: readonly T[]
+  ): T[] {
+    const selection = new Map(canvas.map((item) => [item.id, !!item.selected]));
+    return derived.map((item) => {
+      const selected = selection.get(item.id);
+      return selected === undefined || selected === !!item.selected ? item : { ...item, selected };
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -524,20 +554,20 @@
 
     // Derive flowNodes/flowEdges from store
     const derived = buildFlowNodesFromStore(storeValue);
-    // The canvas owns selection. The store only holds the flags of its last
-    // structural sync, so rebuilding from it (any config edit) must not bring a
-    // stale selection back: two nodes would show the ring while the inspector
-    // names one. Nodes the canvas has not seen yet keep the store's flag.
-    const canvasSelection = isNewWorkflow
-      ? null
-      : untrack(() => new Map(flowNodes.map((n) => [n.id, !!n.selected])));
-    flowNodes = canvasSelection
-      ? derived.nodes.map((n) => {
-          const selected = canvasSelection.get(n.id);
-          return selected === undefined || selected === !!n.selected ? n : { ...n, selected };
-        })
-      : derived.nodes;
-    flowEdges = derived.edges;
+    flowNodes = isNewWorkflow
+      ? derived.nodes
+      : keepSelection(
+          derived.nodes,
+          untrack(() => flowNodes)
+        );
+    flowEdges = isNewWorkflow
+      ? derived.edges
+      : deselectHidden(
+          keepSelection(
+            derived.edges,
+            untrack(() => flowEdges)
+          )
+        );
     previousSyncedWorkflowId = storeValue.id;
 
     // Trigger port coordinate rebuild after workflow load. Untracked: the
@@ -630,8 +660,8 @@
       fd.workflow.restoreFromHistory(restoredWorkflow);
       // Derive flowNodes/flowEdges directly for immediate visual update
       const derived = buildFlowNodesFromStore(restoredWorkflow);
-      flowNodes = derived.nodes;
-      flowEdges = derived.edges;
+      flowNodes = keepSelection(derived.nodes, flowNodes);
+      flowEdges = deselectHidden(keepSelection(derived.edges, flowEdges));
       machine.send('RESTORE_COMPLETE');
       // After RESTORE_COMPLETE → idle, the sync effect runs but produces
       // the same data (no-op re-derive).
@@ -2486,7 +2516,7 @@
           <SvelteFlow
             id={fd.id}
             bind:nodes={flowNodes}
-            bind:edges={flowEdges}
+            bind:edges={() => flowEdges, (edges) => (flowEdges = deselectHidden(edges))}
             {nodeTypes}
             {edgeTypes}
             {defaultEdgeOptions}
