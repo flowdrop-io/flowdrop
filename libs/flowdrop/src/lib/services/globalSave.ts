@@ -26,7 +26,11 @@ import {
   showSuccess,
   showWarning
 } from './toastService.js';
-import { splitSaveWarnings } from '../utils/saveWarnings.js';
+import {
+  carrySaveWarnings,
+  splitSaveWarnings,
+  takeCarriedSaveWarnings
+} from '../utils/saveWarnings.js';
 import { safeLinkUrl } from '../utils/links.js';
 import { logger } from '../utils/logger.js';
 import {
@@ -206,6 +210,15 @@ function showSaveWarnings(fd: FlowDropInstance, warnings: SaveWarning[]): void {
       return href ? { text: warning.message, link: { label: copy.open, href } } : warning.message;
     })
   });
+}
+
+/**
+ * Show the notice for warnings carried here by a page load to a saved copy,
+ * once. The editor calls this when it has loaded `workflowId`.
+ */
+export function showCarriedSaveWarnings(fd: FlowDropInstance, workflowId: string): void {
+  const warnings = takeCarriedSaveWarnings(workflowId);
+  if (warnings.length > 0) showSaveWarnings(fd, warnings);
 }
 
 /**
@@ -652,6 +665,8 @@ async function afterSavedAsCopy(
       if (options.onMarkAsSaved) options.onMarkAsSaved(version);
       else fd.workflow.markAsSaved(version);
       options.onDiscardDraft?.();
+      // The page load takes the notice with it: the copy's editor shows it again.
+      if (showToasts && copy.id && warnings.length > 0) carrySaveWarnings(copy.id, warnings);
       window.location.assign(copy.editorUrl);
       return;
     }

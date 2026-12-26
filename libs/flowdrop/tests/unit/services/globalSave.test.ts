@@ -407,6 +407,65 @@ describe('globalSaveWorkflow', () => {
         vi.unstubAllGlobals();
       });
 
+      describe('warnings of a copy the editor follows', () => {
+        const key = 'flowdrop:save-warnings:9';
+        const warnings = [{ code: 'needs_approval', message: 'Needs an approval.' }];
+
+        async function copyWith(
+          extra: Record<string, unknown>,
+          options: Parameters<typeof globalSaveWorkflow>[0] = {}
+        ) {
+          const assign = vi.fn();
+          vi.stubGlobal('window', { ...globalThis.window, location: { assign } });
+          mockCheckImpact.mockResolvedValue({ status: 'ok', report: refusedReport });
+          mockConfirmImpact.mockResolvedValue({
+            action: 'copied',
+            copy: { id: '9', editorUrl: '/admin/9', ...extra }
+          });
+          await globalSaveWorkflow(options);
+          return assign;
+        }
+
+        beforeEach(() => sessionStorage.clear());
+        afterEach(() => vi.unstubAllGlobals());
+
+        it('are stored for the copy, with an expiry', async () => {
+          await copyWith({ warnings });
+
+          const entry = JSON.parse(sessionStorage.getItem(key)!);
+          expect(entry.warnings).toEqual(warnings);
+          expect(entry.expires).toBeGreaterThan(Date.now());
+          expect(entry.expires).toBeLessThanOrEqual(Date.now() + 5 * 60 * 1000);
+        });
+
+        it('are not stored when the copy has none', async () => {
+          await copyWith({});
+          expect(sessionStorage.length).toBe(0);
+        });
+
+        it('are not stored when the host handles the copy', async () => {
+          await copyWith({ warnings }, { eventHandlers: { onSavedAsCopy: vi.fn() } });
+          expect(sessionStorage.length).toBe(0);
+        });
+
+        it('are not stored when toasts are off', async () => {
+          await copyWith({ warnings }, { features: { showToasts: false } });
+          expect(sessionStorage.length).toBe(0);
+        });
+
+        it('do not stop the editor following the copy when storage fails', async () => {
+          vi.stubGlobal('sessionStorage', {
+            setItem: () => {
+              throw new Error('quota');
+            }
+          });
+
+          const assign = await copyWith({ warnings });
+
+          expect(assign).toHaveBeenCalledWith('/admin/9');
+        });
+      });
+
       it('marks the workflow saved and drops the draft before following the copy', async () => {
         const order: string[] = [];
         const assign = vi.fn(() => order.push('assign'));

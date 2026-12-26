@@ -153,8 +153,9 @@ export interface FlowDropEventHandlers {
    * `copy.warnings` is present when the backend saved the copy with warnings.
    * The editor shows them in a notice (unless toasts are off), but leaving the
    * page takes the notice with it: a host that navigates to the copy should
-   * show them there. Without this handler, following `copy.editorUrl` loses the
-   * notice the same way.
+   * show them there. Without this handler, the editor carries the warnings
+   * across the page load to `copy.editorUrl` (in `sessionStorage`, when the
+   * backend named `copy.id`) and the copy's editor shows the notice once.
    *
    * @param copy - The new workflow: its id and editor URL, when the backend names them
    * @param workflow - The draft that was copied

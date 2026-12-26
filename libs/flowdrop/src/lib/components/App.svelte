@@ -92,6 +92,7 @@
   import type { FlowDropInstance } from '../stores/instanceContainer.svelte.js';
   import {
     globalSaveWorkflow,
+    showCarriedSaveWarnings,
     globalExportWorkflow,
     saveRefusal
   } from '$lib/services/globalSave.js';
@@ -666,6 +667,14 @@
   $effect(() => {
     fd.nodeTypes.set(nodes);
   });
+  // Warnings of a "Save as a copy" that loaded this page: shown when the copy is here.
+  const loadedWorkflowId = $derived(fd.workflow.current?.id);
+  $effect(() => {
+    const id = loadedWorkflowId;
+    if (!id || !features.showToasts) return;
+    untrack(() => showCarriedSaveWarnings(fd, String(id)));
+  });
+
   // Remove workflow prop - use global store directly
   // let workflow = $derived($workflowStore || initialWorkflow);
   let error = $state<string | null>(null);
