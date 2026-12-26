@@ -24,11 +24,7 @@ function travel(path: readonly BusPoint[], before: Sets, after: Sets): Point | n
     // The line between two lanes belongs to the lower one, as for cards.
     const inRow = (row: Box) => path.every(([, y]) => y >= row.top && y < row.bottom);
     const rows = laneBoxes(was);
-    // A removed lane moves nothing: the one that takes its room grows over it.
-    const lane =
-      now.lanes.length < was.lanes.length
-        ? undefined
-        : was.lanes.find(({ id }) => inRow(rows.get(id)!));
+    const lane = was.lanes.find(({ id }) => inRow(rows.get(id)!));
     const moved = lane && laneBoxes(now).get(lane.id);
     return {
       x: now.at[0] - was.at[0],

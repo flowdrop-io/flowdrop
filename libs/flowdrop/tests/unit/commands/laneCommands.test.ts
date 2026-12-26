@@ -618,3 +618,41 @@ describe('lanes without a label', () => {
     );
   });
 });
+
+describe('set_lanes and buses', () => {
+  it('takes the bus of each lane that stays along with it', () => {
+    const document = chat();
+    // A bus inside lane `b`, the lower one.
+    document.metadata!.buses = {
+      bus: {
+        label: 'Bus',
+        path: [
+          [380, 280],
+          [500, 280]
+        ]
+      }
+    } as never;
+    (document.metadata!.swimlanes as Record<string, { lanes: unknown[] }>).s.lanes.push({
+      id: 'c',
+      label: 'C',
+      size: 200,
+      nodes: []
+    });
+    const view = open(document);
+    view.run({
+      type: 'set_lanes',
+      name: 'Chat',
+      lanes: [
+        { name: 'B', nodes: ['b.1'] },
+        { name: 'C', nodes: [] }
+      ]
+    });
+    const [lane] = view.now().metadata!.swimlanes!.s.lanes;
+    expect(lane.id).toBe('b');
+    const node = view.now().nodes.find((one) => one.id === 'b.1')!;
+    const was = document.nodes.find((one) => one.id === 'b.1')!;
+    const [[, y]] = view.now().metadata!.buses!.bus.path;
+    // As far below the node as before.
+    expect(y - node.position.y).toBe(280 - was.position.y);
+  });
+});

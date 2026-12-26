@@ -107,9 +107,9 @@ export function moveNode(draft: Draft, nodeId: string, dx: number, dy: number): 
 /**
  * The workflow with what the draft changed, or the workflow itself when that is
  * nothing. Edges stay, and a node that did not move is the same object. A bus
- * on a set or lane that moved goes along.
+ * on a set or lane that moved goes along, unless `buses` is 'stay'.
  */
-export function commit(workflow: Workflow, draft: Draft): Workflow {
+export function commit(workflow: Workflow, draft: Draft, buses?: 'stay'): Workflow {
   let moved = false;
   const nodes = workflow.nodes.map((node) => {
     const at = draft.positions.get(node.id);
@@ -126,5 +126,5 @@ export function commit(workflow: Workflow, draft: Draft): Workflow {
       result = putSwimlanes(result, id, set);
     }
   }
-  return followSets(result, before, draft.sets);
+  return buses ? result : followSets(result, before, draft.sets);
 }

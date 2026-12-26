@@ -158,7 +158,8 @@ export function removeLane(workflow: Workflow, args: { setId: string; laneId: st
   const heir = set.lanes[Math.max(0, index - 1)];
   heir.size += gone.size;
   heir.nodes.push(...gone.nodes);
-  return commit(workflow, draft);
+  // No node moved, so no bus does: the lane that takes the room grows over it.
+  return commit(workflow, draft, 'stay');
 }
 
 export function removeSwimlanes(workflow: Workflow, args: { setId: string }): Workflow {
