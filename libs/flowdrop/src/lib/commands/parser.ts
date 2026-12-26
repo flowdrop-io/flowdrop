@@ -91,8 +91,9 @@ function unquote(raw: string): string {
 
 /** The wires of a bus command, separated by commas. */
 function wireList(raw: string): string[] {
+  // A comma, or a space before the next `node:port`, unless it is inside `a:x -> b:y`.
   return raw
-    .split(',')
+    .split(/,|(?<![>→]|\sto)\s+(?=[^\s,:>→]+:)/i)
     .map((wire) => wire.trim())
     .filter(Boolean);
 }
@@ -392,7 +393,7 @@ const rules: ParserRule[] = [
       /^layout\s+beautify(?:\s+only((?:\s+(?!--)\S+)+))?((?:\s+(?:--sweep|--dry-run|--gap-[xy]\s+-?\d+(?:\.\d+)?))*)$/i,
     parse: (m) => ({
       type: 'beautify_layout',
-      ...(m[1] ? { nodeIds: m[1].trim().split(/\s+/) } : {}),
+      ...(m[1] ? { nodeIds: nodeList(m[1]) } : {}),
       ...(/--dry-run/i.test(m[2]) ? { dryRun: true } : {}),
       ...gapFlags(m[2])
     })

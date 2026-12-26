@@ -781,6 +781,15 @@ describe('parseCommand', () => {
 // Editor parity: interface, ports, duplicate, workflow, playground
 // ============================================================================
 
+describe('parseCommand — layout beautify only', () => {
+  it.each(['a.1,b.1', 'a.1, b.1', 'a.1 b.1', 'a.1 , b.1'])('takes "%s"', (list) => {
+    expect(parseCommand(`layout beautify only ${list} --dry-run`)).toEqual({
+      ok: true,
+      command: { type: 'beautify_layout', nodeIds: ['a.1', 'b.1'], dryRun: true }
+    });
+  });
+});
+
 describe('parseCommand — editor parity commands', () => {
   const ok = (input: string) => {
     const result = parseCommand(input);
