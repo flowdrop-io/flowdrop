@@ -82,7 +82,8 @@ describe('App carried save warnings', () => {
 
     expect(showWarning).toHaveBeenCalledTimes(1);
     expect(showWarning).toHaveBeenCalledWith(
-      expect.objectContaining({ details: ['Needs an approval.'] })
+      expect.objectContaining({ details: ['Needs an approval.'] }),
+      { id: expect.any(String) }
     );
     expect(sessionStorage.length).toBe(0);
   });
