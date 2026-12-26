@@ -179,8 +179,8 @@ test.describe('cards', () => {
     const before = await saved(page);
     await card(page, 'take.1').click({ button: 'right', position: { x: 100, y: 12 } });
     const menu = page.getByRole('menu');
-    await expect(menu.getByRole('menuitemradio', { name: 'Order handling: Sales' })).toBeChecked();
-    await menu.getByRole('menuitemradio', { name: 'Order handling: Warehouse' }).click();
+    await expect(menu.getByRole('menuitemradio', { name: 'Sales (Order handling)' })).toBeChecked();
+    await menu.getByRole('menuitemradio', { name: 'Warehouse (Order handling)' }).click();
     expect(listed(await saved(page)).warehouse).toEqual(['pick.1', 'pack.1', 'take.1']);
     await undo(page);
     expect(listed(await saved(page))).toEqual(listed(before));
@@ -196,7 +196,7 @@ test.describe('cards', () => {
     await openLanes(page);
     await boxSelect(page, 'pick.1', 'pack.1');
     await page.locator('.svelte-flow__selection-wrapper').click({ button: 'right' });
-    await page.getByRole('menuitemradio', { name: 'Order handling: Sales' }).click();
+    await page.getByRole('menuitemradio', { name: 'Sales (Order handling)' }).click();
     expect(listed(await saved(page)).sales).toEqual(['take.1', 'pick.1', 'pack.1']);
   });
 

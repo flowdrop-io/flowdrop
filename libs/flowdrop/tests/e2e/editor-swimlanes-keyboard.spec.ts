@@ -65,7 +65,7 @@ test.describe('cards', () => {
     await openLanes(page);
     await choose(page, 'take.1');
     await page.keyboard.press('Shift+F10');
-    await page.getByRole('menuitemradio', { name: 'Order handling: Warehouse' }).focus();
+    await page.getByRole('menuitemradio', { name: 'Warehouse (Order handling)' }).focus();
     await page.keyboard.press('Enter');
     await expect(said(page)).toHaveText('Moved to Warehouse.');
     expect(listed(await saved(page)).warehouse).toContain('take.1');
