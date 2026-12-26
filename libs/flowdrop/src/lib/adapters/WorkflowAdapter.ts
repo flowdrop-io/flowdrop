@@ -18,6 +18,7 @@ import type { Workflow, NodeMetadata, WorkflowFormat } from '../types/index.js';
 import { WORKFLOW_SCHEMA_VERSION } from '../schemas/index.js';
 import { v4 as uuidv4 } from 'uuid';
 import { generateNodeId } from '../utils/nodeIds.js';
+import { renameBusIds, renameHandle, renameSwimlaneIds } from '../utils/drawingIds.js';
 
 /**
  * Standard workflow node interface (SvelteFlow-agnostic)
@@ -474,11 +475,20 @@ export class WorkflowAdapter {
       edge.id = uuidv4();
       edge.source = idMapping.get(edge.source) || edge.source;
       edge.target = idMapping.get(edge.target) || edge.target;
+      if (edge.sourceHandle) edge.sourceHandle = renameHandle(edge.sourceHandle, idMapping);
+      if (edge.targetHandle) edge.targetHandle = renameHandle(edge.targetHandle, idMapping);
     });
 
     cloned.id = uuidv4();
     cloned.name = newName || `${workflow.name} (Copy)`;
+    const { buses, swimlanes } = cloned.metadata ?? {};
     cloned.metadata = {
+      ...(buses !== undefined && {
+        buses: renameBusIds(buses, idMapping) as Workflow['metadata']['buses']
+      }),
+      ...(swimlanes !== undefined && {
+        swimlanes: renameSwimlaneIds(swimlanes, idMapping) as Workflow['metadata']['swimlanes']
+      }),
       schemaVersion: cloned.metadata?.schemaVersion || '1.0.0',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
