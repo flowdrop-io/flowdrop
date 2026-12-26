@@ -201,11 +201,15 @@ function isSaveConflict(error: unknown): ApiError | null {
   return e?.status === 409 && e.errorData?.error_code === 'CONFLICT' ? (error as ApiError) : null;
 }
 
-/** The last warnings notice of each instance. */
-const warningNotices = new WeakMap<FlowDropInstance, { id: string; key: string }>();
+/** The last warnings notice of each instance, and which workflow it speaks of. */
+const warningNotices = new WeakMap<
+  FlowDropInstance,
+  { id: string; key: string; workflowIds: string[]; load: number }
+>();
 let noticeCount = 0;
 
-function clearSaveWarnings(fd: FlowDropInstance): void {
+/** Close the instance's warnings notice, for example when its editor goes away. */
+export function dismissSaveWarnings(fd: FlowDropInstance): void {
   const notice = warningNotices.get(fd);
   if (!notice) return;
   warningNotices.delete(fd);
@@ -215,16 +219,22 @@ function clearSaveWarnings(fd: FlowDropInstance): void {
 /**
  * The notice for a save the backend accepted with warnings; it stays until
  * closed. `repeatable` is false for autosave, which must not reopen a notice
- * the person closed.
+ * the person closed. `about` names ids the saved workflow has besides the
+ * one in the store.
  */
-function showSaveWarnings(fd: FlowDropInstance, warnings: SaveWarning[], repeatable = true): void {
+function showSaveWarnings(
+  fd: FlowDropInstance,
+  warnings: SaveWarning[],
+  repeatable = true,
+  about: unknown[] = []
+): void {
   const key = JSON.stringify([fd.workflow.current?.id, warnings]);
   const last = warningNotices.get(fd);
   const same = last?.key === key;
   const closed = last !== undefined && closedByPerson(last.id);
   if (same && closed && !repeatable) return;
   if (last && (!same || closed)) {
-    clearSaveWarnings(fd);
+    dismissSaveWarnings(fd);
     forgetClosed(last.id);
   }
   const copy = fd.messages().saveWarnings;
@@ -240,7 +250,27 @@ function showSaveWarnings(fd: FlowDropInstance, warnings: SaveWarning[], repeata
     },
     { id }
   );
-  warningNotices.set(fd, { id, key });
+  const workflowIds = [...(same ? last.workflowIds : []), fd.workflow.current?.id, ...about]
+    .filter(Boolean)
+    .map(String);
+  warningNotices.set(fd, { id, key, workflowIds, load: fd.workflow.loadGeneration });
+}
+
+/**
+ * Close the notice when the editor holds another workflow than the one it is
+ * about. A new id alone is not another workflow: a first save gives one.
+ */
+export function dismissStaleSaveWarnings(fd: FlowDropInstance): void {
+  const notice = warningNotices.get(fd);
+  if (!notice) return;
+  const current = fd.workflow.current;
+  // Without an id, only the load tells one workflow from the next.
+  const same =
+    !!current &&
+    (current.id
+      ? notice.workflowIds.includes(String(current.id))
+      : fd.workflow.loadGeneration === notice.load);
+  if (!same) dismissSaveWarnings(fd);
 }
 
 /**
@@ -249,7 +279,7 @@ function showSaveWarnings(fd: FlowDropInstance, warnings: SaveWarning[], repeata
  */
 export function showCarriedSaveWarnings(fd: FlowDropInstance, workflowId: string): void {
   const warnings = takeCarriedSaveWarnings(workflowId);
-  if (warnings.length > 0) showSaveWarnings(fd, warnings);
+  if (warnings.length > 0) showSaveWarnings(fd, warnings, true, [workflowId]);
 }
 
 /**
@@ -543,7 +573,7 @@ async function runSave(
     fd.workflow.acknowledgeServer({ revision: savedWorkflow.revision, can: savedWorkflow.can });
 
     heard.push(...warnings);
-    if (warnings.length === 0) clearSaveWarnings(fd);
+    if (warnings.length === 0) dismissSaveWarnings(fd);
 
     // Mark dirty state as clean
     if (onMarkAsSaved) {
@@ -570,7 +600,10 @@ async function runSave(
     if (loadingToast) dismissToast(loadingToast);
     if (features.showToasts) {
       workflowToasts.saved(finalWorkflow.name);
-      if (warnings.length > 0) showSaveWarnings(fd, warnings, interactive);
+      if (warnings.length > 0) {
+        const about = [currentWorkflow.id, savedWorkflow.id];
+        showSaveWarnings(fd, warnings, interactive, about);
+      }
     }
 
     // After-save hook
@@ -719,7 +752,7 @@ async function afterSavedAsCopy(
     if (warnings.length > 0) {
       void tellHost('onWarnings', () => options.onWarnings?.(warnings));
       // Shown first: a host or the editor may leave the page next.
-      if (showToasts) showSaveWarnings(fd, warnings);
+      if (showToasts) showSaveWarnings(fd, warnings, true, [copy.id]);
     }
     const handler = options.eventHandlers?.onSavedAsCopy;
     if (handler) {

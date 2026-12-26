@@ -16,11 +16,16 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Workflow } from '$lib/types/index.js';
-import { globalSaveWorkflow, globalExportWorkflow } from '$lib/services/globalSave.js';
+import {
+  globalSaveWorkflow,
+  globalExportWorkflow,
+  dismissStaleSaveWarnings
+} from '$lib/services/globalSave.js';
 import { ApiError } from '$lib/api/enhanced-client.js';
 import { SaveConflictStore } from '$lib/stores/saveConflictStore.svelte.js';
 import { defaultMessages } from '$lib/messages/defaults.js';
 import { apiToasts, dismissToast } from '$lib/services/toastService.js';
+import { getDefaultInstance } from '$lib/stores/instanceContainer.svelte.js';
 import { noteClosedByPerson } from '$lib/services/toastClosed.js';
 import { createTestNode, createTestWorkflow } from '../../utils/index.js';
 
@@ -892,6 +897,45 @@ describe('globalSaveWorkflow', () => {
       const autosave = globalSaveWorkflow({ interactive: false, onWarnings: boom });
 
       await expect(Promise.all([first, joined, autosave])).resolves.toEqual([true, true, true]);
+    });
+  });
+
+  describe('the warnings notice and the workflow in the editor', () => {
+    async function noticeFor(stored: string, answered: string): Promise<string> {
+      mockGetWorkflowStore.mockReturnValue(storeWorkflow(stored));
+      const answer = {
+        ...backendWorkflow(answered),
+        warnings: [{ code: 'c', message: `about ${stored}` }]
+      };
+      mockClientSave.mockResolvedValue(answer);
+      mockClientUpdate.mockResolvedValue(answer);
+      mockShowWarning.mockImplementation((_content, options) => options.id);
+      await globalSaveWorkflow({});
+      vi.mocked(dismissToast).mockClear();
+      return mockShowWarning.mock.results.at(-1)!.value;
+    }
+
+    function holds(id: string): void {
+      mockGetWorkflowStore.mockReturnValue(storeWorkflow(id));
+      dismissStaleSaveWarnings(getDefaultInstance());
+    }
+
+    it('is closed when another workflow is there', async () => {
+      const notice = await noticeFor('wf-1', 'wf-1');
+      holds('wf-2');
+      expect(dismissToast).toHaveBeenCalledWith(notice);
+    });
+
+    it('stays for the same workflow loaded again', async () => {
+      const notice = await noticeFor('wf-1', 'wf-1');
+      holds('wf-1');
+      expect(dismissToast).not.toHaveBeenCalledWith(notice);
+    });
+
+    it('stays when a first save only changes the id', async () => {
+      const notice = await noticeFor('', 'server-7');
+      holds('server-7');
+      expect(dismissToast).not.toHaveBeenCalledWith(notice);
     });
   });
 
