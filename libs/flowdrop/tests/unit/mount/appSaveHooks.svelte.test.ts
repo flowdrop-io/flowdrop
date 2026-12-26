@@ -1,0 +1,99 @@
+/**
+ * The host's save hooks on a save made through the mounted app (`app.save()`).
+ */
+
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { mountFlowDropApp } from '../../../src/lib/svelte-app.js';
+import type { NodeMetadata, Workflow, WorkflowNode } from '../../../src/lib/types/index.js';
+import { DEFAULT_PORT_CONFIG } from '../../../src/lib/config/defaultPortConfig.js';
+
+const textType = {
+  node_type_id: 'text_input',
+  name: 'Text Input',
+  category: 'inputs',
+  inputs: [],
+  outputs: [{ id: 'value', name: 'Value', type: 'output', dataType: 'string' }],
+  configSchema: { type: 'object', properties: {} }
+} as NodeMetadata;
+
+function node(id: string): WorkflowNode {
+  return {
+    id,
+    type: 'default',
+    position: { x: 0, y: 0 },
+    data: { label: id, config: {}, metadata: textType }
+  } as WorkflowNode;
+}
+
+const makeWorkflow = (): Workflow =>
+  ({
+    id: 'wf-app-save',
+    name: 'App save',
+    nodes: [node('a.1'), node('b.1')],
+    edges: [{ id: 'e1', source: 'a.1', target: 'b.1' }],
+    metadata: { schemaVersion: '1.0.0', createdAt: '', updatedAt: '' }
+  }) as Workflow;
+
+let seq = 0;
+
+async function mountApp(extra: Partial<Parameters<typeof mountFlowDropApp>[1]> = {}) {
+  const el = document.createElement('div');
+  document.body.appendChild(el);
+  const { features, ...rest } = extra;
+  return mountFlowDropApp(el, {
+    instanceId: `app-save-${++seq}`,
+    portConfig: DEFAULT_PORT_CONFIG,
+    categories: [],
+    nodes: [textType],
+    workflow: makeWorkflow(),
+    features: { showToasts: false, autoSaveDraft: false, ...features },
+    ...rest
+  });
+}
+
+beforeEach(() => {
+  window.matchMedia = ((query: string) =>
+    ({
+      matches: false,
+      media: query,
+      addEventListener() {},
+      removeEventListener() {}
+    }) as unknown as MediaQueryList) as typeof window.matchMedia;
+  vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network'));
+  vi.spyOn(window, 'fetch').mockRejectedValue(new Error('no network'));
+});
+
+afterEach(() => {
+  document.body.innerHTML = '';
+  vi.restoreAllMocks();
+});
+
+describe('app.save()', () => {
+  async function savingApp(warnings?: { code: string; message: string }[]) {
+    const onAfterSave = vi.fn().mockResolvedValue(undefined);
+    const app = await mountApp({ eventHandlers: { onAfterSave } });
+    // A backend without the impact route: the save asks nothing.
+    vi.mocked(fetch).mockResolvedValue(new Response('{}', { status: 404 }));
+    vi.spyOn(app.instance.api.client, 'updateWorkflow').mockImplementation(
+      async () => ({ ...makeWorkflow(), ...(warnings && { warnings }) }) as Workflow
+    );
+    return { app, onAfterSave };
+  }
+
+  it('calls onAfterSave once with the saved workflow', async () => {
+    const { app, onAfterSave } = await savingApp();
+    expect(await app.save()).toBe(true);
+    expect(onAfterSave).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'wf-app-save' })
+    );
+    app.destroy();
+  });
+
+  it('hands over the warnings, and calls it once for two calls at once', async () => {
+    const warnings = [{ code: 'c', message: 'M' }];
+    const { app, onAfterSave } = await savingApp(warnings);
+    await Promise.all([app.save(), app.save()]);
+    expect(onAfterSave).toHaveBeenCalledExactlyOnceWith(expect.anything(), { warnings });
+    app.destroy();
+  });
+});

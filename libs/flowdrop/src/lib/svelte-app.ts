@@ -1173,8 +1173,9 @@ export async function mountFlowDropApp(
     globalSaveWorkflow({
       instance: fd,
       ...heard,
-      // The refused-save answers reach the host from here too, as from the Save button.
+      // The outcome of the save reaches the host from here too, as from the Save button.
       eventHandlers: {
+        onAfterSave: eventHandlers?.onAfterSave,
         onSavedAsCopy: eventHandlers?.onSavedAsCopy,
         onWorkflowLoad: eventHandlers?.onWorkflowLoad
       },
