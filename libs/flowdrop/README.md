@@ -118,6 +118,20 @@ saved in `metadata.buses`, which a backend must keep. Without it the same workfl
 | Mount option and `<App>` prop `showToolbox` | `false` hides the toolbox (default `true`)                      |
 | `NodeMetadata.extensions.bus.config`        | Config values set on a node when a bus is first plugged into it |
 
+## Swimlanes
+
+Lanes are rows drawn on the canvas that hold nodes, to show who or what a part of a workflow belongs to. Pick
+**Lanes** in the toolbox and drag around the nodes. They are a drawing: they assign, order and approve nothing,
+and the workflow still holds the same nodes and edges. All of it is saved in `metadata.swimlanes`, which a
+backend must keep.
+
+| Where                                       | What                                                                          |
+| ------------------------------------------- | ----------------------------------------------------------------------------- |
+| Mount option and `<App>` prop `showToolbox` | `false` hides the toolbox (default `true`)                                    |
+| `metadata.swimlanes`                        | Sets by id: `label`, `at`, `length`, `lanes` (`id`, `label`, `size`, `nodes`) |
+| Agent tools                                 | `set_lanes`, `move_to_lane`, `add_node` with `lane`, `inspect` "lanes"        |
+| Console                                     | `lanes`, `lanes set`, `put`, `take`, `rename`, `remove`, `tidy`               |
+
 ## Themes
 
 FlowDrop includes a theme system with built-in light/dark support:

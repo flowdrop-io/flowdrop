@@ -63,12 +63,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     The command says what goes on a new bus and the editor finds its path. `list edges` and the workflow
     state sent to the Assistant say which bus a wire is on, and `connect` says when the output is on a bus;
     it does not put the new wire there.
+- **Drawn lanes (swimlanes).** Rows on the canvas that hold nodes, to show who or what a part of a workflow
+  belongs to. A set of lanes has a title and one or more named lanes; with one unnamed lane it is a plain box
+  around a group. It is a drawing: lanes assign, order and approve nothing, no edge and no node changes, and
+  an engine that runs the workflow does not see them. All of it is saved in `metadata.swimlanes`, where each
+  lane lists the nodes it holds.
+  - Pick **Lanes** in the toolbox and drag a box around the nodes. From the keyboard, arrows move a cursor,
+    Enter places a corner, arrows size the box and Enter finishes. A new set cannot lie on another.
+  - A node dragged onto a lane is in it, and one dragged off is not. The label at the pointer says which before
+    you let go. Lanes grow to hold their nodes, and push away what they would cover. The node menu has "Move to
+    lane" and "Take out of the lanes".
+  - Drag the title to move a set with its nodes, a lane name to reorder, a lower or right edge to resize. "+ Lane"
+    adds one. The menu renames, adds, moves, tidies and removes. Removing lanes keeps the nodes. Each action is
+    one undo step.
+  - From the keyboard: arrows move a focused title, Shift and arrows resize a focused lane, Alt and up or down
+    reorder it, F2 renames, Enter opens the menu, Delete removes. Changes are read out.
+  - A drawn bus moves with its lanes and nodes.
+  - Drafts keep the lanes, and comparing your version with the saved one after a save conflict shows when they
+    differ.
+- **Tidy up and `layout auto` keep nodes in their lanes.** Lanes are resized to fit, and what lies below a set
+  that got shorter moves up with it. "Tidy this lane" and "Tidy these lanes" arrange only those, and "Tidy node"
+  keeps a node in its lane.
+- **Lanes for agents.** New tools `set_lanes` (one set of lanes, described as a whole; the editor places the
+  nodes) and `move_to_lane`; `add_node` takes an optional `lane`, and `inspect` takes "lanes". The workflow
+  state sent to the Assistant lists the sets, their lanes and node ids, without sizes or places. Commands that
+  add or move nodes say when this changed a lane.
+- **Lanes in the Console:** `lanes`, `lanes set "<set>" with "<lane>": <node>, …; …`, `lanes put … in <lane>`,
+  `lanes take … out`, `lanes rename`, `lanes remove` and `lanes tidy`.
+- **`Workflow.metadata.swimlanes`**, with the types `WorkflowSwimlanes` and `WorkflowLane`, in the JSON schema
+  and the OpenAPI description.
+- **Workflow store methods for lanes:** `addSwimlanes`, `addLane`, `removeLane`, `removeSwimlanes`,
+  `renameSwimlanes`, `renameLane`, `reorderLane`, `moveSwimlanes`, `resizeLane`, `resizeSwimlanes`, `putInLane`,
+  `takeOutOfLanes`, `dropCards` and `adoptSwimlanes`.
+
+  **Upgrading (hosts):** a host that does nothing sees a **Lanes** tool in the toolbox of an editable canvas
+  (`showToolbox: false` hides the toolbox) and the two new tools for the Assistant and WebMCP. Workflows without
+  lanes are saved, laid out and answered as before. A backend that stores only the workflow members it knows
+  must also keep `metadata.swimlanes`, or the lanes are gone after a reload; nodes and edges are not affected.
+  A change to lanes is reported to the host as a `node_move`. Set and lane ids contain no dots and node lists
+  are lists, so Drupal configuration storage takes the data as it is.
+
 - **Auto layout button** beside Tidy up: `layout auto`, then the view fits the result. One undo step.
 - **Tidy up a selection.** With two or more nodes selected, the broom, Shift+S, Shift+Alt+T and "Tidy n nodes" arrange
   those as a group; all others stay where they are. Console: `layout beautify only <nodeId> ...`; tools:
   `beautify_layout` with `nodeIds`.
 - **Canvas toolbox** on the left edge of an editable canvas: Move view (the default, a plain drag pans and
-  Shift+drag selects, as before), Select area and Bus. The `showToolbox` option of `mountFlowDropApp` and
+  Shift+drag selects, as before), Select area, Bus and Lanes. The `showToolbox` option of `mountFlowDropApp` and
   `mountWorkflowEditor`, and the prop of the same name on `<App>` (default `true`), hides it.
 - **`Workflow.metadata.buses`**, with the types `WorkflowBus`, `WorkflowBusLine`, `WorkflowBusPlug`,
   `WorkflowBusPin` and `BusPoint`.
