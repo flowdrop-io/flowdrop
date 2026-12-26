@@ -250,3 +250,21 @@ describe('other commands and buses', () => {
     expect(buses()[0].lines[0].to).toHaveLength(2);
   });
 });
+
+describe('lists of wires', () => {
+  it.each(['a.1:one,b.1:two', 'a.1:one, b.1:two', 'a.1:one b.1:two'])('takes "%s"', (list) => {
+    open();
+    expect(run(`bus create with ${list}`).ok).toBe(true);
+    expect(buses()[0].lines.map(({ from }) => from)).toEqual(['a.1:one', 'b.1:two']);
+  });
+
+  it.each([
+    'a.1:one > c.1:in b.1:two>d.1:more',
+    'a.1:one -> c.1:in b.1:two → d.1:more',
+    'a.1:one to c.1:in b.1:two to d.1:more'
+  ])('keeps a wire written with spaces whole in "%s"', (list) => {
+    const parsed = parseCommand(`bus take ${list} off`);
+    expect(parsed.ok && parsed.command).toMatchObject({ type: 'bus_take_off' });
+    expect(parsed.ok && (parsed.command as { wires: string[] }).wires).toHaveLength(2);
+  });
+});

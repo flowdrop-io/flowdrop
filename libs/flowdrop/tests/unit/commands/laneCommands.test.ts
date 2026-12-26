@@ -656,3 +656,127 @@ describe('set_lanes and buses', () => {
     expect(y - node.position.y).toBe(280 - was.position.y);
   });
 });
+
+describe('clear --all with lanes and buses', () => {
+  const drawn = () => {
+    const document = chat();
+    document.metadata!.buses = {
+      bus: {
+        label: 'Bus',
+        path: [
+          [380, 280],
+          [500, 280]
+        ]
+      }
+    } as never;
+    return document;
+  };
+
+  it('leaves neither, and one undo brings everything back', () => {
+    const view = open(drawn());
+    const result = view.say('clear --all');
+    expect(said(result)).toContain('removed the lanes and the buses');
+    expect(view.now().nodes).toEqual([]);
+    expect(view.now().metadata?.swimlanes).toBeUndefined();
+    expect(view.now().metadata?.buses).toBeUndefined();
+    view.undo();
+    expect(picture(view.now())).toEqual(picture(view.start));
+    expect(view.now().metadata?.buses).toEqual(view.start.metadata?.buses);
+    expect(view.now().edges).toEqual(view.start.edges);
+    expect(view.fd.history.canUndo()).toBe(false);
+  });
+
+  it('removes lanes of a workflow without nodes', () => {
+    const view = open(workflow([], { s: set([lane('a', 200)]) }));
+    expect(said(view.say('clear --all'))).toContain('removed the lanes');
+    expect(view.now().metadata?.swimlanes).toBeUndefined();
+  });
+
+  it('plain clear keeps the lanes, emptied', () => {
+    const view = open(drawn());
+    view.say('clear');
+    expect(lists(view.now())).toEqual([[], []]);
+    expect(view.now().metadata?.buses).toBeDefined();
+  });
+});
+
+describe('beautify_layout with a lanes target', () => {
+  const tidy = (lanes: unknown, more: object = {}) =>
+    ({ type: 'beautify_layout', lanes, ...more }) as Command;
+
+  it.each([
+    ['text', 'a'],
+    ['an empty list', []],
+    ['a list', ['a']],
+    ['null', null],
+    ['no set id', {}],
+    ['a lane id that is no text', { setId: 's', laneId: 1 }]
+  ])('refuses %s', (_, lanes) => {
+    const view = open(chat());
+    expect(validateCommand(tidy(lanes))).toContain('"lanes" must be');
+    expect(view.run(tidy(lanes))).toMatchObject({ ok: false, code: 'INVALID_ARGUMENT' });
+    expect(view.now()).toBe(view.start);
+  });
+
+  it.each([
+    [{ setId: 'nope' }, 'There is no set of lanes "nope".'],
+    [{ setId: 's', laneId: 'nope' }, 'The set "s" has no lane "nope".']
+  ])('refuses the unknown %o', (lanes, message) => {
+    const view = open(chat());
+    expect(said(view.run(tidy(lanes)))).toBe(message);
+    expect(view.now()).toBe(view.start);
+  });
+
+  it('refuses nodeIds beside lanes, as one of them would be ignored', () => {
+    const view = open(chat());
+    const result = view.run(tidy({ setId: 's' }, { nodeIds: ['l.1'] }));
+    expect(said(result)).toBe('Give nodeIds or lanes, not both.');
+  });
+
+  it('takes a set and a lane that are there', () => {
+    const view = open(chat());
+    expect(validateCommand(tidy({ setId: 's', laneId: 'a' }))).toBeNull();
+    expect(view.run(tidy({ setId: 's', laneId: 'a' })).ok).toBe(true);
+    expect(view.run(tidy({ setId: 's' })).ok).toBe(true);
+  });
+});
+
+describe('add_node with a lane and a position', () => {
+  const add = (position: { x: number; y: number }) =>
+    ({ type: 'add_node', nodeTypeId: 'task', lane: 'B', position }) as const;
+
+  it('keeps a position inside the lane', () => {
+    const view = open(chat());
+    const result = view.run(add({ x: 400, y: 300 }));
+    expect(result).toMatchObject({ ok: true, data: { position: { x: 400, y: 300 } } });
+    expect(said(result)).not.toContain('position');
+    expect(lists(view.now())![1]).toContain('task.1');
+    expectSound(view);
+    view.undo();
+    expect(picture(view.now())).toEqual(picture(view.start));
+  });
+
+  it('puts the node in the lane and says so when the position is outside it', () => {
+    const view = open(chat());
+    const result = view.run(add({ x: 400, y: 2000 }));
+    const { x, y } = view.now().nodes.at(-1)!.position;
+    expect(y).toBeLessThan(440);
+    expect(said(result)).toContain(
+      `The position (400, 2000) is outside that lane, so it was placed in it at (${x}, ${y}).`
+    );
+    expect(result).toMatchObject({ data: { position: { x, y } } });
+    expectSound(view);
+  });
+
+  it('says so when a position inside the lane had to be shifted', () => {
+    const view = open(chat());
+    // On top of b.1.
+    const result = view.run(add({ x: 140, y: 260 }));
+    const { x, y } = view.now().nodes.at(-1)!.position;
+    expect([x, y]).not.toEqual([140, 260]);
+    expect(said(result)).toContain(
+      `There was no room at (140, 260), so it was placed at (${x}, ${y}).`
+    );
+    expectSound(view);
+  });
+});

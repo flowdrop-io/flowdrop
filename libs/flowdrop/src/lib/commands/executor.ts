@@ -68,7 +68,7 @@ import {
   tidyTarget,
   writeLaneChange
 } from './laneCommands.js';
-import { putInLane } from '../utils/swimlanes/cards.js';
+import { previewDrop, putInLane } from '../utils/swimlanes/cards.js';
 import type { LayoutCard, LayoutMetrics, LayoutOptions, SweepResult } from '../layout/index.js';
 import type { ConfigProperty, ConfigSchema, Branch, DynamicPort } from '../types/index.js';
 import type {
@@ -89,7 +89,9 @@ import { applyConnectionStyling } from '../utils/edgeStyling.js';
 import { computeSwapPreview, executeSwap } from '../utils/nodeSwap.js';
 import { computeAutoLayout } from '../adapters/agentspec/autoLayout.js';
 import { interfaceTagReserve } from '../utils/interfaceTags.js';
-import { edgeBus, readBuses } from '../utils/bus/read.js';
+import { edgeBus, readBuses, storedBuses } from '../utils/bus/read.js';
+import { storedSwimlanes } from '../utils/swimlanes/read.js';
+import { isLaneTarget } from './validate.js';
 import { normalizePlaygroundChat, withPlaygroundChat } from '../utils/playgroundChat.js';
 
 import {
@@ -281,23 +283,36 @@ function executeAddNode(
   const shortId = toShortId(nodeId);
   let said = `Added ${metadata.name} as ${shortId}`;
   let described: AddNodeResultData['lanes'];
+  let placed = '';
   if (!lanes) {
     context.dispatch.addNode(node);
   } else {
     if (!command.position && !lane) node.position = clearOfLanes(workflow, node, context);
     const added = { ...workflow, nodes: [...workflow.nodes, node] };
-    const next = lane
-      ? putInLane(added, {
-          nodeIds: [nodeId],
-          setId: lane.value.setId,
-          laneId: lane.value.laneId,
-          sizeOf: laneSizes(added, context)
-        })
-      : settleCards(added, [nodeId], context);
+    const sizeOf = laneSizes(added, context);
+    // A position in the lane asked for is kept: the card lands as if dropped there.
+    const drop = command.position && {
+      moves: [{ id: nodeId, at: command.position }],
+      leadId: nodeId,
+      sizeOf
+    };
+    const under = drop && previewDrop(added, drop)?.to;
+    const inside =
+      !!lane && under?.setId === lane.value.setId && under.laneId === lane.value.laneId;
+    const next =
+      lane && !inside
+        ? putInLane(added, {
+            nodeIds: [nodeId],
+            setId: lane.value.setId,
+            laneId: lane.value.laneId,
+            sizeOf
+          })
+        : settleCards(added, [nodeId], context);
     position = next.nodes.find((entry) => entry.id === nodeId)!.position;
+    if (lane && command.position) placed = placedElsewhere(command.position, position, inside);
     described = describeLanes(next);
     const changes = laneChanges(workflow, next);
-    said = andThen(said, changes || 'It is in no lane.');
+    said = andThen(andThen(said, changes || 'It is in no lane.'), placed);
     // Lanes that did not change leave one new node, added as any other.
     if (next.metadata === added.metadata) context.dispatch.addNode({ ...node, position });
     else writeLaneChange(context, workflow, next);
@@ -312,6 +327,19 @@ function executeAddNode(
   };
 
   return { ok: true, message: said, data: resultData };
+}
+
+/** Why a new card is not where it was asked to be, or nothing when it is. */
+function placedElsewhere(
+  asked: { x: number; y: number },
+  got: { x: number; y: number },
+  inside: boolean
+): string {
+  if (asked.x === got.x && asked.y === got.y) return '';
+  const [from, to] = [`(${asked.x}, ${asked.y})`, `(${got.x}, ${got.y})`];
+  return inside
+    ? `There was no room at ${from}, so it was placed at ${to}.`
+    : `The position ${from} is outside that lane, so it was placed in it at ${to}.`;
 }
 
 function executeDeleteNode(
@@ -1179,7 +1207,7 @@ export const COMMAND_HELP: Array<{
     name: 'clear',
     syntax: 'clear [--all]',
     description:
-      'Remove all nodes and edges; the interface stays, unbound. --all also removes the interface and the Playground chat settings'
+      'Remove all nodes and edges; the interface stays, unbound. --all also removes the interface, the Playground chat settings, the lanes and the buses'
   },
   {
     name: 'duplicate',
@@ -1481,7 +1509,8 @@ function executeRedo(context: CommandContext): CommandResult {
  * Empty the canvas. The interface is the workflow's contract and outlives its
  * body, so plain `clear` keeps every entry and only unbinds it (the store drops
  * the Playground replies on the removed nodes). `clear --all` removes the
- * interface and the Playground chat settings too. Either is one undo step.
+ * interface, the Playground chat settings, the drawn lanes and the buses too.
+ * Either is one undo step.
  */
 function executeClear(
   command: Extract<Command, { type: 'clear' }>,
@@ -1501,16 +1530,30 @@ function executeClear(
   if (command.all) {
     const hadInterface = inputs.length + outputs.length > 0;
     const hadChat = Boolean(workflow.playground?.chat);
+    // Without nodes they would stay behind as empty drawings.
+    const hadLanes = Object.keys(storedSwimlanes(workflow)).length > 0;
+    const hadBuses = Object.keys(storedBuses(workflow)).length > 0;
+    const drawings = {
+      ...(hadLanes && { swimlanes: undefined }),
+      ...(hadBuses && { buses: undefined })
+    };
     context.dispatch.batchUpdate({
       nodes: [],
       edges: [],
       // An empty contract, not `undefined`: a save omits an absent interface,
       // and the server would keep the stored one.
       ...(hadInterface && { interface: { inputs: [], outputs: [] } }),
-      ...(hadChat && { playground: withPlaygroundChat(workflow.playground, null) })
+      ...(hadChat && { playground: withPlaygroundChat(workflow.playground, null) }),
+      ...((hadLanes || hadBuses) && { metadata: drawings })
     });
-    const also = [hadInterface && 'the interface', hadChat && 'the Playground chat settings'];
-    const extra = also.filter(Boolean).join(' and ');
+    const also = [
+      hadInterface && 'the interface',
+      hadChat && 'the Playground chat settings',
+      hadLanes && 'the lanes',
+      hadBuses && 'the buses'
+    ].filter(Boolean);
+    const last = also.pop();
+    const extra = also.length ? `${also.join(', ')} and ${last}` : last;
     return { ok: true, message: extra ? `${cleared}, and removed ${extra}` : cleared };
   }
 
@@ -2102,6 +2145,21 @@ function layoutResultData(
   return { changed, before: counts(before), after: counts(after) };
 }
 
+/** What is wrong with the lanes a Tidy is for, or null. */
+function laneTargetProblem(
+  { lanes, nodeIds }: Extract<Command, { type: 'beautify_layout' }>,
+  workflow: Workflow
+): string | null {
+  if (!isLaneTarget(lanes)) return 'lanes must be a { setId, laneId? } object.';
+  if (nodeIds) return 'Give nodeIds or lanes, not both.';
+  const set = laneSetsOf(workflow).find((entry) => entry.id === lanes.setId);
+  if (!set) return `There is no set of lanes "${lanes.setId}".`;
+  if (lanes.laneId !== undefined && !set.lanes.some((lane) => lane.id === lanes.laneId)) {
+    return `The set "${set.id}" has no lane "${lanes.laneId}".`;
+  }
+  return null;
+}
+
 /** `layout beautify`: the graph sweep, one `batchUpdate` (one undo step) for every change. */
 function executeSweepLayout(
   command: Extract<Command, { type: 'beautify_layout' }>,
@@ -2117,6 +2175,8 @@ function executeSweepLayout(
   if (command.nodeIds?.length === 0) {
     return { ok: false, error: 'No nodes to tidy.', code: 'INVALID_ARGUMENT' };
   }
+  const wrong = command.lanes !== undefined && laneTargetProblem(command, workflow);
+  if (wrong) return { ok: false, error: wrong, code: 'INVALID_ARGUMENT' };
   if (command.nodeIds) {
     only = new Set();
     for (const id of command.nodeIds) {

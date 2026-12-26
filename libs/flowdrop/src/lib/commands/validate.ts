@@ -12,6 +12,8 @@ import type { Command } from './types.js';
 type FieldKind =
   | 'stringOrNull'
   | 'lanes'
+  /** A `{ setId, laneId? }` object. */
+  | 'laneTarget'
   | 'string'
   | 'number'
   | 'boolean'
@@ -88,7 +90,9 @@ const RULES: Record<Command['type'], FieldRules> = {
   swap_node: { required: { ...NODE_ID, newTypeId: 'string' } },
   move_node: { required: { ...NODE_ID, position: 'point' } },
   auto_layout: { optional: { direction: ['horizontal', 'vertical'] } },
-  beautify_layout: { optional: { nodeIds: 'strings', dryRun: 'boolean', ...GAPS } },
+  beautify_layout: {
+    optional: { nodeIds: 'strings', lanes: 'laneTarget', dryRun: 'boolean', ...GAPS }
+  },
   inspect_node_layout: { required: NODE_ID, optional: GAPS },
   beautify_node: {
     required: NODE_ID,
@@ -154,6 +158,15 @@ const RULES: Record<Command['type'], FieldRules> = {
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
+/** Whether a value names a set of lanes, or one lane in it. */
+export function isLaneTarget(value: unknown): value is { setId: string; laneId?: string } {
+  const target = value as { setId?: unknown; laneId?: unknown } | null | undefined;
+  return (
+    typeof target?.setId === 'string' &&
+    (target.laneId === undefined || typeof target.laneId === 'string')
+  );
+}
+
 /** What is wrong with a chat edit's fields, or null when it is well formed. */
 function chatEditProblem(value: unknown): string | null {
   if (typeof value !== 'object' || value === null) return 'not an object';
@@ -217,6 +230,8 @@ function matches(value: unknown, kind: FieldKind): boolean {
     }
     case 'chatEdit':
       return chatEditProblem(value) === null;
+    case 'laneTarget':
+      return isLaneTarget(value);
     case 'point': {
       const point = value as { x?: unknown; y?: unknown } | null;
       return (
@@ -236,6 +251,7 @@ function describe(kind: FieldKind): string {
   if (kind === 'point') return 'an { x, y } object of numbers';
   if (kind === 'stringOrNull') return 'a string or null';
   if (kind === 'lanes') return 'a list of { name, nodes } lanes';
+  if (kind === 'laneTarget') return 'a { setId, laneId? } object';
   if (kind === 'target') return 'a { nodeId, port } object or null';
   if (kind === 'chatEdit')
     return 'a chat edit object (kind input, limit, reply, sub_replies, off or move_turns) with its fields';
