@@ -777,6 +777,8 @@
     lanePreview = null;
     arrowMoved = false;
     if (machine.current === 'dragging') machine.send('STOP_DRAG');
+    // A card still being placed must not hold the sync off for the new workflow.
+    if (machine.current === 'dropping') machine.send('DROP_CANCELLED');
   }
   /** What xyflow last moved the cards by. */
   let lastDragEvent: MouseEvent | TouchEvent | null = null;
@@ -1435,6 +1437,7 @@
     // off while a node is added (see its permissions), so every placement
     // goes through it, not only a sidebar drop.
     machine.send('START_DROP');
+    const load = fd.workflow.loadGeneration;
 
     const newNode = NodeOperationsHelper.createNodeFromDrop(nodeTypeData, position, flowNodes);
 
@@ -1456,8 +1459,11 @@
     const done = (async () => {
       await tick();
 
+      if (history) await settleNewCard(newNode.id);
+      // Another workflow was loaded meanwhile: this card and the `dropping`
+      // state are gone with the old one.
+      if (fd.workflow.loadGeneration !== load) return;
       if (history) {
-        await settleNewCard(newNode.id);
         const storeValue = fd.workflow.current;
         if (storeValue) {
           fd.workflow.pushHistory('Add node', storeValue);
@@ -1473,10 +1479,12 @@
   /** A new card joins the lane it landed on, once it is measured. */
   async function settleNewCard(id: string): Promise<void> {
     if (swimlanes.length === 0) return;
+    const load = fd.workflow.loadGeneration;
     for (let frame = 0; frame < 10 && fd.measureNode && !fd.measureNode(id); frame++) {
       await new Promise(requestAnimationFrame);
     }
-    settleCards([id], id);
+    // A workflow loaded meanwhile may have a card of the same id, which did not move.
+    if (fd.workflow.loadGeneration === load) settleCards([id], id);
   }
 
   /**
@@ -1598,8 +1606,10 @@
     flowNodes = flowNodes.map((n) => (n.id === id ? { ...n, data: { ...n.data, label } } : n));
     syncFlowToStore();
     if (outcome === 'add' && swimlanes.length > 0) {
+      const load = fd.workflow.loadGeneration;
       await tick();
       await settleNewCard(id);
+      if (fd.workflow.loadGeneration !== load) return;
     }
     const storeValue = fd.workflow.current;
     if (storeValue) {
