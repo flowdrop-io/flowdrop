@@ -125,3 +125,30 @@ test('arrows while typing move no card', async ({ page }) => {
   expect((await box(card(page, first))).x).toBeCloseTo(was.x, 0);
   await expect(page.locator('[data-dirty="true"]')).toHaveCount(0);
 });
+
+for (const [workflow, lanes] of [
+  ['simple', 'without lanes'],
+  ['swimlanes', 'with lanes']
+] as const) {
+  test(`arrows from a port inside a card move it for good, and say so, ${lanes}`, async ({
+    page
+  }) => {
+    const [first] = await open(page, `workflow=${workflow}`);
+    const before = await positions(page);
+    await page.reload();
+    await expect(cards(page).first()).toBeVisible();
+    await still(page);
+
+    await card(page, first).click({ position: { x: 100, y: 12 } });
+    const port = card(page, first).locator('.svelte-flow__handle-right').first();
+    await port.focus();
+    await expect(port).toBeFocused();
+    await hold(page, 'ArrowRight', 1);
+    await expect(saveButton(page)).toHaveAttribute('data-dirty', 'true');
+    const after = (await positions(page))[first];
+    expect(after.x).toBeGreaterThan(before[first].x);
+    await expect(page.locator('[aria-live="assertive"]').first()).toHaveText(
+      `Moved selected node right. New position, x: ${Math.trunc(after.x)}, y: ${Math.trunc(after.y)}`
+    );
+  });
+}

@@ -223,6 +223,18 @@
   }
 
   /** Convert a viewport (client) point to flow coordinates. */
+  /**
+   * Say that the selected cards moved, in xyflow's words and live region: a move
+   * made here and not by xyflow would else be silent to a screen reader.
+   */
+  export function announceMove(direction: string, { x, y }: { x: number; y: number }): void {
+    flowStore.ariaLiveMessage = flowStore.ariaLabelConfig['node.a11yDescription.ariaLiveMessage']({
+      direction,
+      x: ~~x,
+      y: ~~y
+    });
+  }
+
   export function canvasScreenToFlow(point: { x: number; y: number }): { x: number; y: number } {
     return screenToFlowPosition(point);
   }

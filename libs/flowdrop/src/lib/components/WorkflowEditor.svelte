@@ -1035,8 +1035,10 @@
     const step = arrowStep(event.key, false);
     if (!step || event.ctrlKey || event.metaKey || event.altKey) return;
     if (!canvasEditable) return;
-    const wrapper = target.classList.contains('svelte-flow__node') ? target : null;
-    if (!wrapper && !target.classList.contains('svelte-flow__selection-wrapper')) return;
+    // As xyflow: typing moves no card; anything else inside a card does.
+    if (target.closest('input, textarea, select, [contenteditable], .nokey')) return;
+    const wrapper = target.closest<HTMLElement>('.svelte-flow__node');
+    if (!wrapper && !target.closest('.svelte-flow__selection-wrapper')) return;
     const selected = flowNodes.filter((n) => n.selected);
     const lead = wrapper ? selected.find((n) => n.id === wrapper.dataset.id) : selected[0];
     if (!lead) return;
@@ -1067,6 +1069,9 @@
       syncFlowToStore();
       settleCards(ids, lead.id, sizeOf);
     });
+    const landed = fd.workflow.current?.nodes.find((n) => n.id === lead.id)?.position;
+    const direction = event.key.replace('Arrow', '').toLowerCase();
+    if (landed) canvasControllerRef?.announceMove(direction, landed);
     arrowMoved = true;
   }
 
