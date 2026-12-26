@@ -118,7 +118,12 @@ function sharedColumns(
   const wired = new Set(
     graph.wires.filter((w) => w.source !== w.target).flatMap((w) => [w.source, w.target])
   );
-  const ranks = columnRanks(graph);
+  // By the wires among these: a node outside that feeds a lane takes no column in it.
+  const own = new Set(mine.map((c) => c.id));
+  const ranks = columnRanks({
+    cards: mine,
+    wires: graph.wires.filter((w) => own.has(w.source) && own.has(w.target))
+  });
   const rank = new Map<string, number>();
   for (const c of mine) if (c.kind === 'card' && wired.has(c.id)) rank.set(c.id, ranks.get(c.id)!);
   if (rank.size === 0) {

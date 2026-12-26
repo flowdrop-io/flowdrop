@@ -115,6 +115,21 @@ describe('tidy up with lanes', () => {
     expect(places(view.now())).toEqual(after);
   });
 
+  it('gives a node that feeds a lane from outside no column in the lane', () => {
+    const view = open(
+      wired(
+        [node('l1', -400, 60), node('a1', 160, 60), node('c1', 160, 260), node('b1', 640, 260)],
+        // `c1` starts a chain of its own inside the lanes.
+        [wire('l1', 'a1'), wire('c1', 'b1')],
+        { s: set([lane('a', 200, ['a1']), lane('b', 200, ['c1', 'b1'])], [0, 0], 900) }
+      )
+    );
+    view.run(tidy);
+    // Still the first column of the lanes, not one column further right.
+    expect(at(view.now(), 'a1')![0]).toBeLessThanOrEqual(160);
+    expect(at(view.now(), 'l1')![0]).toBe(-400);
+  });
+
   it('only shrinks the lanes when it finds nothing better, the cards as they are', () => {
     const view = open(roomy());
     const result = view.run(tidy);
