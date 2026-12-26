@@ -77,7 +77,7 @@ describe('isMutatingCommand', () => {
 });
 
 describe('isLayoutCommand', () => {
-  it.each(['auto_layout', 'beautify_layout', 'beautify_node'])(
+  it.each(['auto_layout', 'beautify_layout', 'beautify_node', 'lanes_tidy', 'set_lanes'])(
     '%s re-positions nodes',
     (commandType) => {
       expect(isLayoutCommand(commandType)).toBe(true);
@@ -86,12 +86,16 @@ describe('isLayoutCommand', () => {
 
   // Viewport commands only move the camera — they must stay runnable even when
   // AI layout changes are disabled (issue #36).
-  it.each(['canvas_action', 'add_node', 'move_node', 'set_config', 'unknown_command'])(
-    '%s is not a layout command',
-    (commandType) => {
-      expect(isLayoutCommand(commandType)).toBe(false);
-    }
-  );
+  it.each([
+    'canvas_action',
+    'add_node',
+    'move_node',
+    'move_to_lane',
+    'set_config',
+    'unknown_command'
+  ])('%s is not a layout command', (commandType) => {
+    expect(isLayoutCommand(commandType)).toBe(false);
+  });
 
   it('matches the parsed command types for the layout DSL commands', () => {
     for (const input of [

@@ -51,7 +51,15 @@ export function isMutatingCommand(commandType: string): boolean {
  * Viewport commands (`canvas fitview`, zoom, pan) are deliberately absent —
  * they only move the camera and leave the stored arrangement intact.
  */
-const LAYOUT_COMMANDS = new Set(['auto_layout', 'beautify_layout', 'beautify_node', 'lanes_tidy']);
+// `set_lanes` arranges the nodes it lists. `move_to_lane` places only what it names,
+// as `move_node` does, so it is not here.
+const LAYOUT_COMMANDS = new Set([
+  'auto_layout',
+  'beautify_layout',
+  'beautify_node',
+  'lanes_tidy',
+  'set_lanes'
+]);
 
 /**
  * Determine whether a DSL command type re-arranges existing node positions.
