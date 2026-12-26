@@ -1026,14 +1026,15 @@
   }
 
   /**
-   * The arrow keys on selected cards, where there are lanes: moved here and not
-   * by xyflow, so that they settle and can be undone. Captured before it.
+   * The arrow keys on selected cards: moved here and not by xyflow, which tells
+   * nobody, so that the move is saved, can be undone and settles in the lanes.
+   * Captured before it.
    */
   function handleArrowKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement;
     const step = arrowStep(event.key, false);
     if (!step || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (!canvasEditable || swimlanes.length === 0) return;
+    if (!canvasEditable) return;
     const wrapper = target.classList.contains('svelte-flow__node') ? target : null;
     if (!wrapper && !target.classList.contains('svelte-flow__selection-wrapper')) return;
     const selected = flowNodes.filter((n) => n.selected);
@@ -1041,6 +1042,8 @@
     if (!lead) return;
     event.preventDefault();
     event.stopPropagation();
+    // Test mode: the keys change nothing, not even on screen.
+    if (props.editorMode === 'test') return;
     syncMovedCards();
     const workflow = fd.workflow.current;
     if (!workflow) return;
@@ -1049,7 +1052,13 @@
     const ids = selected.map((n) => n.id);
     const sizeOf = laneSizes();
     const by = { x: step[0] * size, y: step[1] * size };
-    const moves = arrowMoves(workflow, { ids, leadId: lead.id, by, sizeOf });
+    let moves = arrowMoves(workflow, { ids, leadId: lead.id, by, sizeOf });
+    // Without lanes a card lands on the grid, as when dragged; lanes place their own.
+    if (snapGrid && swimlanes.length === 0) {
+      const [gx, gy] = snapGrid;
+      const snap = (value: number, grid: number) => Math.round(value / grid) * grid;
+      moves = moves.map(({ id, at }) => ({ id, at: { x: snap(at.x, gx), y: snap(at.y, gy) } }));
+    }
     // Against an edge nothing moves, and nothing is written.
     if (dropCards(workflow, { moves, leadId: lead.id, sizeOf }) === workflow) return;
     const at = new Map(moves.map((move) => [move.id, move.at]));

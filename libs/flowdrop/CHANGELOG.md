@@ -83,6 +83,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The arrow keys on selected cards are an edit now: the move is saved, marked as unsaved and can be undone. It
+  only changed the canvas before. In Test mode the arrow keys move no card.
 - **Tidy up and `layout auto` no longer scatter the cards.** Both count how far a wire runs, so a card is not sent a
   page down to straighten one wire. Loose cards are not taken for the start of the flow: Tidy up leaves them in their
   place, `layout auto` puts them in rows under it. Separate flows are laid out one by one, a note stays beside its
