@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Without `onSavedAsCopy`, the editor carries the warnings across the page load to the copy (`sessionStorage`,
     five minutes, needs the copy's `id`) and shows the notice once when the copy has loaded.
   - The default `save` tool of a mount (WebMCP and the chat panel) answers with them in `data.warnings`.
+- **Following a line.** Pointing at any wire, plain or on a bus, lights every wire that leaves the same output,
+  on every bus that carries it, and fades the rest; a selected wire keeps its line until Esc. With or without a
+  bus, also read only and in Test mode.
 - Drawn lanes and the bus without a drag or sight: lanes can be drawn with two clicks, their menus size them
   ("Taller", "Shorter", "Longer"), each menu is named after what it is for, names are read once, the bus name and
   its lines button take a press over at least 24 px, and far out a focused lane still shows its name.

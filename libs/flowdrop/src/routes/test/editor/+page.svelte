@@ -1900,7 +1900,36 @@
     }
   };
 
+  // Following a line: the same cards without a bus (`bus-plain`), and with a second bus that
+  // carries Read's title too (`bus-shared`), beside one plain wire of it.
+  const { buses: _buses, ...plainMetadata } = busWorkflow.metadata;
+  const busPlainWorkflow: Workflow = { ...busWorkflow, metadata: plainMetadata };
+  const busSharedWorkflow: Workflow = {
+    ...busWorkflow,
+    edges: [
+      ...busWorkflow.edges,
+      busEdge('read.1', 'title', 'save.1', 'article'),
+      busEdge('read.1', 'title', 'sum.1', 'content')
+    ],
+    metadata: {
+      ...busWorkflow.metadata,
+      buses: {
+        ...busWorkflow.metadata.buses,
+        second: {
+          label: 'Titles',
+          path: [
+            [480, 700],
+            [900, 700]
+          ],
+          lines: { title: { from: 'read.1-output-title', to: ['save.1-input-article'] } }
+        }
+      }
+    }
+  };
+
   const workflows: Record<string, Workflow> = {
+    'bus-plain': busPlainWorkflow,
+    'bus-shared': busSharedWorkflow,
     'bus-wires': busWiresWorkflow,
     'bus-wires-two': {
       ...busWiresWorkflow,

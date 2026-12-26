@@ -7,6 +7,7 @@ import { mount, unmount, flushSync } from 'svelte';
 import { routeBus } from '$lib/utils/bus/route.js';
 import { addBus, addBusLine, checkPlug, takeBusLine } from '$lib/utils/bus/edits.js';
 import { buildHandleId } from '$lib/utils/handleIds.js';
+import { LineFollow } from '$lib/stores/lineFollow.svelte.js';
 import { createFlowDropInstance } from '$lib/stores/instanceContainer.svelte.js';
 import { FLOWDROP_INSTANCE_KEY } from '$lib/stores/getInstance.svelte.js';
 import type { Workflow, WorkflowNode } from '$lib/types/index.js';
@@ -33,6 +34,7 @@ vi.mock('@xyflow/svelte', () => ({
 }));
 
 const { default: BusLayer } = await import('$lib/components/BusLayer.svelte');
+const { default: LineFollower } = await import('$lib/components/LineFollower.svelte');
 
 /** The part of xyflow's store the layer reads: moving a node makes a new list. */
 class Flow {
@@ -106,15 +108,17 @@ function twoBuses(): Workflow {
 let layer: ReturnType<typeof mount> | null = null;
 let fd: ReturnType<typeof createFlowDropInstance>;
 let flow: Flow;
+let follow: InstanceType<typeof LineFollow>;
 
 beforeEach(() => {
   const document_ = twoBuses();
   fd = createFlowDropInstance({ id: 'bus-layer' });
   flow = new Flow(document_.nodes);
   canvas.flow = flow;
+  follow = new LineFollow(() => ({ workflow: document_, selected: null, enabled: true }));
   layer = mount(BusLayer, {
     target: document.body,
-    props: { workflow: document_ },
+    props: { workflow: document_, follow },
     context: new Map([[FLOWDROP_INSTANCE_KEY, fd]])
   });
   flushSync();
@@ -264,7 +268,11 @@ describe('BusLayer', () => {
     );
   });
 
-  it('follows a line from its output to its input, on its own bus only', () => {
+  it('follows a line from its output to its input, and lights no other line', () => {
+    vi.useFakeTimers();
+    // Esc is heard by the follower, which the editor mounts beside the buses.
+    const follower = mount(LineFollower, { target: document.body, props: { follow } });
+    flushSync();
     const on = document.querySelector(
       '[data-testid="bus-wire-follow"][data-for="a-output-value"]'
     )!;
@@ -281,15 +289,22 @@ describe('BusLayer', () => {
     expect(lit()).toEqual(['a-output-value', 'b-input-in']);
     expect(document.querySelectorAll('[data-testid="bus-trace"]')).toHaveLength(1);
     send('pointerleave');
+    // It lingers, so the next wire takes over without a flash.
+    vi.advanceTimersByTime(100);
+    flushSync();
     expect(lit()).toEqual([]);
 
     // A click keeps it.
     send('pointerenter');
     send('click');
     send('pointerleave');
+    vi.advanceTimersByTime(100);
+    flushSync();
     expect(lit()).toHaveLength(2);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     flushSync();
     expect(lit()).toEqual([]);
+    vi.useRealTimers();
+    unmount(follower);
   });
 });

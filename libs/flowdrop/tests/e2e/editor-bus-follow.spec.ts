@@ -39,7 +39,8 @@ async function spotOn(page: Page, testId: string): Promise<{ x: number; y: numbe
 }
 
 const LINE = ['email.1-input-subject', 'merge.1', TITLE];
-const plainWires = (page: Page) => page.locator('.svelte-flow__edges').first();
+/** A plain wire that is not of the followed line. */
+const plainWires = (page: Page) => page.locator('.svelte-flow__edge:not([data-fd-lit])').first();
 
 test('pointing at a wire lights its whole line and fades the rest', async ({ page }) => {
   await gotoEditor(page, 'bus');

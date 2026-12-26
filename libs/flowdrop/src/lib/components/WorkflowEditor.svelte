@@ -86,6 +86,8 @@
   import ZoomTier from './ZoomTier.svelte';
   import InterfaceTagLayer, { type InterfaceTagEdit } from './InterfaceTagLayer.svelte';
   import BusLayer from './BusLayer.svelte';
+  import LineFollower from './LineFollower.svelte';
+  import { LineFollow } from '../stores/lineFollow.svelte.js';
   import SwimlaneLayer from './SwimlaneLayer.svelte';
   import SwimlaneDrop from './SwimlaneDrop.svelte';
   import { readSwimlanes } from '../utils/swimlanes/read.js';
@@ -928,6 +930,19 @@
 
   /** What a drag of the lanes shows before it is saved. */
   let lanePreview = $state.raw<Workflow | null>(null);
+
+  /** The line followed on the canvas, by plain wires and buses alike. */
+  const lineFollow = new LineFollow(() => ({
+    workflow: lanePreview ?? fd.workflow.current,
+    selected: soleWire(),
+    enabled: tool === 'move'
+  }));
+
+  /** The wire that is all that is selected. */
+  function soleWire(): string | null {
+    const wires = flowEdges.filter((edge) => edge.selected && !edge.hidden);
+    return wires.length === 1 && !flowNodes.some((node) => node.selected) ? wires[0].id : null;
+  }
 
   function showLanes(workflow: Workflow): void {
     showPositions(workflow);
@@ -2499,6 +2514,16 @@
             onnodecontextmenu={handleNodeContextMenu}
             onselectioncontextmenu={handleSelectionContextMenu}
             onpanecontextmenu={handlePaneContextMenu}
+            onedgepointerenter={({ event, edge }) => {
+              // Not in the middle of a drag.
+              if (!event.buttons) lineFollow.peek({ edgeId: edge.id });
+            }}
+            onedgepointerleave={() => lineFollow.peek(null)}
+            onedgeclick={({ edge }) => {
+              // A selected wire is followed by itself; one that cannot be is kept.
+              const selectable = canvasEditable || fd.lock.isLocked;
+              lineFollow.keep(selectable ? null : { edgeId: edge.id });
+            }}
             onedgecontextmenu={({ event, edge }) => {
               if (openWireMenu(edge.id, event.clientX, event.clientY)) event.preventDefault();
             }}
@@ -2566,6 +2591,7 @@
                   pointer={laneDrag.pointer}
                 />
               {/if}
+              <LineFollower follow={lineFollow} escTaken={() => busLayer?.busy() ?? false} />
               {#if busesDrawn}
                 <BusLayer
                   bind:this={busLayer}
@@ -2576,7 +2602,7 @@
                     tool !== 'lanes'}
                   grips={tool === 'move'}
                   connectable={canvasEditable && props.editorMode !== 'test'}
-                  followable={tool === 'move'}
+                  follow={lineFollow}
                 />
               {/if}
               {#if toolboxShown && tool === 'bus'}
@@ -2759,7 +2785,7 @@
   }
 
   :global(.flowdrop-workflow-editor .svelte-flow__edge:hover) {
-    stroke: var(--fd-primary) !important;
+    stroke: var(--fd-edge-data-selected) !important;
     stroke-width: 3 !important;
   }
 
@@ -2864,6 +2890,50 @@
   :global(.flowdrop--edge--data.selected path.svelte-flow__edge-path) {
     stroke: var(--fd-edge-data-selected);
     stroke-width: 2;
+  }
+
+  /* Following a line: its wires stay and the rest fades. `LineFollower` marks
+     the canvas after a short wait; a CSS delay instead would start one pending
+     transition a wire at once, which big workflows feel. */
+  :global(.svelte-flow[data-fd-follow] .svelte-flow__edge:not([data-fd-lit])) {
+    opacity: 0.2;
+    transition: opacity 120ms ease;
+  }
+
+  /* Lit as the wires of a bus are; a wire a run passed keeps its colour. */
+  :global(.svelte-flow__edge[data-fd-lit] path.svelte-flow__edge-path) {
+    stroke-width: 3px !important;
+    opacity: 1 !important;
+  }
+
+  :global(
+    .svelte-flow__edge[data-fd-lit] path.svelte-flow__edge-path:where(:not(.flowdrop-edge--hot))
+  ) {
+    stroke: var(--fd-edge-data-selected) !important;
+  }
+
+  :global(
+    .svelte-flow__edge[data-fd-lit]
+      path.svelte-flow__edge-path:where(:not(.flowdrop-edge--hot))
+      ~ .flowdrop-edge-arrow
+  ) {
+    fill: var(--fd-edge-data-selected);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.svelte-flow[data-fd-follow] .svelte-flow__edge:not([data-fd-lit])) {
+      transition: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    :global(.svelte-flow__edge[data-fd-lit] path.svelte-flow__edge-path) {
+      stroke: Highlight !important;
+    }
+
+    :global(.svelte-flow__edge[data-fd-lit] .flowdrop-edge-arrow) {
+      fill: Highlight;
+    }
   }
 
   /* Zoom tiers: wires get thicker as the canvas zooms out, so the topology still

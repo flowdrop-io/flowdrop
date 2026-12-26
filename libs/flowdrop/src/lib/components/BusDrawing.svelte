@@ -805,7 +805,7 @@
   .fd-bus--follow .fd-bus__plug:not(.fd-bus__plug--lit),
   .fd-bus--follow .fd-bus__point:not(.fd-bus__point--lit) {
     opacity: 0.2;
-    transition: opacity 120ms ease 80ms;
+    transition: opacity 120ms ease 150ms;
   }
 
   .fd-bus__run--lit .fd-bus__wire {

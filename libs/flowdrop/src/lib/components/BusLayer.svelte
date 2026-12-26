@@ -13,9 +13,10 @@
   open its menu, with its lines. A click on a wire or its point opens that
   wire's menu, or the list of both when an input takes two lines. A drag is only shown until it ends, then saved as one edit.
 
-  Pointing at a wire follows its line: the output, its part of the bus and every
-  input that takes it stay lit, the rest fades. A click keeps it until Esc, a click
-  on the empty canvas or another wire. This also works on a canvas that is read only.
+  Pointing at a wire follows its line: the output, its part of every bus and
+  every input that takes it stay lit, the rest fades (`stores/lineFollow`, shared
+  with the plain wires). A click keeps it until Esc, a click on the empty canvas
+  or another wire. This also works on a canvas that is read only.
 
   From the keyboard the focused bus takes Enter or Space (its menu), Delete,
   Shift+F10 and Esc. "Reshape" in the menu moves its ends, pieces and wire
@@ -51,7 +52,10 @@
   import { lineTakers, lineWires } from '../utils/bus/offers.js';
   import { BUS_GRID, pathLength } from '../utils/bus/path.js';
   import { checkPutWire } from '../utils/bus/edits.js';
+  import { readBuses } from '../utils/bus/read.js';
   import { busScenes, labelSpot, type BusEnd } from '../utils/bus/scene.js';
+  import { litLines } from '../utils/follow.js';
+  import type { LineFollow } from '../stores/lineFollow.svelte.js';
   import { extractPortId } from '../utils/handleIds.js';
   import { nodeCanvasLabel } from '../utils/workflowInterface.js';
   import BusConnect from './BusConnect.svelte';
@@ -67,17 +71,11 @@
     grips?: boolean;
     /** Whether ports and nodes can be connected to the buses. */
     connectable?: boolean;
-    /** Whether pointing at a wire follows its line. */
-    followable?: boolean;
+    /** The followed line, which the buses show their part of; absent, wires are not followed. */
+    follow?: LineFollow;
   }
 
-  const {
-    workflow,
-    editable = false,
-    grips = true,
-    connectable = false,
-    followable = true
-  }: Props = $props();
+  const { workflow, editable = false, grips = true, connectable = false, follow }: Props = $props();
 
   const fd = getInstance();
   const flow = useStore();
@@ -184,6 +182,11 @@
     keepInView(flow.domNode, flow.viewport, setViewport, spot);
   }
 
+  /** Whether a menu, a drag or reshaping has the next Esc. */
+  export function busy(): boolean {
+    return !!(menu || press || reshape);
+  }
+
   /** The canvas's `onconnectend`: a wire let go on a bus. */
   export const connectEnd: OnConnectEnd = (event, state) => {
     connect?.connectEnd(event, state);
@@ -194,32 +197,14 @@
     stored.map((scene) => (scene.id === preview?.id ? { ...scene, ...preview.shape } : scene))
   );
 
-  /** The wire whose line is followed: under the pointer, or kept by a click. */
-  interface Follow {
-    id: string;
-    key: string;
-  }
-  let peek = $state.raw<Follow | null>(null);
-  let kept = $state.raw<Follow | null>(null);
-  const linesOf = (wire: Follow | null) =>
-    stored.find((scene) => scene.id === wire?.id)?.ends.find((end) => end.key === wire?.key)?.lines;
-  /** The bus and lines being followed. A wire that is gone is not. */
-  const following = $derived.by(() => {
-    if (!followable) return null;
-    for (const wire of [peek, kept]) {
-      const lines = linesOf(wire);
-      if (wire && lines?.length) return { id: wire.id, lines };
-    }
-    return null;
-  });
+  const busLineSets = $derived(readBuses(workflow));
 
-  // The plain wires of the canvas fade too.
-  $effect(() => {
-    const canvas = flow.domNode;
-    if (!canvas || !following) return;
-    canvas.dataset.fdBusFollow = '';
-    return () => delete canvas.dataset.fdBusFollow;
-  });
+  /** The lines of a bus that are lit; null while no line is followed. */
+  function litOn(busId: string): string[] | null {
+    const current = follow?.current;
+    if (!current) return null;
+    return litLines(busLineSets.get(busId)?.lines ?? {}, current.outputs);
+  }
 
   const sceneOf = (id: string | null) => stored.find((scene) => scene.id === id);
 
@@ -234,7 +219,7 @@
   function select(busId: string): void {
     flow.unselectNodesAndEdges();
     selected = busId;
-    kept = null;
+    follow?.keep(null);
     // The name takes the focus, as a pressed card does.
     nameOf(busId)?.focus({ preventScroll: true });
   }
@@ -252,7 +237,7 @@
   function openWire(busId: string, end: BusEnd | undefined, x: number, y: number): void {
     if (!end) return;
     menu = null;
-    kept = { id: busId, key: end.key };
+    follow?.keep({ busId, key: end.key });
     if (end.kind === 'plug') connect?.openLines(busId, end.nodeId, x + 8, y + 8);
     else menu = { kind: 'wire', id: busId, key: end.key, x: x + 8, y: y + 8 };
   }
@@ -680,8 +665,6 @@
   function onkeydown(event: KeyboardEvent): void {
     const target = event.target as HTMLElement;
     const undo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z';
-    // An open menu, a drag and reshaping take the first Esc.
-    if (event.key === 'Escape' && !menu && !press && !reshape) kept = null;
     if (press?.drag) {
       if (event.key === 'Escape' || undo) release();
     } else if (!isCanvasKey(target, flow.domNode)) {
@@ -733,7 +716,6 @@
     const onclick = (event: MouseEvent) => {
       if ((event.target as Element).classList.contains('svelte-flow__pane')) {
         selected = null;
-        kept = null;
       }
     };
     canvas.addEventListener('click', onclick);
@@ -799,11 +781,14 @@
         }
       : undefined}
     offer={connect?.offerFor(scene.id)}
-    follow={following && (following.id === scene.id ? following.lines : [])}
-    onpeek={followable
-      ? (key) => (peek = key && !press && !connect?.holding() ? { id: scene.id, key } : null)
+    follow={litOn(scene.id)}
+    onpeek={follow?.enabled
+      ? (key) => {
+          if (!key) follow.peek(null);
+          else if (!press && !connect?.holding()) follow.peek({ busId: scene.id, key });
+        }
       : undefined}
-    onkeep={(key) => (kept = { id: scene.id, key })}
+    onkeep={(key) => follow?.keep({ busId: scene.id, key })}
     onlines={connectable ? (nodeId, x, y) => connect?.openLines(scene.id, nodeId, x, y) : undefined}
   />
 {/each}
@@ -840,17 +825,6 @@
 {/if}
 
 <style>
-  :global(.svelte-flow[data-fd-bus-follow] .svelte-flow__edges) {
-    opacity: 0.2;
-    transition: opacity 120ms ease 80ms;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    :global(.svelte-flow[data-fd-bus-follow] .svelte-flow__edges) {
-      transition: none;
-    }
-  }
-
   /* Said, not seen. */
   .fd-bus-said {
     position: absolute;
