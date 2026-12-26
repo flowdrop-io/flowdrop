@@ -17,7 +17,8 @@ import {
   LANE_STRIP,
   LANE_TITLE,
   overlaps,
-  swimlanesBox
+  swimlanesBox,
+  SET_GAP
 } from './geometry.js';
 
 /** Move cards, together, so that none starts before `left` or above `top`. */
@@ -70,7 +71,6 @@ function fitSet(draft: Draft, set: WorkflowSwimlanes, dropped: ReadonlySet<strin
 }
 
 /** The air a set that grows leaves to the ones below it. */
-const SET_GAP = 40;
 
 /** Whether two sets share a column with less than `gap` between them. */
 function nearer(

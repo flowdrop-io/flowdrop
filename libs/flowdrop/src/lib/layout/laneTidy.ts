@@ -9,9 +9,10 @@ import {
   LANE_PADDING,
   LANE_TITLE,
   MIN_LANE_SIZE,
-  MIN_SET_LENGTH
+  MIN_SET_LENGTH,
+  SET_GAP
 } from '../utils/swimlanes/geometry.js';
-import { boxOf, tidyGraph } from './arrange.js';
+import { boxOf, tidyGraph, type Box } from './arrange.js';
 import { cardIndex, loopbackLanes } from './geometry.js';
 import { better, measure, score } from './measure.js';
 import type { LayoutProposal } from './primitives.js';
@@ -145,7 +146,83 @@ export function tidyOrFit(
   const wins =
     brokenLanes(graph, sets) ||
     better(score(measure(found.graph, options)), score(measure(graph, options)));
-  return wins ? found : { ...fitLanes(graph, sets), steps: [] };
+  const taken = wins ? found : { ...fitLanes(graph, sets), steps: [] };
+  return { ...taken, ...pullUp(graph, sets, taken) };
+}
+
+const shares = (a: Box, b: Box) => a.left < b.right && b.left < a.right;
+
+/**
+ * What lay wholly below a set that is now shorter, and shares its width, moves up by as much:
+ * loose cards, notes and other sets, top first, each only as far as it keeps {@link SET_GAP} to
+ * what is above it.
+ */
+function pullUp(
+  graph: LayoutGraph,
+  sets: readonly LayoutLaneSet[],
+  next: { graph: LayoutGraph; sets: readonly LayoutLaneSet[] }
+): { graph: LayoutGraph; sets: LayoutLaneSet[] } {
+  const before = sets.map(setBox);
+  const inLanes = laneCards(sets);
+  const was = cardIndex(graph);
+  const cards = new Map(next.graph.cards.map((c) => [c.id, c]));
+  const result = [...next.sets];
+
+  const items = [
+    ...graph.cards
+      .filter((c) => !inLanes.has(c.id))
+      .map((c) => ({ id: c.id, set: -1, was: boxOf(c) })),
+    ...before.map((box, i) => ({ id: sets[i].id, set: i, was: box }))
+  ].sort((a, b) => a.was.top - b.was.top);
+
+  const boxNow = (item: { id: string; set: number }) =>
+    item.set < 0 ? boxOf(cards.get(item.id)!) : setBox(result[item.set]);
+
+  // A bus of the loose area stays where it is, so nothing goes through it.
+  const bus = (next.graph.bus ?? [])
+    .map((b) => ({ left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height }))
+    .filter(
+      (b) => !before.some((set) => shares(set, b) && b.top < set.bottom && set.top < b.bottom)
+    );
+
+  for (const item of items) {
+    // By how much the sets above it got shorter, and moved up themselves.
+    const by = Math.max(
+      0,
+      ...before.flatMap((old, i) => {
+        if (i === item.set || old.bottom > item.was.top || !shares(old, item.was)) return [];
+        const now = setBox(result[i]);
+        return [old.bottom - now.bottom];
+      })
+    );
+    const box = boxNow(item);
+    const from = item.set < 0 ? item.was.top : sets[item.set].y;
+    if (!by || box.top <= from - by) continue;
+    // Not through anything above it that it would hit.
+    const floor = Math.max(
+      -Infinity,
+      ...items
+        .filter((other) => other !== item)
+        .map(boxNow)
+        .concat(bus)
+        .filter((other) => other.bottom <= box.top && shares(other, box))
+        .map((other) => other.bottom + SET_GAP)
+    );
+    const dy = Math.max(from - by, floor) - box.top;
+    if (dy >= 0) continue;
+    if (item.set < 0) {
+      const card = cards.get(item.id)!;
+      cards.set(item.id, { ...card, y: card.y + dy });
+    } else {
+      const set = result[item.set];
+      result[item.set] = { ...set, y: set.y + dy };
+      for (const id of set.lanes.flatMap((lane) => lane.cards)) {
+        const card = cards.get(id) ?? was.get(id)!;
+        cards.set(id, { ...card, y: card.y + dy });
+      }
+    }
+  }
+  return { graph: placedIn(next.graph, cards), sets: result };
 }
 
 /** The cards of one lane, tidied by themselves with only the wires between them. */

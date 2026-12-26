@@ -127,6 +127,47 @@ describe('tidy up with lanes', () => {
     expect(at(view.now(), 'b1')).toEqual([140, 200]);
   });
 
+  it('moves what lay below a shortened set up by as much', () => {
+    // Loose below, wholly beside, and a second set further down.
+    const view = open(
+      wired(
+        [node('a1', 140, 60), node('l1', 140, 700), node('l2', 1400, 700), node('b1', 140, 960)],
+        [],
+        {
+          s: set([lane('a', 500, ['a1'])], [0, 0], 900),
+          t: set([lane('b', 160, ['b1'])], [0, 900], 360)
+        }
+      )
+    );
+    view.run(tidy);
+    // The first set lost 360 of its height.
+    expect(sizes(view.now())).toEqual([140]);
+    expect(at(view.now(), 'l1')).toEqual([140, 340]);
+    expect(at(view.now(), 'l2')).toEqual([1400, 700]);
+    expect(stored(view.now(), 't')!.at).toEqual([0, 540]);
+    expect(at(view.now(), 'b1')).toEqual([140, 600]);
+    expect(view.broken()).toBe(false);
+    const once = view.now();
+    view.run(tidy);
+    expect(view.now()).toBe(once);
+  });
+
+  it('moves a card up only as far as it keeps its air', () => {
+    // The card beside the set keeps the one below it from coming all the way up.
+    const view = open(
+      wired([node('a1', 140, 60), node('n', 800, 400), node('l1', 640, 700)], [], {
+        s: set([lane('a', 600, ['a1'])], [0, 0], 700)
+      })
+    );
+    view.run(tidy);
+    expect(sizes(view.now())).toEqual([140]);
+    expect(at(view.now(), 'l1')![1]).toBeGreaterThanOrEqual(220);
+    expect(view.broken()).toBe(false);
+    const n = at(view.now(), 'n')!;
+    const l1 = at(view.now(), 'l1')!;
+    expect(Math.abs(n[1] - l1[1]) >= 100 || Math.abs(n[0] - l1[0]) >= 200).toBe(true);
+  });
+
   it('changes nothing the second time', () => {
     for (const document of [fallen(), roomy()]) {
       const view = open(document);

@@ -18,6 +18,8 @@ export const LANE_PADDING = 20;
 export const MIN_LANE_SIZE = 100;
 /** The shortest a set can be made. */
 export const MIN_SET_LENGTH = LANE_STRIP + MIN_LANE_SIZE;
+/** Air between a set and what lies below it. */
+export const SET_GAP = 40;
 
 export const gridUp = (value: number) => Math.ceil(value / LAYOUT_GRID) * LAYOUT_GRID;
 export const gridDown = (value: number) => Math.floor(value / LAYOUT_GRID) * LAYOUT_GRID;
