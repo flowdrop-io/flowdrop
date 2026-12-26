@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   first also empties the lanes and buses.
 - `app.save()` now calls `onAfterSave`, `onSaveError` and `onApiError`, as documented, and shows no toast with
   `features.showToasts: false`. Remove what you do yourself after it for lack of these calls, or it runs twice.
+- The Assistant sends the buses and lanes of a workflow that has them (`buses`, `lanes`, and `bus` and `line` on
+  its edges). A chat backend that refuses members it does not know must allow these.
+- The JavaScript is about 12% larger (gzip), without a new dependency.
 - `layout auto` and Tidy up give other results than in 2.20.0; see Changed.
 
 ### Added
@@ -66,9 +69,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`layout auto` ends with a Tidy up,** still one undo step, up to 120 nodes and from left to right. It draws
   every bus anew around the nodes, puts nodes without wires in rows under the flow, and lays separate flows out
   one by one. Ports are reordered where that cuts crossings.
-- **Tidy up and `layout auto` no longer block the page for many seconds** in large or tangled workflows; most take
-  well under a second. They stop improving after a fixed amount of work, so the same workflow always gets the
-  same layout, and in a very tangled one a second Tidy up may still find something to do.
+- **`layout auto` takes longer than in 2.20.0,** because of the above: well under a second for most workflows, a few
+  seconds for one with 100 nodes and very many wires. It took milliseconds before. A host that runs it on every
+  load should not do so for large workflows.
+- **Tidy up is faster in large or tangled workflows.** Both stop improving after a fixed amount of work, so the
+  same workflow always gets the same layout, and in a very tangled one a second Tidy up may still find something
+  to do.
 - **Tidy up and `layout auto` count how far a wire runs,** so a node is no longer sent a page down to straighten one
   wire. Tidy up leaves nodes without wires where they are.
 - Graphite's plain data wires are one step darker in light mode, for 3:1 contrast on the canvas.
@@ -84,6 +90,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   others past the last column, so their wires ran backwards.
 - **`app.save()` calls `onAfterSave`, `onSaveError` and `onApiError`.** Only the Save button did. `onBeforeSave`
   stays with the Save button, so a host may hold a save back there and write it with `app.save()` later.
+- **A save that was written no longer fails when the host's `onAfterSave` throws.** The error is logged.
 - `WorkflowAdapter.cloneWorkflow` connects the wires of the copy to the ports of its own nodes. They named the
   ports of the original.
 - **The save and export helpers keep workflow metadata.** `WorkflowOperationsHelper.saveWorkflow` and
