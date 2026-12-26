@@ -108,11 +108,11 @@ export interface LayoutBudget {
 }
 
 /**
- * What `tidyGraph` may do over all groups of a canvas, about a second. Every card still goes into
- * its column and off the others after it is spent, and the rounds go on while something is too
- * close: that much is done whatever it costs.
+ * What one Tidy up may do over all groups, lanes and rounds, one to two seconds. Every card still goes into
+ * its column and off the others after it is spent, and the rounds go on as long as they get more
+ * cards apart.
  */
-export const TIDY_BUDGET = 3_000_000;
+export const TIDY_BUDGET = 6_000_000;
 /** What `arrangeGraph` may spend on bettering its first arrangement, over all groups. */
 export const ARRANGE_BUDGET = 1_200_000;
 

@@ -217,9 +217,8 @@ function polished(
   ) => ({ graph, steps, phases, cost: layoutCost(graph, options) + effort(graph) });
   let current = layout(start);
   let best = current;
-  // The first round runs whatever is left, and so do the next while something is too close: they
-  // are what gets the cards off each other and off the return lanes.
-  const more = () => !spent(options) || crowded(best.graph, options);
+  // The first round runs whatever is left: it gets the cards off each other and off the return lanes.
+  const more = goOn(start, options, () => best.graph);
   for (let round = 0; round < MAX_ROUNDS && (round === 0 || more()); round++) {
     const swept = sweep(current.graph, options);
     if (!swept.accepted && round > 0) break;
@@ -233,10 +232,24 @@ function polished(
   return best;
 }
 
-/** Whether a card is on or too close to another, or to a return lane. */
-function crowded(graph: LayoutGraph, options: LayoutOptions): boolean {
+/** How often a card is on or too close to another, or to a return lane. */
+function crowding(graph: LayoutGraph, options: LayoutOptions): number {
   const { overlaps, spacing } = measure(graph, options);
-  return overlaps + spacing > 0;
+  return overlaps + spacing;
+}
+
+/**
+ * Whether another round is worth it: while there is budget, and after that as long as something is
+ * too close and the last round made it less.
+ */
+function goOn(start: LayoutGraph, options: LayoutOptions, now: () => LayoutGraph): () => boolean {
+  let last: number | undefined;
+  return () => {
+    if (!spent(options)) return true;
+    const before = last ?? crowding(start, options);
+    last = crowding(now(), options);
+    return last > 0 && last < before;
+  };
 }
 
 /** What moving the cards of a group costs: a little for every pixel up or down, as a group free. */
@@ -341,7 +354,7 @@ export function tidyGraph(
   const before = measure(graph, options);
   let result = tidyOnce(graph, options, only);
   // A bus or a neighbour can push a card to where there is more to tidy.
-  const more = () => !spent(options) || crowded(result.graph, options);
+  const more = goOn(graph, options, () => result.graph);
   for (let round = 1; round < MAX_ROUNDS && more(); round++) {
     const next = tidyOnce(result.graph, options, only);
     if (next.graph === result.graph) break;
@@ -573,7 +586,7 @@ export function arrangeGraph(
       // What a group does not use is left for those after it.
       const part = Math.floor((Math.max(0, budget.left) * cards.length) / waiting);
       const own = { left: part };
-      if (part > 0 || crowded(start, options)) {
+      if (part > 0 || crowding(start, options) > 0) {
         found = polished(start, { ...options, budget: own });
       }
       budget.left -= part - own.left;

@@ -436,6 +436,7 @@ const ceilToGrid = (value: number): number => Math.ceil(value / LAYOUT_GRID) * L
 export function columnRanks(graph: LayoutGraph): Map<string, number> {
   const ids = graph.cards.filter((c) => c.kind === 'card').map((c) => c.id);
   // Ranks come from the wires and from which cards there are, not from where they are.
+  // Remembered per wire list, so a list is replaced and never changed in place.
   const last = rankCache.get(graph.wires);
   if (last && last.ids.length === ids.length && last.ids.every((id, i) => id === ids[i])) {
     return new Map(last.ranks);

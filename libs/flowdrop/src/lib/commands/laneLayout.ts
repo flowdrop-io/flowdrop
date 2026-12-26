@@ -6,6 +6,7 @@
  */
 
 import type { Workflow, WorkflowNode, WorkflowSwimlanes } from '../types/index.js';
+import { TIDY_BUDGET } from '../layout/types.js';
 import { arrangeWithLanes, laneBoxes, setBox, type LayoutLaneSet } from '../layout/swimlanes.js';
 import { tidyLanes, tidyOrFit, tidySelected } from '../layout/laneTidy.js';
 import {
@@ -194,9 +195,11 @@ const sizes = (workflow: Workflow) =>
 export function tidyLaneWorkflow(
   workflow: Workflow,
   context: CommandContext,
-  options: LayoutOptions,
+  given: LayoutOptions,
   scope: TidyScope = {}
 ): LaneResult {
+  // One budget for all rounds.
+  const options = { ...given, budget: given.budget ?? { left: TIDY_BUDGET } };
   let next = workflow;
   const steps: LayoutProposal[] = [];
   const part = !!(scope.only || scope.lanes);
