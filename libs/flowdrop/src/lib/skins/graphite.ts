@@ -377,7 +377,8 @@ export const graphiteSkin: FlowDropSkin = {
     'swimlane-field-radius': 'var(--fd-control-radius)',
     'swimlane-field-shadow': '0 0 0 3px var(--fd-accent-muted)',
     'bus-width': '12px',
-    'bus-band': 'var(--fd-card)',
+    'bus-band': 'var(--fd-muted)',
+    'bus-outline': '#7a828f',
     'bus-core': 'var(--fd-edge-data-hover)',
     'bus-core-width': '1px',
     'bus-halo': 'transparent',
@@ -561,6 +562,6 @@ export const graphiteSkin: FlowDropSkin = {
 
     /* Lane lines and the bus edge: one step lighter than the wires, for 3:1 on the raised greys */
     'swimlane-line': '#676f7d',
-    'bus-outline': '#676f7d'
+    'bus-outline': '#737b8a'
   }
 };

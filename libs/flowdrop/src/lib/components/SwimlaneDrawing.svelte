@@ -227,7 +227,8 @@
 
 <style>
   .fd-swimlanes {
-    --fd-swimlane-rule: 1px;
+    /* Never thinner than a pixel on screen. */
+    --fd-swimlane-rule: max(1px, var(--fd-swimlane-px));
     position: absolute;
     display: flex;
     flex-direction: column;
@@ -442,11 +443,20 @@
     border: calc(2 * var(--fd-swimlane-px)) dashed var(--fd-error);
   }
 
+  /* Zoomed out a little the names grow, as the card titles do. */
+  :global([data-fd-zoom='outline']) .fd-swimlanes__title {
+    font-size: var(--fd-node-zoom-outline-title-size);
+  }
+
+  :global([data-fd-zoom='outline']) .fd-swimlanes__name {
+    font-size: var(--fd-swimlane-zoom-outline-name-size);
+  }
+
   /* Zoomed far out only the shapes stay, as with the buses; the lines get
      thicker so they are still seen. */
   :global([data-fd-zoom='glyph']) .fd-swimlanes,
   :global([data-fd-zoom='map']) .fd-swimlanes {
-    --fd-swimlane-rule: 3px;
+    --fd-swimlane-rule: max(3px, var(--fd-swimlane-px));
   }
 
   :global([data-fd-zoom='glyph']) .fd-swimlanes__text,

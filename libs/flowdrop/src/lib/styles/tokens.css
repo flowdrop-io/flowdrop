@@ -868,6 +868,7 @@
   --fd-swimlane-name-color: var(--fd-foreground); /* @internal */
   --fd-swimlane-name-size: var(--fd-text-md); /* @internal */
   --fd-swimlane-name-weight: 600; /* @internal */
+  --fd-swimlane-zoom-outline-name-size: 17px; /* @internal  lane and bus names in the outline tier, flow px */
   --fd-swimlane-hover-bg: color-mix(
     in srgb,
     var(--fd-foreground) 6%,

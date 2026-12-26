@@ -342,6 +342,7 @@
 <ViewportPortal target="back">
   <svg
     class="fd-bus"
+    style:--fd-bus-px="{1 / flow.viewport.zoom}px"
     class:fd-bus--selected={edit?.selected}
     class:fd-bus--follow={follow}
     aria-hidden="true"
@@ -541,6 +542,7 @@
 <ViewportPortal target="front">
   <svg
     class="fd-bus"
+    style:--fd-bus-px="{1 / flow.viewport.zoom}px"
     class:fd-bus--selected={edit?.selected}
     class:fd-bus--follow={follow}
     aria-hidden="true"
@@ -664,7 +666,9 @@
 
   .fd-bus__deck {
     stroke: var(--fd-bus-band);
-    stroke-width: calc(var(--fd-bus-width) - 2 * var(--fd-bus-outline-width));
+    stroke-width: calc(
+      var(--fd-bus-width) - 2 * max(var(--fd-bus-outline-width), var(--fd-bus-px))
+    );
   }
 
   .fd-bus__core {
@@ -1007,6 +1011,11 @@
   :global([data-fd-zoom='glyph']) .fd-bus__line-name,
   :global([data-fd-zoom='map']) .fd-bus__line-name {
     visibility: hidden;
+  }
+
+  /* As the card titles, the bus's name grows when zoomed out a little. */
+  :global([data-fd-zoom='outline']) .fd-bus__name {
+    font-size: var(--fd-swimlane-zoom-outline-name-size);
   }
 
   /* The name is a tab stop, so it is made unseen rather than removed. */

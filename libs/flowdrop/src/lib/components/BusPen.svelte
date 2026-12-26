@@ -301,7 +301,12 @@
 
 {#if last}
   <ViewportPortal target="front">
-    <svg class="fd-bus-preview" aria-hidden="true" data-testid="bus-preview">
+    <svg
+      class="fd-bus-preview"
+      style:--fd-bus-px="{1 / flow.viewport.zoom}px"
+      aria-hidden="true"
+      data-testid="bus-preview"
+    >
       {#if points.length > 1}
         <g class="fd-bus-preview__track">
           <path class="fd-bus-preview__band" {d} data-testid="bus-preview-path" />
@@ -388,7 +393,9 @@
 
   .fd-bus-preview__deck {
     stroke: var(--fd-bus-band);
-    stroke-width: calc(var(--fd-bus-width) - 2 * var(--fd-bus-outline-width));
+    stroke-width: calc(
+      var(--fd-bus-width) - 2 * max(var(--fd-bus-outline-width), var(--fd-bus-px))
+    );
   }
 
   .fd-bus-preview__core {
