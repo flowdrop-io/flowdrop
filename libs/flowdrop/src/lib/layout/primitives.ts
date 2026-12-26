@@ -30,6 +30,7 @@ import {
   formatChange,
   passCards,
   measure,
+  measureMove,
   score,
   scoreMove,
   type LayoutMetrics,
@@ -186,12 +187,13 @@ interface Candidate {
   graph: LayoutGraph;
   dx: number;
   dy: number;
-  metrics: LayoutMetrics;
+  /** Exact: the best candidate is never one that was dropped early. */
+  score: LayoutScore;
 }
 
 /**
  * The best-scoring move of the node among the shifts, or undefined when there is none. Each
- * candidate is scored against `before` by what the move changes; only the winner is measured.
+ * candidate is scored against `before` by what the move changes.
  */
 function bestMove(
   graph: LayoutGraph,
@@ -200,19 +202,16 @@ function bestMove(
   options: LayoutOptions,
   before: LayoutMetrics
 ): Candidate | undefined {
-  let best: Omit<Candidate, 'metrics'> | undefined;
-  let bestScore: LayoutScore | undefined;
+  let best: Candidate | undefined;
   for (const [dx, dy] of shifts) {
     // The unmoved card is the baseline, not a candidate.
     if (!dx && !dy) continue;
     const next = replaceCard(graph, { ...card, x: card.x + dx, y: card.y + dy });
-    const sc = scoreMove(before, next, card.id, options, Math.abs(dx) + Math.abs(dy), bestScore);
-    if (!bestScore || better(sc, bestScore)) {
-      best = { graph: next, dx, dy };
-      bestScore = sc;
-    }
+    const moved = Math.abs(dx) + Math.abs(dy);
+    const sc = scoreMove(before, next, card.id, options, moved, best?.score);
+    if (!best || better(sc, best.score)) best = { graph: next, dx, dy, score: sc };
   }
-  return best && { ...best, metrics: measure(best.graph, options) };
+  return best;
 }
 
 /** Finish a move: accept it when it beats the current layout, else refuse with the best candidate. */
@@ -220,6 +219,7 @@ function judgeMove(
   graph: LayoutGraph,
   card: LayoutCard,
   primitive: LayoutPrimitive,
+  options: LayoutOptions,
   before: LayoutMetrics,
   best: Candidate | undefined,
   message: (best: Candidate) => string,
@@ -229,7 +229,7 @@ function judgeMove(
   if (!best) return refuse(graph, card.id, primitive, before, noCandidates);
   const moved = Math.abs(best.dx) + Math.abs(best.dy);
   const text = message(best);
-  if (!force && !better(score(best.metrics, moved), score(before, 0))) {
+  if (!force && !better(best.score, score(before, 0))) {
     return refuse(
       graph,
       card.id,
@@ -251,7 +251,7 @@ function judgeMove(
       }
     },
     before,
-    after: best.metrics,
+    after: measureMove(before, best.graph, card.id, options),
     moved,
     message: text
   };
@@ -322,8 +322,8 @@ function proposePorts(
   }
   const message = messages.join('; ');
   const nextGraph = replaceCard(graph, next);
-  const after = measure(nextGraph, options);
-  if (!better(score(after, 0), score(before, 0))) {
+  const current = score(before, 0);
+  if (!better(scoreMove(before, nextGraph, card.id, options, 0, current), current)) {
     return refuse(
       graph,
       card.id,
@@ -340,7 +340,7 @@ function proposePorts(
     graph: nextGraph,
     changes: { ports },
     before,
-    after,
+    after: measureMove(before, nextGraph, card.id, options),
     moved: 0,
     message
   };
@@ -373,6 +373,7 @@ function proposeAlign(
     graph,
     card,
     'align',
+    options,
     before,
     bestMove(graph, card, shifts, options, before),
     (best) => shiftMessage(best.dy, card.y),
@@ -408,6 +409,7 @@ function proposeClear(
     graph,
     card,
     'clear',
+    options,
     before,
     bestMove(graph, card, shifts, options, before),
     (best) => shiftMessage(best.dy, card.y),
@@ -429,8 +431,24 @@ const ceilToGrid = (value: number): number => Math.ceil(value / LAYOUT_GRID) * L
  */
 export function columnRanks(graph: LayoutGraph): Map<string, number> {
   const ids = graph.cards.filter((c) => c.kind === 'card').map((c) => c.id);
+  // Ranks come from the wires and from which cards there are, not from where they are.
+  const last = rankCache.get(graph.wires);
+  if (last && last.ids.length === ids.length && last.ids.every((id, i) => id === ids[i])) {
+    return new Map(last.ranks);
+  }
+  const ranks = rankColumns(ids, graph.wires);
+  rankCache.set(graph.wires, { ids, ranks });
+  return new Map(ranks);
+}
+
+const rankCache = new WeakMap<
+  readonly LayoutWire[],
+  { ids: string[]; ranks: ReadonlyMap<string, number> }
+>();
+
+function rankColumns(ids: string[], wires: readonly LayoutWire[]): Map<string, number> {
   const rank = new Map(ids.map((id) => [id, 0]));
-  const forward = graph.wires.filter(
+  const forward = wires.filter(
     (w) => !w.loopback && w.source !== w.target && rank.has(w.source) && rank.has(w.target)
   );
   const out = new Map<string, LayoutWire[]>(ids.map((id) => [id, []]));
@@ -549,6 +567,7 @@ function proposeColumn(
     graph,
     card,
     'column',
+    options,
     before,
     bestMove(graph, card, shifts, options, before),
     (best) =>

@@ -37,7 +37,11 @@
 
 import {
   boxOf,
+  cardIndex,
+  firstSegmentAt,
+  isRising,
   loopbackLanes,
+  pathsOf,
   polylineCrossing,
   wirePaths,
   type LoopbackLane,
@@ -213,8 +217,13 @@ export function portClearance(
               : fedBySource.get(key)?.has(sourceOf(wire))
           )
             continue;
+          // A piece that ends more than a near miss short of the handle, or starts as far past
+          // it, says nothing.
           let closest = Infinity;
-          for (let i = 0; i < points.length - 1 && closest >= hit2; i++) {
+          const rising = isRising(points);
+          let i = firstSegmentAt(points, at[0] - PORT_NEAR);
+          for (; i < points.length - 1 && closest >= hit2; i++) {
+            if (rising && points[i][0] > at[0] + PORT_NEAR) break;
             closest = Math.min(closest, segmentDistance2(at, points[i], points[i + 1]));
           }
           const pass = { wire: wire.id, card: card.id, port: handle.portId, direction };
@@ -377,17 +386,90 @@ function samePoints(a: readonly XY[], b: readonly XY[]): boolean {
   return true;
 }
 
+/** What a move asks of the measured base, looked up once for all its candidates. */
+interface Base {
+  /** The cards by id, as they were for a move of `cardId`: all but that one are the base's. */
+  cards: ReadonlyMap<string, LayoutCard>;
+  cardId: string;
+  paths: ReadonlyMap<string, WirePath>;
+}
+
+const bases = new WeakMap<LayoutMetrics, Base>();
+
+/** The wires of every card (none on a bus), per wire list: a move never changes them. */
+const cardWires = new WeakMap<readonly LayoutWire[], Map<string, LayoutWire[]>>();
+
+function wiresOf(wires: readonly LayoutWire[], cardId: string): readonly LayoutWire[] {
+  let index = cardWires.get(wires);
+  if (!index) {
+    index = new Map();
+    const add = (id: string, wire: LayoutWire) => {
+      const list = index!.get(id);
+      if (list) list.push(wire);
+      else index!.set(id, [wire]);
+    };
+    for (const wire of wires) {
+      if (wire.onBus) continue;
+      add(wire.source, wire);
+      if (wire.target !== wire.source) add(wire.target, wire);
+    }
+    cardWires.set(wires, index);
+  }
+  return index.get(cardId) ?? [];
+}
+
+/** What a move of `cardId` changes: the card, and the wires whose path is another one. */
+function moveOf(
+  base: LayoutMetrics,
+  next: LayoutGraph,
+  cardId: string,
+  options: LayoutOptions
+): { card?: LayoutCard; changed: Set<string>; fresh: WirePath[]; kept: WirePath[] } {
+  let known = bases.get(base);
+  if (!known || known.cardId !== cardId) {
+    // The cards of the graph the move starts from are those of `next`, but for the moved one,
+    // which is looked up in `next` itself.
+    const paths = known?.paths ?? new Map(base.wires.map((p) => [p.wire.id, p]));
+    known = { cards: cardIndex(next), cardId, paths };
+    bases.set(base, known);
+  }
+  const from = known;
+  const card = next.cards.find((c) => c.id === cardId);
+  const cards = { get: (id: string) => (id === cardId ? card : from.cards.get(id)) };
+  let moving = wiresOf(next.wires, cardId);
+  // Lanes are cheap polylines; the work is what they cross. Work out the new lanes of the whole
+  // graph and count again only the loopbacks whose path differs from the measured one.
+  let lanes: Map<string, LoopbackLane> | undefined;
+  if (options.loopbacks === 'lane' && next.wires.some((wire) => wire.loopback)) {
+    lanes = loopbackLanes(next);
+    const own = new Set(moving);
+    moving = next.wires.filter((wire) => {
+      if (own.has(wire)) return true;
+      if (!wire.loopback || wire.onBus) return false;
+      const was = known.paths.get(wire.id);
+      const now = lanes!.get(wire.id);
+      return !was || !now || !samePoints(was.points, now.points);
+    });
+  }
+  const changed = new Set(moving.map((wire) => wire.id));
+  const fresh = pathsOf(moving, cards, lanes);
+  const kept = base.wires.filter((path) => !changed.has(path.wire.id));
+  return { card, changed, fresh, kept };
+}
+
 /**
- * The score of `next`, a layout that differs from the measured `base` only in where `cardId`
- * is. Equal to `score(measure(next, options), moved)`, but counts again only what the move can
- * change: the card's pairs, the wires on the card and (with return lanes) the lanes whose path
- * the move changed, since a lane follows its loop body and the lanes it nests with. A primitive
- * judges its candidates with it and measures the winner.
+ * The score of `next`, a layout that differs from the measured `base` only in the card `cardId`:
+ * where it is, or the order of its ports. Equal to `score(measure(next, options), moved)`, but
+ * counts again only what the move can change: the card's pairs, the wires on the card and (with
+ * return lanes) the lanes whose path the move changed, since a lane follows its loop body and the
+ * lanes it nests with. A primitive judges its candidates with it and measures the winner.
  *
  * With `bound` (the best score so far) a candidate that is already worse than it on a higher rank
  * is dropped before the dear ranks (ports passed, crossings) are counted: the result is then
  * only guaranteed to rank worse than `bound`, its lower ranks being `Infinity`. Without `bound`
  * it is exact.
+ *
+ * The cards of `next` other than `cardId` must be the ones `base` measured.
  */
 export function scoreMove(
   base: LayoutMetrics,
@@ -410,27 +492,14 @@ export function scoreMove(
     const rest = Array<number>(8 - counted.length).fill(Infinity);
     return [...counted, ...rest] as unknown as LayoutScore;
   };
-  const lanesOn = options.loopbacks === 'lane';
-  const basePaths = new Map(base.wires.map((path) => [path.wire.id, path]));
-  // Lanes are cheap polylines; the work is what they cross. Work out the new lanes of the whole
-  // graph and count again only the loopbacks whose path differs from the measured one.
-  let lanes: Map<string, LoopbackLane> | undefined;
-  if (lanesOn && next.wires.some((wire) => wire.loopback)) lanes = loopbackLanes(next);
-  const touched = (wire: LayoutWire) => {
-    if (wire.source === cardId || wire.target === cardId) return true;
-    if (!lanesOn || !wire.loopback) return false;
-    const was = basePaths.get(wire.id);
-    const now = lanes?.get(wire.id);
-    return !was || !now || !samePoints(was.points, now.points);
-  };
-  const changed = new Set(next.wires.filter(touched).map((wire) => wire.id));
-  const fresh = wirePaths(next, options, (wire) => changed.has(wire.id), lanes);
-  const kept = base.wires.filter((path) => !changed.has(path.wire.id));
+  const { card, changed, fresh, kept } = moveOf(base, next, cardId, options);
 
   let straight = base.straight;
   let backward = base.backward;
-  for (const path of base.wires) {
-    if (!changed.has(path.wire.id)) continue;
+  const basePaths = bases.get(base)!.paths;
+  for (const id of changed) {
+    const path = basePaths.get(id);
+    if (!path) continue;
     if (isBackward(path)) backward--;
     else if (isStraight(path)) straight--;
   }
@@ -452,7 +521,6 @@ export function scoreMove(
     if (c.kind === 'overlap') overlaps++;
     else spacing++;
   }
-  const card = next.cards.find((c) => c.id === cardId);
   if (card) {
     for (const other of next.cards) {
       if (other.id === cardId) continue;
@@ -474,16 +542,111 @@ export function scoreMove(
     return dropped([overlaps, spacing, passes, -straight, backward]);
   }
 
-  let crossings = base.crossings.filter((c) => !changed.has(c.a) && !changed.has(c.b)).length;
+  let crossings = 0;
+  for (const c of base.crossings) if (!changed.has(c.a) && !changed.has(c.b)) crossings++;
   for (let i = 0; i < fresh.length; i++) {
     for (const other of kept) if (wireCrossing(fresh[i], other)) crossings++;
     for (let j = i + 1; j < fresh.length; j++) if (wireCrossing(fresh[i], fresh[j])) crossings++;
+    // More only ever adds, so a count past the bound's is the end of this candidate.
+    const counted = [overlaps, spacing, passes, -straight, backward, crossings];
+    if (beaten(counted)) return dropped(counted);
   }
 
   const nearMisses =
     base.nearMisses.filter(stands).length + ofFresh.nearMisses.length + ofKept.nearMisses.length;
 
   return [overlaps, spacing, passes, -straight, backward, crossings, nearMisses, moved];
+}
+
+/**
+ * `measure(next, options)` for a layout that differs from the measured `base` only in the card
+ * `cardId`, as {@link scoreMove} takes it, without measuring the rest again. Lists come in the
+ * order `measure` gives them.
+ */
+export function measureMove(
+  base: LayoutMetrics,
+  next: LayoutGraph,
+  cardId: string,
+  options: LayoutOptions
+): LayoutMetrics {
+  const { card, changed, fresh, kept } = moveOf(base, next, cardId, options);
+  const freshById = new Map(fresh.map((p) => [p.wire.id, p]));
+  const wires = base.wires.map((p) => freshById.get(p.wire.id) ?? p);
+  const wireAt = new Map(wires.map((p, i) => [p.wire.id, i]));
+  const cardAt = new Map(next.cards.map((c, i) => [c.id, i]));
+
+  let straight = 0;
+  let backward = 0;
+  for (const path of wires) {
+    if (path.wire.loopback) continue;
+    if (isBackward(path)) backward++;
+    else if (isStraight(path)) straight++;
+  }
+
+  const pairs = base.conflicts.filter(
+    (c) => c.kind !== 'lane' && c.card !== cardId && c.with !== cardId
+  );
+  const lanes = base.conflicts.filter(
+    (c) => c.kind === 'lane' && c.card !== cardId && !changed.has(c.with)
+  );
+  if (card) {
+    const at = cardAt.get(cardId)!;
+    next.cards.forEach((other, i) => {
+      if (i === at) return;
+      const kind = cardConflict(card, other, options);
+      if (!kind) return;
+      const [a, b] = i < at ? [other, card] : [card, other];
+      pairs.push({ card: a.id, with: b.id, kind });
+    });
+    for (const path of kept) lanes.push(...laneConflicts(path, [card], options));
+  }
+  for (const path of fresh) lanes.push(...laneConflicts(path, next.cards, options));
+  pairs.sort(
+    (a, b) => cardAt.get(a.card)! - cardAt.get(b.card)! || cardAt.get(a.with)! - cardAt.get(b.with)!
+  );
+  lanes.sort(
+    (a, b) => wireAt.get(a.with)! - wireAt.get(b.with)! || cardAt.get(a.card)! - cardAt.get(b.card)!
+  );
+  let overlaps = 0;
+  for (const c of pairs) if (c.kind === 'overlap') overlaps++;
+
+  const crossings = base.crossings.filter((c) => !changed.has(c.a) && !changed.has(c.b));
+  const cross = (one: WirePath, other: WirePath) => {
+    const swap = wireAt.get(one.wire.id)! > wireAt.get(other.wire.id)!;
+    const [a, b] = swap ? [other, one] : [one, other];
+    const at = wireCrossing(a, b);
+    if (at) crossings.push({ a: a.wire.id, b: b.wire.id, at });
+  };
+  for (let i = 0; i < fresh.length; i++) {
+    for (const other of kept) cross(fresh[i], other);
+    for (let j = i + 1; j < fresh.length; j++) cross(fresh[i], fresh[j]);
+  }
+  crossings.sort(
+    (x, y) => wireAt.get(x.a)! - wireAt.get(y.a)! || wireAt.get(x.b)! - wireAt.get(y.b)!
+  );
+
+  const stands = (pass: LayoutPortPass) => !changed.has(pass.wire) && pass.card !== cardId;
+  const ofFresh = portClearance(next, fresh);
+  const ofKept = card ? portClearance(next, kept, [card]) : { passes: [], nearMisses: [] };
+  // Stable: what one wire does to one card comes from one of the three, in its own order.
+  const inOrder = (a: LayoutPortPass, b: LayoutPortPass) =>
+    wireAt.get(a.wire)! - wireAt.get(b.wire)! || cardAt.get(a.card)! - cardAt.get(b.card)!;
+  const merged = (list: 'passes' | 'nearMisses') =>
+    [...base[list].filter(stands), ...ofFresh[list], ...ofKept[list]].sort(inOrder);
+
+  return {
+    straight,
+    total: base.total,
+    backward,
+    overlaps,
+    spacing: pairs.length - overlaps + lanes.length,
+    conflicts: [...pairs, ...lanes],
+    crossings,
+    passes: merged('passes'),
+    nearMisses: merged('nearMisses'),
+    wires,
+    unresolved: base.unresolved
+  };
 }
 
 /** True when `a` beats `b` (strictly). */

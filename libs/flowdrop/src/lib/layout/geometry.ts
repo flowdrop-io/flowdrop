@@ -62,7 +62,7 @@ export function cardIndex(graph: LayoutGraph): Map<string, LayoutCard> {
 /** Where a wire's two handles are, or undefined when a card or a handle is unknown. */
 export function wireEnds(
   wire: LayoutWire,
-  cards: ReadonlyMap<string, LayoutCard>
+  cards: Pick<ReadonlyMap<string, LayoutCard>, 'get'>
 ): WireEnds | undefined {
   const source = cards.get(wire.source);
   const target = cards.get(wire.target);
@@ -320,11 +320,20 @@ export function wirePaths(
     (options.loopbacks === 'lane' && picked.some((wire) => wire.loopback)
       ? loopbackLanes(graph, cards)
       : new Map<string, LoopbackLane>());
+  return pathsOf(picked, cards, lanes);
+}
+
+/** The paths of these wires (none on a bus), for cards looked up in `cards`. */
+export function pathsOf(
+  wires: readonly LayoutWire[],
+  cards: Pick<ReadonlyMap<string, LayoutCard>, 'get'>,
+  lanes?: ReadonlyMap<string, LoopbackLane>
+): WirePath[] {
   const paths: WirePath[] = [];
-  for (const wire of picked) {
+  for (const wire of wires) {
     const ends = wireEnds(wire, cards);
     if (!ends) continue;
-    const lane = lanes.get(wire.id);
+    const lane = lanes?.get(wire.id);
     paths.push(
       lane
         ? { wire, ...ends, points: lane.points, laneY: lane.laneY, body: lane.body }
@@ -346,41 +355,82 @@ export function segmentCrossing(p1: XY, p2: XY, p3: XY, p4: XY): XY | null {
 
 export type Box = readonly [minX: number, minY: number, maxX: number, maxY: number];
 
-/** Bounding boxes of the polylines seen so far: a candidate move reuses most wires unchanged. */
-const boxes = new WeakMap<readonly XY[], Box>();
+/** What a polyline is asked about over and over: its box, and whether x never goes back. */
+interface Shape {
+  box: Box;
+  rising: boolean;
+}
 
-/** A polyline's bounding box. */
-export function boxOf(points: readonly XY[]): Box {
-  let box = boxes.get(points);
-  if (!box) {
-    let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const [x, y] of points) {
+/** The shapes of the polylines seen so far: a candidate move reuses most wires unchanged. */
+const shapes = new WeakMap<readonly XY[], Shape>();
+
+function shapeOf(points: readonly XY[]): Shape {
+  let shape = shapes.get(points);
+  if (!shape) {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let rising = true;
+    for (let i = 0; i < points.length; i++) {
+      const x = points[i][0];
+      const y = points[i][1];
+      if (x < maxX) rising = false;
       if (x < minX) minX = x;
       if (x > maxX) maxX = x;
       if (y < minY) minY = y;
       if (y > maxY) maxY = y;
     }
-    box = [minX, minY, maxX, maxY];
-    boxes.set(points, box);
+    shape = { box: [minX, minY, maxX, maxY], rising };
+    shapes.set(points, shape);
   }
-  return box;
+  return shape;
+}
+
+/** A polyline's bounding box. */
+export function boxOf(points: readonly XY[]): Box {
+  return shapeOf(points).box;
+}
+
+/**
+ * The first segment of a polyline that can reach `x` or further right. Where x goes back and
+ * forth that is the first one.
+ */
+export function firstSegmentAt(points: readonly XY[], x: number): number {
+  if (!shapeOf(points).rising) return 0;
+  let low = 0;
+  let high = points.length - 1;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (points[middle + 1][0] < x) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+/** Whether a polyline's x never goes back: then no segment after one right of `x` reaches it. */
+export function isRising(points: readonly XY[]): boolean {
+  return shapeOf(points).rising;
 }
 
 /** The first point where two polylines cross, or null. */
 export function polylineCrossing(a: readonly XY[], b: readonly XY[]): XY | null {
   // Polylines whose boxes are apart cannot cross; neither can segments whose x or y ranges are.
   const ba = boxOf(a);
-  const bb = boxOf(b);
+  const { box: bb, rising } = shapeOf(b);
   if (ba[0] > bb[2] || bb[0] > ba[2] || ba[1] > bb[3] || bb[1] > ba[3]) return null;
   for (let i = 0; i < a.length - 1; i++) {
-    const [p1, p2] = [a[i], a[i + 1]];
+    const p1 = a[i];
+    const p2 = a[i + 1];
     const ax0 = Math.min(p1[0], p2[0]);
     const ax1 = Math.max(p1[0], p2[0]);
     const ay0 = Math.min(p1[1], p2[1]);
     const ay1 = Math.max(p1[1], p2[1]);
     if (ax0 > bb[2] || ax1 < bb[0] || ay0 > bb[3] || ay1 < bb[1]) continue;
-    for (let j = 0; j < b.length - 1; j++) {
-      const [p3, p4] = [b[j], b[j + 1]];
+    for (let j = firstSegmentAt(b, ax0); j < b.length - 1; j++) {
+      const p3 = b[j];
+      const p4 = b[j + 1];
+      if (rising && p3[0] > ax1) break;
       if (Math.max(p3[0], p4[0]) < ax0 || Math.min(p3[0], p4[0]) > ax1) continue;
       if (Math.max(p3[1], p4[1]) < ay0 || Math.min(p3[1], p4[1]) > ay1) continue;
       const hit = segmentCrossing(p1, p2, p3, p4);
