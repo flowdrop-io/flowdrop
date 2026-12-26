@@ -301,11 +301,13 @@
         {:else if branding?.logo}
           {@const Logo = branding.logo}
           <span class="flowdrop-logo--header" role="img" aria-label={logoName} title={logoName}>
-            <Logo />
+            <!-- The name is on the outside, so the logo's own is not read too. -->
+            <span class="flowdrop-logo--drawing" aria-hidden="true"><Logo /></span>
           </span>
         {:else}
           <span class="flowdrop-logo--header" role="img" aria-label={logoName} title={logoName}>
-            <LogoWordmark />
+            <!-- The name is on the outside, so the logo's own is not read too. -->
+            <span class="flowdrop-logo--drawing" aria-hidden="true"><LogoWordmark /></span>
           </span>
         {/if}
       {/snippet}
@@ -569,6 +571,10 @@
     color: var(--fd-foreground);
     max-width: 100%;
     min-width: 0;
+  }
+
+  .flowdrop-logo--drawing {
+    display: contents;
   }
 
   .flowdrop-logo--header {
