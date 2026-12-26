@@ -303,7 +303,10 @@
   <ViewportPortal target="front">
     <svg class="fd-bus-preview" aria-hidden="true" data-testid="bus-preview">
       {#if points.length > 1}
-        <path class="fd-bus-preview__band" {d} data-testid="bus-preview-path" />
+        <g class="fd-bus-preview__track">
+          <path class="fd-bus-preview__band" {d} data-testid="bus-preview-path" />
+          <path class="fd-bus-preview__deck" {d} />
+        </g>
         <path class="fd-bus-preview__core" {d} />
       {/if}
       {#if closable}
@@ -346,6 +349,7 @@
 
   @media (forced-colors: active) {
     .fd-bus-preview__band,
+    .fd-bus-preview__deck,
     .fd-bus-preview__ring {
       stroke: CanvasText;
     }
@@ -373,25 +377,33 @@
     stroke-linejoin: round;
   }
 
+  .fd-bus-preview__track {
+    opacity: var(--fd-bus-preview-opacity);
+  }
+
   .fd-bus-preview__band {
-    stroke: var(--fd-edge-data);
-    stroke-width: 14px;
-    opacity: 0.55;
+    stroke: var(--fd-bus-outline);
+    stroke-width: var(--fd-bus-width);
+  }
+
+  .fd-bus-preview__deck {
+    stroke: var(--fd-bus-band);
+    stroke-width: calc(var(--fd-bus-width) - 2 * var(--fd-bus-outline-width));
   }
 
   .fd-bus-preview__core {
-    stroke: var(--fd-canvas-bg);
-    stroke-width: 2px;
+    stroke: var(--fd-bus-core);
+    stroke-width: var(--fd-bus-core-width);
     stroke-dasharray: 2 7;
   }
 
   .fd-bus-preview__ring {
     fill: var(--fd-card);
-    stroke: var(--fd-primary);
+    stroke: var(--fd-bus-mark);
     stroke-width: 3px;
   }
 
   .fd-bus-preview__dot {
-    fill: var(--fd-primary);
+    fill: var(--fd-bus-mark);
   }
 </style>

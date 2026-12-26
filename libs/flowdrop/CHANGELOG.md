@@ -123,6 +123,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   knows must also keep `metadata.buses`. Bus ids and line names contain no dots, and `plugs` and `pins` are
   lists, so Drupal configuration storage takes the data as it is.
 
+### Changed
+
+- In the Graphite skin, drawn lanes and the bus look like the rest of the editor: card-coloured title bars, quiet
+  lane tints, a light bus with a thin outline, and the accent colour for selection, drop targets and the tool
+  in use. Their lines have at least 3:1 contrast.
+- Graphite's plain data wires are one step darker in light mode, for 3:1 on the canvas.
+
 ### Fixed
 
 - The arrow keys on selected cards are an edit now: the move is saved, marked as unsaved and can be undone. It

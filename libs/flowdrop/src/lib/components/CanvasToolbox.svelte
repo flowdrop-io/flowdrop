@@ -172,9 +172,10 @@
     font-size: var(--fd-text-lg);
   }
 
+  .fd-toolbox :global(.fd-toolbox__tool[aria-pressed='true']),
   .fd-toolbox :global(.fd-toolbox__tool--holds) {
-    background-color: var(--fd-primary-muted);
-    color: var(--fd-primary);
+    background-color: var(--fd-toolbox-active-bg);
+    color: var(--fd-toolbox-active-fg);
   }
 
   /* The pressed tool is told by its background alone, which is dropped here. */

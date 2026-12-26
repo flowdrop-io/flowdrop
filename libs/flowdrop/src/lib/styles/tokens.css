@@ -849,6 +849,105 @@
   --fd-node-simple-height: 80px; /* @public */
   --fd-node-tool-min-height: 80px; /* @public */
 
+  /* ----- DRAWN LANES ----- */
+  --fd-swimlane-line: color-mix(
+    in srgb,
+    var(--fd-muted-foreground) 75%,
+    var(--fd-canvas-bg)
+  ); /* @internal  outer border and the lines between lanes */
+  --fd-swimlane-divider: var(--fd-border-strong); /* @internal  rule beside the lane names */
+  --fd-swimlane-radius: var(--fd-radius-sm); /* @internal */
+  --fd-swimlane-title-bg: color-mix(in srgb, var(--fd-foreground) 9%, transparent); /* @internal */
+  --fd-swimlane-title-size: var(--fd-text-lg); /* @internal */
+  --fd-swimlane-lane-bg: color-mix(in srgb, var(--fd-foreground) 2%, transparent); /* @internal */
+  --fd-swimlane-lane-alt-bg: color-mix(
+    in srgb,
+    var(--fd-foreground) 5%,
+    transparent
+  ); /* @internal  every other lane */
+  --fd-swimlane-name-color: var(--fd-foreground); /* @internal */
+  --fd-swimlane-name-size: var(--fd-text-md); /* @internal */
+  --fd-swimlane-name-weight: 600; /* @internal */
+  --fd-swimlane-hover-bg: color-mix(
+    in srgb,
+    var(--fd-foreground) 6%,
+    transparent
+  ); /* @internal  a title or name under the pointer */
+  --fd-swimlane-highlight: var(
+    --fd-node-selected-border
+  ); /* @internal  held, drop target, grips, pen */
+  --fd-swimlane-held-bg: color-mix(
+    in srgb,
+    var(--fd-swimlane-highlight) 12%,
+    transparent
+  ); /* @internal */
+  --fd-swimlane-lit-bg: color-mix(
+    in srgb,
+    var(--fd-swimlane-highlight) 4%,
+    transparent
+  ); /* @internal  the lane a dragged card would join */
+  --fd-swimlane-lit-border: color-mix(
+    in srgb,
+    var(--fd-swimlane-highlight) 70%,
+    transparent
+  ); /* @internal */
+  --fd-swimlane-from-color: var(--fd-muted-foreground); /* @internal  a dragged card's old place */
+  --fd-swimlane-from-width: 2px; /* @internal */
+  --fd-swimlane-from-radius: var(--fd-radius-lg); /* @internal */
+  --fd-swimlane-tag-border: var(
+    --fd-swimlane-line
+  ); /* @internal  names shown at the edge of the view */
+  --fd-swimlane-tag-shadow: none; /* @internal */
+  --fd-swimlane-tag-title-bg: color-mix(
+    in srgb,
+    var(--fd-foreground) 9%,
+    var(--fd-card)
+  ); /* @internal */
+  --fd-swimlane-field-border: 2px solid var(--fd-ring); /* @internal  the rename field */
+  --fd-swimlane-field-radius: var(--fd-radius-sm); /* @internal */
+  --fd-swimlane-field-shadow: none; /* @internal */
+
+  /* ----- DRAWN BUS ----- */
+  --fd-bus-width: 14px; /* @internal  the band with its outline */
+  --fd-bus-band: var(--fd-edge-data); /* @internal */
+  --fd-bus-outline: var(--fd-edge-data); /* @internal  the band's edge, points and plug */
+  --fd-bus-outline-width: 1px; /* @internal */
+  --fd-bus-core: var(--fd-canvas-bg); /* @internal */
+  --fd-bus-core-width: 2px; /* @internal */
+  --fd-bus-halo: color-mix(
+    in srgb,
+    var(--fd-ring) 45%,
+    transparent
+  ); /* @internal  around a selected bus */
+  --fd-bus-selected-outline: var(--fd-edge-data-selected); /* @internal */
+  --fd-bus-selected-band: var(--fd-edge-data-selected); /* @internal */
+  --fd-bus-selected-core: var(--fd-canvas-bg); /* @internal */
+  --fd-bus-mark: var(--fd-node-selected-border); /* @internal  pinned points and the pen */
+  --fd-bus-offer: color-mix(
+    in srgb,
+    var(--fd-ring) 25%,
+    transparent
+  ); /* @internal  ready to take what is in hand */
+  --fd-bus-offer-near: color-mix(in srgb, var(--fd-ring) 55%, transparent); /* @internal */
+  --fd-bus-piece: var(--fd-foreground); /* @internal  the piece the arrow keys move */
+  --fd-bus-piece-width: 8px; /* @internal */
+  --fd-bus-point-width: 2px; /* @internal */
+  --fd-bus-grip-width: 2.5px; /* @internal */
+  --fd-bus-arrow: var(--fd-edge-data); /* @internal */
+  --fd-bus-preview-opacity: 0.55; /* @internal */
+  --fd-bus-name-border: 2px solid var(--fd-bus-outline); /* @internal */
+  --fd-bus-name-radius: var(--fd-radius-full); /* @internal */
+  --fd-bus-name-shadow: none; /* @internal */
+  --fd-bus-name-size: var(--fd-text-xs); /* @internal */
+  --fd-bus-name-padding: var(--fd-space-3xs) var(--fd-space-xs); /* @internal */
+  --fd-bus-name-selected-outline: 3px solid color-mix(in srgb, var(--fd-ring) 45%, transparent); /* @internal */
+  --fd-bus-line-name-font: var(--fd-font-mono); /* @internal */
+  --fd-bus-line-name-color: var(--fd-foreground); /* @internal */
+
+  /* ----- CANVAS TOOLBOX ----- */
+  --fd-toolbox-active-bg: var(--fd-node-selected-ring); /* @internal  the tool in use */
+  --fd-toolbox-active-fg: var(--fd-node-selected-border); /* @internal */
+
   /* ----- LAYOUT BACKGROUND (Main content area gradient) ----- */
   --fd-layout-background: linear-gradient(
     135deg,
@@ -1030,6 +1129,21 @@
 /* prettier-ignore */
 [data-theme='dark'] {
   --fd-activity-running: var(--fd-status-running);
+  --fd-bus-arrow: var(--fd-edge-data);
+  --fd-bus-band: var(--fd-edge-data);
+  --fd-bus-core: var(--fd-canvas-bg);
+  --fd-bus-halo: color-mix(in srgb, var(--fd-ring) 45%, transparent);
+  --fd-bus-line-name-color: var(--fd-foreground);
+  --fd-bus-mark: var(--fd-node-selected-border);
+  --fd-bus-name-border: 2px solid var(--fd-bus-outline);
+  --fd-bus-name-selected-outline: 3px solid color-mix(in srgb, var(--fd-ring) 45%, transparent);
+  --fd-bus-offer: color-mix(in srgb, var(--fd-ring) 25%, transparent);
+  --fd-bus-offer-near: color-mix(in srgb, var(--fd-ring) 55%, transparent);
+  --fd-bus-outline: var(--fd-edge-data);
+  --fd-bus-piece: var(--fd-foreground);
+  --fd-bus-selected-band: var(--fd-edge-data-selected);
+  --fd-bus-selected-core: var(--fd-canvas-bg);
+  --fd-bus-selected-outline: var(--fd-edge-data-selected);
   --fd-button-danger-bg: var(--fd-error);
   --fd-button-danger-border: var(--fd-error);
   --fd-button-danger-fg: var(--fd-error-foreground);
@@ -1143,6 +1257,21 @@
   --fd-status-skipped-soft: var(--fd-muted);
   --fd-status-waiting: var(--fd-warning);
   --fd-status-waiting-soft: var(--fd-warning-muted);
+  --fd-swimlane-divider: var(--fd-border-strong);
+  --fd-swimlane-field-border: 2px solid var(--fd-ring);
+  --fd-swimlane-from-color: var(--fd-muted-foreground);
+  --fd-swimlane-held-bg: color-mix(in srgb, var(--fd-swimlane-highlight) 12%, transparent);
+  --fd-swimlane-highlight: var(--fd-node-selected-border);
+  --fd-swimlane-hover-bg: color-mix(in srgb, var(--fd-foreground) 6%, transparent);
+  --fd-swimlane-lane-alt-bg: color-mix(in srgb, var(--fd-foreground) 5%, transparent);
+  --fd-swimlane-lane-bg: color-mix(in srgb, var(--fd-foreground) 2%, transparent);
+  --fd-swimlane-line: color-mix(in srgb, var(--fd-muted-foreground) 75%, var(--fd-canvas-bg));
+  --fd-swimlane-lit-bg: color-mix(in srgb, var(--fd-swimlane-highlight) 4%, transparent);
+  --fd-swimlane-lit-border: color-mix(in srgb, var(--fd-swimlane-highlight) 70%, transparent);
+  --fd-swimlane-name-color: var(--fd-foreground);
+  --fd-swimlane-tag-border: var(--fd-swimlane-line);
+  --fd-swimlane-tag-title-bg: color-mix(in srgb, var(--fd-foreground) 9%, var(--fd-card));
+  --fd-swimlane-title-bg: color-mix(in srgb, var(--fd-foreground) 9%, transparent);
   --fd-switch-off-bg: var(--fd-border-strong);
   --fd-switch-on-bg: var(--fd-primary);
   --fd-switch-thumb-bg: var(--fd-background);
@@ -1152,6 +1281,8 @@
   --fd-toolbar-segmented-selected-bg: var(--fd-background);
   --fd-toolbar-segmented-selected-fg: var(--fd-foreground);
   --fd-toolbar-segmented-selected-shadow: var(--fd-shadow-sm);
+  --fd-toolbox-active-bg: var(--fd-node-selected-ring);
+  --fd-toolbox-active-fg: var(--fd-node-selected-border);
   --fd-zoom-button-border: 1px solid var(--fd-border);
   --fd-zoom-group-bg: var(--fd-card);
 }

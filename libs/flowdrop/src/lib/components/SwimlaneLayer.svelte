@@ -703,8 +703,9 @@
     transform-origin: 0 0;
     pointer-events: auto;
     background-color: var(--fd-card);
-    border: 2px solid var(--fd-ring);
-    border-radius: var(--fd-radius-sm);
+    border: var(--fd-swimlane-field-border);
+    border-radius: var(--fd-swimlane-field-radius);
+    box-shadow: var(--fd-swimlane-field-shadow);
     font-size: var(--fd-text-sm);
     font-weight: 600;
   }
@@ -744,8 +745,9 @@
     pointer-events: none;
     padding: 0 var(--fd-space-xs);
     background-color: var(--fd-card);
-    border: 1px solid color-mix(in srgb, var(--fd-muted-foreground) 75%, var(--fd-canvas-bg));
+    border: 1px solid var(--fd-swimlane-tag-border);
     border-radius: var(--fd-radius-sm);
+    box-shadow: var(--fd-swimlane-tag-shadow);
     color: var(--fd-foreground);
     font-size: var(--fd-text-xs);
     font-weight: 600;
@@ -753,6 +755,6 @@
   }
 
   .fd-swimlane-tag--title {
-    background-color: color-mix(in srgb, var(--fd-foreground) 9%, var(--fd-card));
+    background-color: var(--fd-swimlane-tag-title-bg);
   }
 </style>

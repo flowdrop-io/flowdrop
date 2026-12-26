@@ -416,7 +416,11 @@
         {/if}
       </g>
     {/each}
-    <path class="fd-bus__band" d={drawn.d} data-testid="bus-path" />
+    <!-- The band, and on it the deck, which leaves the band's edge as an outline. -->
+    <g class="fd-bus__track">
+      <path class="fd-bus__band" d={drawn.d} data-testid="bus-path" />
+      <path class="fd-bus__deck" d={drawn.d} />
+    </g>
     <path class="fd-bus__core" d={drawn.d} />
     {#if trace}
       <path class="fd-bus__trace" d={trace} data-testid="bus-trace" />
@@ -645,13 +649,18 @@
   }
 
   .fd-bus__band {
-    stroke: var(--fd-edge-data);
-    stroke-width: 14px;
+    stroke: var(--fd-bus-outline);
+    stroke-width: var(--fd-bus-width);
+  }
+
+  .fd-bus__deck {
+    stroke: var(--fd-bus-band);
+    stroke-width: calc(var(--fd-bus-width) - 2 * var(--fd-bus-outline-width));
   }
 
   .fd-bus__core {
-    stroke: var(--fd-canvas-bg);
-    stroke-width: 2px;
+    stroke: var(--fd-bus-core);
+    stroke-width: var(--fd-bus-core-width);
     stroke-dasharray: 2 7;
   }
 
@@ -698,8 +707,8 @@
 
   .fd-bus__point {
     fill: var(--fd-card);
-    stroke: var(--fd-edge-data);
-    stroke-width: 2px;
+    stroke: var(--fd-bus-outline);
+    stroke-width: var(--fd-bus-point-width);
   }
 
   .fd-bus__point--hot {
@@ -708,7 +717,7 @@
 
   /* Placed by hand: filled and ringed, so it stands out from the band. */
   .fd-bus__point--pinned {
-    fill: var(--fd-primary);
+    fill: var(--fd-bus-mark);
     stroke: var(--fd-card);
     stroke-width: 2.5px;
   }
@@ -718,24 +727,32 @@
   }
 
   .fd-bus__halo {
-    stroke: color-mix(in srgb, var(--fd-ring) 45%, transparent);
+    stroke: var(--fd-bus-halo);
     stroke-width: 24px;
   }
 
   .fd-bus--selected .fd-bus__band,
   .fd-bus--selected .fd-bus__grip,
   .fd-bus--selected .fd-bus__arrow {
-    stroke: var(--fd-edge-data-selected);
+    stroke: var(--fd-bus-selected-outline);
+  }
+
+  .fd-bus--selected .fd-bus__deck {
+    stroke: var(--fd-bus-selected-band);
+  }
+
+  .fd-bus--selected .fd-bus__core {
+    stroke: var(--fd-bus-selected-core);
   }
 
   /* Ready to take what is in hand, and more so within reach. */
   .fd-bus__offer {
-    stroke: color-mix(in srgb, var(--fd-ring) 25%, transparent);
+    stroke: var(--fd-bus-offer);
     stroke-width: 26px;
   }
 
   .fd-bus__offer--near {
-    stroke: color-mix(in srgb, var(--fd-ring) 55%, transparent);
+    stroke: var(--fd-bus-offer-near);
     stroke-width: 32px;
   }
 
@@ -756,8 +773,8 @@
 
   /* A piece lies on the band, which the selection already colours. */
   path.fd-bus__part {
-    stroke: var(--fd-foreground);
-    stroke-width: 8px;
+    stroke: var(--fd-bus-piece);
+    stroke-width: var(--fd-bus-piece-width);
   }
 
   .fd-bus__wire-hit {
@@ -770,7 +787,7 @@
   /* Following a line: its wires and its part of the bus stay, the rest fades. The
      wait keeps the canvas still while the pointer only passes over wires. */
   .fd-bus--follow .fd-bus__run:not(.fd-bus__run--lit),
-  .fd-bus--follow .fd-bus__band,
+  .fd-bus--follow .fd-bus__track,
   .fd-bus--follow .fd-bus__core,
   .fd-bus--follow .fd-bus__plug:not(.fd-bus__plug--lit),
   .fd-bus--follow .fd-bus__point:not(.fd-bus__point--lit) {
@@ -844,13 +861,13 @@
 
   .fd-bus__grip {
     fill: var(--fd-card);
-    stroke: var(--fd-edge-data);
-    stroke-width: 2.5px;
+    stroke: var(--fd-bus-outline);
+    stroke-width: var(--fd-bus-grip-width);
   }
 
   .fd-bus__arrow {
-    stroke: var(--fd-edge-data);
-    stroke-width: 2px;
+    stroke: var(--fd-bus-arrow);
+    stroke-width: var(--fd-bus-point-width);
   }
 
   .fd-bus__end:hover .fd-bus__grip {
@@ -868,12 +885,13 @@
 
   .fd-bus__name {
     transform: translate(-50%, -50%);
-    padding: var(--fd-space-3xs) var(--fd-space-xs);
+    padding: var(--fd-bus-name-padding);
     background-color: var(--fd-card);
-    border: 2px solid var(--fd-edge-data);
-    border-radius: var(--fd-radius-full);
+    border: var(--fd-bus-name-border);
+    border-radius: var(--fd-bus-name-radius);
+    box-shadow: var(--fd-bus-name-shadow);
     color: var(--fd-foreground);
-    font-size: var(--fd-text-xs);
+    font-size: var(--fd-bus-name-size);
     font-weight: 600;
   }
 
@@ -889,7 +907,8 @@
   .fd-bus__line-name {
     /* Beside the port, just above its wire. */
     transform: translate(calc(-100% - var(--fd-handle-visual-size) / 2 - 2px), calc(-100% - 2px));
-    font-family: var(--fd-font-mono);
+    color: var(--fd-bus-line-name-color);
+    font-family: var(--fd-bus-line-name-font);
   }
 
   .fd-bus__count {
@@ -905,8 +924,8 @@
   }
 
   .fd-bus__name--selected {
-    border-color: var(--fd-edge-data-selected);
-    outline: 3px solid color-mix(in srgb, var(--fd-ring) 45%, transparent);
+    border-color: var(--fd-bus-selected-outline);
+    outline: var(--fd-bus-name-selected-outline);
   }
 
   .fd-bus__name:focus-visible {
@@ -966,6 +985,7 @@
   /* Windows high contrast keeps our SVG colours unless told otherwise. */
   @media (forced-colors: active) {
     .fd-bus__band,
+    .fd-bus__deck,
     .fd-bus__wire,
     .fd-bus__cable-body,
     .fd-bus__point,
@@ -975,6 +995,7 @@
     }
 
     .fd-bus__core,
+    .fd-bus--selected .fd-bus__core,
     .fd-bus__cable-hollow {
       stroke: Canvas;
     }
@@ -997,6 +1018,7 @@
     .fd-bus__offer,
     .fd-bus__part,
     .fd-bus--selected .fd-bus__band,
+    .fd-bus--selected .fd-bus__deck,
     .fd-bus--selected .fd-bus__grip,
     .fd-bus--selected .fd-bus__arrow {
       stroke: Highlight;

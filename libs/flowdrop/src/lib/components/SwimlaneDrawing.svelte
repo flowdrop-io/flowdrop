@@ -221,7 +221,6 @@
 
 <style>
   .fd-swimlanes {
-    --fd-swimlane-line: color-mix(in srgb, var(--fd-muted-foreground) 75%, var(--fd-canvas-bg));
     --fd-swimlane-rule: 1px;
     position: absolute;
     display: flex;
@@ -236,7 +235,7 @@
     position: absolute;
     inset: 0;
     border: var(--fd-swimlane-rule) solid var(--fd-swimlane-line);
-    border-radius: var(--fd-radius-sm);
+    border-radius: var(--fd-swimlane-radius);
   }
 
   .fd-swimlanes__title,
@@ -255,9 +254,9 @@
     display: flex;
     align-items: center;
     padding: 0 var(--fd-space-md);
-    background-color: color-mix(in srgb, var(--fd-foreground) 9%, transparent);
-    border-radius: var(--fd-radius-sm) var(--fd-radius-sm) 0 0;
-    font-size: var(--fd-text-lg);
+    background-color: var(--fd-swimlane-title-bg);
+    border-radius: var(--fd-swimlane-radius) var(--fd-swimlane-radius) 0 0;
+    font-size: var(--fd-swimlane-title-size);
     font-weight: 600;
   }
 
@@ -276,12 +275,17 @@
     position: relative;
     display: flex;
     align-items: center;
-    background-color: color-mix(in srgb, var(--fd-foreground) 2%, transparent);
+    background-color: var(--fd-swimlane-lane-bg);
     border-top: var(--fd-swimlane-rule) solid var(--fd-swimlane-line);
   }
 
   .fd-swimlanes__lane:nth-child(odd) {
-    background-color: color-mix(in srgb, var(--fd-foreground) 5%, transparent);
+    background-color: var(--fd-swimlane-lane-alt-bg);
+  }
+
+  /* The fills keep inside the rounded corners of the border. */
+  .fd-swimlanes__lane:last-of-type {
+    border-radius: 0 0 var(--fd-swimlane-radius) var(--fd-swimlane-radius);
   }
 
   /* The edge of the name strip. */
@@ -291,7 +295,7 @@
     top: 0;
     bottom: 0;
     left: var(--fd-swimlane-strip);
-    border-left: var(--fd-swimlane-rule) solid var(--fd-border-strong);
+    border-left: var(--fd-swimlane-rule) solid var(--fd-swimlane-divider);
   }
 
   .fd-swimlanes__name {
@@ -302,8 +306,9 @@
     padding: 0 var(--fd-space-xs) 0 var(--fd-space-md);
     box-sizing: border-box;
     overflow-wrap: anywhere;
-    font-size: var(--fd-text-md);
-    font-weight: 600;
+    color: var(--fd-swimlane-name-color);
+    font-size: var(--fd-swimlane-name-size);
+    font-weight: var(--fd-swimlane-name-weight);
     line-height: 20px;
   }
 
@@ -333,7 +338,7 @@
   }
 
   .fd-swimlanes__part--grips:hover {
-    background-color: color-mix(in srgb, var(--fd-foreground) 6%, transparent);
+    background-color: var(--fd-swimlane-hover-bg);
   }
 
   .fd-swimlanes__part:focus-visible {
@@ -343,7 +348,7 @@
 
   .fd-swimlanes__part--held {
     cursor: grabbing;
-    background-color: color-mix(in srgb, var(--fd-primary) 12%, transparent);
+    background-color: var(--fd-swimlane-held-bg);
   }
 
   /* 16px on screen at any zoom, over the line it moves. */
@@ -381,7 +386,7 @@
     height: calc(4 * var(--fd-swimlane-px));
     transform: translate(-50%, -50%);
     border-radius: var(--fd-radius-full);
-    background-color: var(--fd-primary);
+    background-color: var(--fd-swimlane-highlight);
     opacity: 0;
   }
 

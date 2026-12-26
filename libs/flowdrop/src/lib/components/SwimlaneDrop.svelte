@@ -61,14 +61,14 @@
 
   .fd-swimlane-lit {
     /* Quieter than the cards: about as strong as the title bar. */
-    background-color: color-mix(in srgb, var(--fd-primary) 4%, transparent);
-    border: 1px solid color-mix(in srgb, var(--fd-primary) 70%, transparent);
+    background-color: var(--fd-swimlane-lit-bg);
+    border: 1px solid var(--fd-swimlane-lit-border);
     border-radius: var(--fd-radius-sm);
   }
 
   .fd-swimlane-from {
-    border: 2px dashed var(--fd-muted-foreground);
-    border-radius: var(--fd-radius-lg);
+    border: var(--fd-swimlane-from-width) dashed var(--fd-swimlane-from-color);
+    border-radius: var(--fd-swimlane-from-radius);
   }
 
   @media (forced-colors: active) {

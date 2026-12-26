@@ -105,7 +105,7 @@ export const graphiteSkin: FlowDropSkin = {
     'edge-trigger-hover': '#16191f',
     'edge-trigger-selected': '#2457d6',
     'edge-tool-selected': '#2457d6',
-    'edge-data': '#8c94a1',
+    'edge-data': '#828a97',
     'edge-data-hover': '#5a6270',
     'edge-data-selected': '#2457d6',
     'edge-loopback': '#5a6270',
@@ -351,7 +351,56 @@ export const graphiteSkin: FlowDropSkin = {
     'navbar-icon-bg': 'transparent',
     'navbar-icon-border': 'transparent',
     'navbar-icon-border-hover': 'transparent',
-    'navbar-status-order': '2'
+    'navbar-status-order': '2',
+
+    /* ----- Drawn lanes and bus: quiet fills, 1px lines at 3:1 or more ----- */
+    'swimlane-line': '#7f8794',
+    'swimlane-divider': 'var(--fd-border)',
+    'swimlane-radius': 'var(--fd-node-radius)',
+    'swimlane-title-bg': 'var(--fd-card)',
+    'swimlane-title-size': 'var(--fd-text-body)',
+    'swimlane-lane-bg': 'transparent',
+    'swimlane-lane-alt-bg': 'color-mix(in srgb, var(--fd-muted) 55%, transparent)',
+    'swimlane-name-color': 'var(--fd-muted-foreground)',
+    'swimlane-name-size': 'var(--fd-text-body)',
+    'swimlane-name-weight': '500',
+    'swimlane-hover-bg': 'var(--fd-subtle)',
+    'swimlane-held-bg': 'var(--fd-accent-muted)',
+    'swimlane-lit-bg': 'color-mix(in srgb, var(--fd-accent) 6%, transparent)',
+    'swimlane-lit-border': 'var(--fd-accent)',
+    'swimlane-from-color': 'var(--fd-edge-data)',
+    'swimlane-from-width': '1px',
+    'swimlane-from-radius': 'var(--fd-node-radius)',
+    'swimlane-tag-border': 'var(--fd-float-border)',
+    'swimlane-tag-shadow': 'var(--fd-elevation-float)',
+    'swimlane-tag-title-bg': 'var(--fd-card)',
+    'swimlane-field-border': '1px solid var(--fd-accent)',
+    'swimlane-field-radius': 'var(--fd-control-radius)',
+    'swimlane-field-shadow': '0 0 0 3px var(--fd-accent-muted)',
+    'bus-width': '12px',
+    'bus-band': 'var(--fd-card)',
+    'bus-core': 'var(--fd-edge-data-hover)',
+    'bus-core-width': '1px',
+    'bus-halo': 'transparent',
+    'bus-selected-outline': 'var(--fd-accent)',
+    'bus-selected-band': 'var(--fd-accent-muted)',
+    'bus-selected-core': 'var(--fd-accent)',
+    'bus-offer': 'var(--fd-accent-muted)',
+    'bus-offer-near': 'color-mix(in srgb, var(--fd-accent) 35%, transparent)',
+    'bus-piece': 'var(--fd-accent)',
+    'bus-piece-width': '4px',
+    'bus-point-width': '1px',
+    'bus-grip-width': '1px',
+    'bus-arrow': 'var(--fd-muted-foreground)',
+    'bus-preview-opacity': '0.8',
+    'bus-name-border': '1px solid var(--fd-float-border)',
+    'bus-name-radius': 'var(--fd-control-radius)',
+    'bus-name-shadow': 'var(--fd-elevation-float)',
+    'bus-name-size': 'var(--fd-text-meta)',
+    'bus-name-padding': '5px 9px',
+    'bus-name-selected-outline': '3px solid var(--fd-accent-muted)',
+    'bus-line-name-font': 'var(--fd-font-sans)',
+    'bus-line-name-color': 'var(--fd-muted-foreground)'
   },
 
   darkTokens: {
@@ -509,6 +558,10 @@ export const graphiteSkin: FlowDropSkin = {
 
     /* Your own message: a dark-grey bubble, not the light primary */
     'msg-user-bg': '#2a2f3a',
-    'msg-user-fg': '#eceef2'
+    'msg-user-fg': '#eceef2',
+
+    /* Lane lines and the bus edge: one step lighter than the wires, for 3:1 on the raised greys */
+    'swimlane-line': '#676f7d',
+    'bus-outline': '#676f7d'
   }
 };

@@ -78,10 +78,34 @@ function parseColor(value: string): RGBA | null {
   return null;
 }
 
+/** `color-mix(in srgb, A p%, B)` as a colour; A and B are colours or tokens. */
+function mixed(map: TokenMap, value: string, depth: number): string | null {
+  const found = value
+    .replace(/\s+/g, ' ')
+    .match(/^color-mix\(\s*in srgb, (.+) ([\d.]+)%, (.+?)\s*\)$/);
+  if (!found) return null;
+  const part = (text: string): RGBA | null => {
+    if (text === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
+    const ref = text.match(/^var\(\s*--fd-([a-z0-9-]+)\s*\)$/);
+    const colour = ref ? resolveValue(map, ref[1], depth + 1) : text;
+    return colour ? parseColor(colour) : null;
+  };
+  const [a, b] = [part(found[1].trim()), part(found[3].trim())];
+  if (!a || !b) return null;
+  const share = +found[2] / 100;
+  // Premultiplied, as CSS mixes.
+  const alpha = a.a * share + b.a * (1 - share);
+  const channel = (x: number, y: number) =>
+    (x * a.a * share + y * b.a * (1 - share)) / (alpha || 1);
+  return `rgba(${channel(a.r, b.r)}, ${channel(a.g, b.g)}, ${channel(a.b, b.b)}, ${alpha})`;
+}
+
 function resolveValue(map: TokenMap, name: string, depth = 0): string | null {
   if (depth > 10) return null;
   const raw = map[name];
   if (raw === undefined) return null;
+  if (raw.trim().startsWith('color-mix')) return mixed(map, raw.trim(), depth);
+  if (raw === 'transparent') return 'rgba(0, 0, 0, 0)';
   const ref = raw.match(/^var\(\s*--(_?[a-z0-9-]+)\s*(?:,[^)]*)?\)$/i);
   if (!ref) return raw;
   const target = ref[1];
@@ -122,7 +146,7 @@ function solid(map: TokenMap, name: string, mode: Mode, surface?: RGBA): RGBA {
 const TEXT = 4.5;
 const GLYPH = 3.0;
 
-type Pair = { fg: string; bg: string; min: number; kind: string };
+type Pair = { fg: string; bg: string; min: number; kind: string; on?: string; edgeOf?: boolean };
 
 const pairs: Pair[] = [];
 const text = (fg: string, bg: string) => pairs.push({ fg, bg, min: TEXT, kind: 'text' });
@@ -156,6 +180,35 @@ text('node-pill-open-fg', 'node-bg');
 text('node-kind-fg', 'node-bg');
 text('node-pill-required', 'node-bg');
 glyph('node-pin-open', 'node-bg');
+
+// Drawn lanes and bus, on the canvas and on their own fills (WCAG 1.4.11 for the
+// lines and marks, 1.4.3 for the words). The rule beside the lane names is decoration.
+const onCanvas = (fg: string, bg: string, min: number, kind: string) =>
+  pairs.push({ fg, bg, min, kind, on: 'canvas-bg' });
+const line = (fg: string, bg = 'canvas-bg') => onCanvas(fg, bg, GLYPH, 'line');
+/** The outline of a fill. A skin that gives both one colour has no outline to see. */
+const edge = (fg: string, fill: string) =>
+  pairs.push({ fg, bg: fill, min: GLYPH, kind: 'line', on: 'canvas-bg', edgeOf: true });
+const words = (fg: string, bg: string) => onCanvas(fg, bg, TEXT, 'words');
+
+for (const bg of ['canvas-bg', 'swimlane-lane-bg', 'swimlane-lane-alt-bg', 'swimlane-title-bg'])
+  line('swimlane-line', bg);
+for (const bg of ['canvas-bg', 'card']) line('bus-outline', bg);
+edge('bus-outline', 'bus-band');
+line('bus-selected-outline');
+edge('bus-selected-outline', 'bus-selected-band');
+line('bus-arrow', 'card');
+line('edge-data');
+line('swimlane-highlight');
+line('swimlane-lit-border');
+line('swimlane-from-color');
+line('toolbox-active-fg', 'toolbox-active-bg');
+
+words('foreground', 'swimlane-title-bg');
+words('swimlane-name-color', 'swimlane-lane-bg');
+words('swimlane-name-color', 'swimlane-lane-alt-bg');
+words('foreground', 'swimlane-tag-title-bg');
+words('bus-line-name-color', 'canvas-bg');
 
 /**
  * Pairs that fail today (D1 changes no colours). Key = theme|mode|fg|bg, value = measured ratio
@@ -204,10 +257,39 @@ const KNOWN_FAILURES: Record<string, string> = {
   'minimal|light|success|background': '2.12',
   'minimal|light|success|success-muted': '2.18',
   'minimal|light|warning|background': '2.00',
-  'minimal|light|warning|warning-muted': '2.07'
+  'minimal|light|warning|warning-muted': '2.07',
+
+  // Drawn lanes, bus and toolbox in the other themes, which keep their own colours.
+  'default|light|swimlane-line|canvas-bg|drawn': '2.99',
+  'default|light|swimlane-line|swimlane-lane-bg|drawn': '2.88',
+  'default|light|swimlane-line|swimlane-lane-alt-bg|drawn': '2.71',
+  'default|light|swimlane-line|swimlane-title-bg|drawn': '2.49',
+  'default|light|bus-outline|canvas-bg|drawn': '2.50',
+  'default|light|bus-outline|card|drawn': '2.50',
+  'default|light|bus-arrow|card|drawn': '2.50',
+  'default|light|edge-data|canvas-bg|drawn': '2.50',
+  'default|light|swimlane-lit-border|canvas-bg|drawn': '2.41',
+  'minimal|light|swimlane-line|swimlane-title-bg|drawn': '2.93',
+  'minimal|light|bus-outline|canvas-bg|drawn': '2.33',
+  'minimal|light|bus-outline|card|drawn': '2.50',
+  'minimal|light|bus-arrow|card|drawn': '2.50',
+  'minimal|light|edge-data|canvas-bg|drawn': '2.33',
+  'minimal|light|swimlane-lit-border|canvas-bg|drawn': '2.55',
+  'minimal|dark|swimlane-line|swimlane-lane-bg|drawn': '2.96',
+  'minimal|dark|swimlane-line|swimlane-lane-alt-bg|drawn': '2.80',
+  'minimal|dark|swimlane-line|swimlane-title-bg|drawn': '2.58',
+  'minimal|dark|swimlane-lit-border|canvas-bg|drawn': '2.70',
+  'drafter|light|bus-outline|canvas-bg|drawn': '2.46',
+  'drafter|light|bus-outline|card|drawn': '2.50',
+  'drafter|light|bus-arrow|card|drawn': '2.50',
+  'drafter|light|edge-data|canvas-bg|drawn': '2.46',
+  'drafter|light|swimlane-highlight|canvas-bg|drawn': '2.50',
+  'drafter|light|swimlane-lit-border|canvas-bg|drawn': '1.92',
+  'drafter|light|toolbox-active-fg|toolbox-active-bg|drawn': '2.22'
 };
 
-const key = (theme: string, mode: Mode, p: Pair) => `${theme}|${mode}|${p.fg}|${p.bg}`;
+const key = (theme: string, mode: Mode, p: Pair) =>
+  `${theme}|${mode}|${p.fg}|${p.bg}${p.on ? '|drawn' : ''}`;
 
 function measure() {
   const out: { key: string; ratio: number; min: number }[] = [];
@@ -216,10 +298,14 @@ function measure() {
       const map = tokensFor(theme, mode);
       const page = solid(map, 'background', mode);
       for (const p of pairs) {
-        // Backgrounds are composited over the app background; text over its own background.
-        const bg = solid(map, p.bg, mode, p.bg === 'background' ? undefined : page);
+        // Backgrounds are composited over what they lie on, by default the app
+        // background; text over its own background.
+        const under = p.on ? solid(map, p.on, mode, page) : page;
+        const bg = solid(map, p.bg, mode, p.bg === 'background' ? undefined : under);
         const fg = solid(map, p.fg, mode, bg);
-        out.push({ key: key(theme, mode, p), ratio: ratio(fg, bg), min: p.min });
+        // An outline in the fill's own colour is no outline: nothing to tell apart.
+        const none = p.edgeOf && resolveValue(map, p.fg) === resolveValue(map, p.bg);
+        out.push({ key: key(theme, mode, p), ratio: none ? p.min : ratio(fg, bg), min: p.min });
       }
     }
   }

@@ -304,8 +304,9 @@
   }
 
   .fd-lane-pen__box {
-    border: 2px dashed var(--fd-primary);
-    background-color: color-mix(in srgb, var(--fd-primary) 6%, transparent);
+    border: 2px dashed var(--fd-swimlane-highlight);
+    border-radius: var(--fd-swimlane-radius);
+    background-color: var(--fd-swimlane-lit-bg);
   }
 
   .fd-lane-pen__box--refused {
@@ -314,7 +315,7 @@
   }
 
   .fd-lane-pen__join {
-    outline: 3px solid var(--fd-primary);
+    outline: 3px solid var(--fd-swimlane-highlight);
     outline-offset: 3px;
   }
 

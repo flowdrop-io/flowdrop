@@ -584,7 +584,7 @@
 
   .fd-bus-plug :global(.flowdrop-ui-icon-button) {
     cursor: grab;
-    border-color: var(--fd-edge-data);
+    border-color: var(--fd-bus-outline);
   }
 
   .fd-bus-plug--held :global(.flowdrop-ui-icon-button) {
