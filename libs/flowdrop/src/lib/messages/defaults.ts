@@ -941,6 +941,8 @@ export const defaultMessages = {
         bus_plug: { running: 'Plugging in bus', done: 'Plugged in bus' },
         bus_rename: { running: 'Renaming bus', done: 'Renamed bus' },
         bus_delete: { running: 'Deleting bus', done: 'Deleted bus' },
+        set_lanes: { running: 'Arranging lanes', done: 'Arranged lanes' },
+        move_to_lane: { running: 'Moving to lane', done: 'Moved to lane' },
         undo: { running: 'Undoing', done: 'Undid' },
         redo: { running: 'Redoing', done: 'Redid' },
         auto_layout: { running: 'Arranging layout', done: 'Arranged layout' },
