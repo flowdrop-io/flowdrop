@@ -27,7 +27,7 @@
   const group = $derived(set.lanes.length === 1 && !set.lanes[0].label);
 
   /** Line height of a lane name and the air above and below the lines, in flow px. */
-  const LINE = 18;
+  const LINE = 20;
   const AIR = 16;
   const lines = (size: number) => Math.max(1, Math.floor((size - AIR) / LINE));
 </script>
@@ -107,7 +107,7 @@
     padding: 0 var(--fd-space-md);
     background-color: color-mix(in srgb, var(--fd-foreground) 9%, transparent);
     border-radius: var(--fd-radius-sm) var(--fd-radius-sm) 0 0;
-    font-size: var(--fd-text-md);
+    font-size: var(--fd-text-lg);
     font-weight: 600;
   }
 
@@ -149,12 +149,12 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
     width: var(--fd-swimlane-strip);
-    padding: 0 var(--fd-space-md);
+    padding: 0 var(--fd-space-xs) 0 var(--fd-space-md);
     box-sizing: border-box;
     overflow-wrap: anywhere;
-    font-size: var(--fd-text-sm);
+    font-size: var(--fd-text-md);
     font-weight: 600;
-    line-height: 18px;
+    line-height: 20px;
   }
 
   /* Zoomed far out only the shapes stay, as with the buses; the lines get

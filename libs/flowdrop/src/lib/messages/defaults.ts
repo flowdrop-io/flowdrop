@@ -474,7 +474,7 @@ export const defaultMessages = {
     saidUnpinned: 'Unpinned.'
   },
 
-  // The toolbox on the left edge of the canvas. The names are also the tooltips.
+  // Lanes drawn on the canvas.
   swimlanes: {
     unnamed: 'Lanes',
     unnamedLane: 'Lane',
@@ -482,6 +482,7 @@ export const defaultMessages = {
       `${p.name}, ${p.count === 1 ? '1 step' : `${p.count} steps`}`
   },
 
+  // The toolbox on the left edge of the canvas. The names are also the tooltips.
   toolbox: {
     label: 'Tools',
     move: 'Move view',
