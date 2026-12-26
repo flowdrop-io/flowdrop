@@ -39,8 +39,8 @@ describe('sets on sets', () => {
     });
     const after = drop(document, 'a1', 499, 60);
     expect(stored(after)?.length).toBe(720);
-    expect(stored(after, 't')?.at).toEqual([700, 260]);
-    expect(at(after, 'c1')).toEqual([840, 320]);
+    expect(stored(after, 't')?.at).toEqual([700, 280]);
+    expect(at(after, 'c1')).toEqual([840, 340]);
   });
 
   it('leaves sets that lay on each other before', () => {
@@ -49,6 +49,42 @@ describe('sets on sets', () => {
       t: set([lane('c', 200)], [100, 100])
     });
     expect(stored(drop(document, 'a1', 300, 60), 't')?.at).toEqual([100, 100]);
+  });
+});
+
+describe('the air between sets', () => {
+  /** Set `s` ends at 240; `t` starts `gap` below it, its card with it. */
+  const below = (gap: number) =>
+    workflow([node('a1', 140, 60), node('c1', 140, 300 + gap)], {
+      s: set([lane('a', 200, ['a1'])]),
+      t: set([lane('c', 200, ['c1'])], [0, 240 + gap])
+    });
+
+  it('pushes the lower one down to 40 when a grown one comes nearer', () => {
+    const after = drop(below(60), 'a1', 140, 120);
+    expect(sizes(after)).toEqual([200]);
+    expect(stored(drop(below(60), 'a1', 140, 135), 't')?.at).toEqual([0, 300]);
+    const grown = drop(below(60), 'a1', 140, 160);
+    expect(sizes(grown)).toEqual([240]);
+    expect(stored(grown, 't')?.at).toEqual([0, 320]);
+    expect(at(grown, 'c1')).toEqual([140, 380]);
+  });
+
+  it('passes it on to the next one', () => {
+    const three = workflow([node('a1', 140, 60)], {
+      s: set([lane('a', 200, ['a1'])]),
+      t: set([lane('c', 200)], [0, 280]),
+      u: set([lane('d', 200)], [0, 560])
+    });
+    const after = drop(three, 'a1', 140, 160);
+    expect(stored(after, 't')?.at).toEqual([0, 320]);
+    expect(stored(after, 'u')?.at).toEqual([0, 600]);
+  });
+
+  it('leaves sets a person placed nearer', () => {
+    const after = drop(below(20), 'a1', 300, 60);
+    expect(stored(after, 't')?.at).toEqual([0, 260]);
+    expect(stored(drop(below(20), 'a1', 140, 135), 't')?.at).toEqual([0, 260]);
   });
 });
 

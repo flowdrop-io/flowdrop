@@ -69,27 +69,55 @@ function fitSet(draft: Draft, set: WorkflowSwimlanes, dropped: ReadonlySet<strin
   }
 }
 
-/** Whether two sets lie on each other. */
-const onEachOther = (a: WorkflowSwimlanes | undefined, b: WorkflowSwimlanes | undefined) =>
-  !!a && !!b && overlaps(swimlanesBox(a), swimlanesBox(b));
+/** The air a set that grows leaves to the ones below it. */
+const SET_GAP = 40;
 
-/** A set that now overlaps one below it pushes that one down with its cards. */
+/** Whether two sets share a column with less than `gap` between them. */
+function nearer(
+  a: WorkflowSwimlanes | undefined,
+  b: WorkflowSwimlanes | undefined,
+  gap: number
+): boolean {
+  if (!a || !b) return false;
+  const box = swimlanesBox(a);
+  return overlaps({ ...box, top: box.top - gap, bottom: box.bottom + gap }, swimlanesBox(b));
+}
+
+/** Whether a set is longer or higher than it was. A new one has not grown. */
+function hasGrown(set: WorkflowSwimlanes, was: WorkflowSwimlanes | undefined): boolean {
+  if (!was) return false;
+  const [now, then] = [swimlanesBox(set), swimlanesBox(was)];
+  return (
+    now.right - now.left > then.right - then.left || now.bottom - now.top > then.bottom - then.top
+  );
+}
+
+/**
+ * A set that now overlaps one below it pushes that one down with its cards, and
+ * so does a set that grew, or was pushed, and now comes too near. Sets a person
+ * placed near each other stay.
+ */
 function pushSets(draft: Draft, before: Draft): void {
   const order = [...draft.sets].sort(
     ([a, one], [b, two]) => one.at[1] - two.at[1] || one.at[0] - two.at[0] || a.localeCompare(b)
   );
   const placed: [string, WorkflowSwimlanes][] = [];
+  const moved = new Set<string>();
   for (const [id, set] of order) {
+    const was = before.sets.get(id);
     for (;;) {
-      const above = placed.find(
-        ([other, candidate]) =>
-          onEachOther(candidate, set) && !onEachOther(before.sets.get(other), before.sets.get(id))
-      );
+      const above = placed.find(([otherId, other]) => {
+        const old = before.sets.get(otherId);
+        if (nearer(other, set, 0) && !nearer(old, was, 0)) return true;
+        const spread = moved.has(otherId) || hasGrown(other, old);
+        return spread && nearer(other, set, SET_GAP) && !nearer(old, was, SET_GAP);
+      });
       if (!above) break;
       const [x, y] = set.at;
-      const dy = gridUp(swimlanesBox(above[1]).bottom + LAYOUT_GRID - y);
+      const dy = gridUp(swimlanesBox(above[1]).bottom + SET_GAP - y);
       set.at = [x, y + dy];
       for (const node of setNodes(draft, set)) moveNode(draft, node, 0, dy);
+      moved.add(id);
     }
     placed.push([id, set]);
   }

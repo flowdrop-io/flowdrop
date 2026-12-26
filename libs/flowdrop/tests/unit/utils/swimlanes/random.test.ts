@@ -22,7 +22,7 @@ import { centreOf, laneAt, overlaps, swimlanesBox } from '$lib/utils/swimlanes/g
 import { laneId, swimlanesId } from '$lib/utils/swimlanes/names.js';
 import { readSwimlanes } from '$lib/utils/swimlanes/read.js';
 import { reconcileSwimlanes } from '$lib/utils/swimlanes/reconcile.js';
-import type { Workflow } from '$lib/types/index.js';
+import type { Workflow, WorkflowSwimlanes } from '$lib/types/index.js';
 import { expectSafe, node, workflow } from './fixtures.js';
 
 /** Cards of different heights, by the number in their id. */
@@ -76,6 +76,39 @@ function check(document: Workflow): void {
   expect(adoptPositions(document, { sizeOf })).toBe(document);
 }
 
+/** Whether two sets are in each other's column with less than 40 between them. */
+function near(a: WorkflowSwimlanes, b: WorkflowSwimlanes): boolean {
+  const one = swimlanesBox(a);
+  return overlaps({ ...one, top: one.top - 40, bottom: one.bottom + 40 }, swimlanesBox(b));
+}
+
+/**
+ * A set that grew or was pushed keeps 40 from the sets below it, unless they
+ * were that near already.
+ */
+function checkAir(before: Workflow, after: Workflow): void {
+  const was = readSwimlanes(before);
+  const sets = [...readSwimlanes(after)].filter(([id]) => was.has(id));
+  for (const [id, one] of sets) {
+    const old = was.get(id)!;
+    const box = swimlanesBox(one);
+    const oldBox = swimlanesBox(old);
+    const grew =
+      box.right - box.left > oldBox.right - oldBox.left ||
+      box.bottom - box.top > oldBox.bottom - oldBox.top;
+    const pushed = one.at[0] === old.at[0] && one.at[1] > old.at[1];
+    if (!grew && !pushed) continue;
+    for (const [otherId, other] of sets) {
+      if (otherId === id || other.at[1] <= one.at[1]) continue;
+      if (near(old, was.get(otherId)!)) continue;
+      expect(near(one, other), `${otherId} is too close below ${id}`).toBe(false);
+    }
+  }
+}
+
+/** Whether the last edit moved a set by hand, which may go anywhere. */
+let byHand = false;
+
 /** One random edit; many of them are refused, which is part of it. */
 function step(document: Workflow, random: ReturnType<typeof seeded>): Workflow {
   const { int, pick, next } = random;
@@ -122,12 +155,11 @@ function step(document: Workflow, random: ReturnType<typeof seeded>): Workflow {
     () => (next() < 0.2 ? removeSwimlanes(document, at) : document),
     () => renameLane(document, { ...at, label: `Lane ${int(9)}` }),
     () => reorderLane(document, { ...at, index: int(one.lanes.length) }),
-    () =>
-      moveSwimlanes(document, {
-        setId,
-        by: { x: int(40) * 20 - 400, y: int(40) * 20 - 400 },
-        sizeOf
-      }),
+    () => {
+      byHand = true;
+      const by = { x: int(40) * 20 - 400, y: int(40) * 20 - 400 };
+      return moveSwimlanes(document, { setId, by, sizeOf });
+    },
     () => resizeLane(document, { ...at, size: 40 + int(500) }),
     () => resizeSwimlanes(document, { setId, length: 100 + int(1200), sizeOf }),
     () => putInLane(document, { ...at, nodeIds: some() }),
@@ -146,9 +178,11 @@ describe('random edits', () => {
         names.map((id, i) => node(id, (i % 4) * 300, Math.floor(i / 4) * 220))
       );
       for (let i = 0; i < 200; i++) {
+        byHand = false;
         const after = step(document, random);
         expectSafe(document, after);
         check(after);
+        if (!byHand) checkAir(document, after);
         document = after;
       }
       // A swapped node: the new one is as large, so it has the same number.

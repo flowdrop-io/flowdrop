@@ -238,8 +238,8 @@ describe('resizeLane', () => {
 
   it('pushes the set below down with its cards', () => {
     const after = resize(two(0, 460), 'b', 300);
-    expect(stored(after, 't')?.at).toEqual([0, 560]);
-    expect(at(after, 'c1')).toEqual([140, 620]);
+    expect(stored(after, 't')?.at).toEqual([0, 580]);
+    expect(at(after, 'c1')).toEqual([140, 640]);
   });
 
   it('does nothing for the same size or an unknown lane', () => {
