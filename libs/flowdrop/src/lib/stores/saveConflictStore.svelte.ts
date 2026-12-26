@@ -12,8 +12,21 @@
 import type { Workflow } from '../types/index.js';
 import type { Messages } from '../messages/index.js';
 import { compareWorkflows, type WorkflowComparison } from '../utils/workflowCompare.js';
+import { adoptPositions } from '../utils/swimlanes/cards.js';
+import { reconcileSwimlanes } from '../utils/swimlanes/reconcile.js';
+import { cardSizes } from '../utils/swimlanes/sizes.js';
 import { apiToasts, dismissToast, showError } from '../services/toastService.js';
 import type { WorkflowStore } from './workflowStore.svelte.js';
+
+/**
+ * The saved version with its lane lists as loading it would make them, so that
+ * what loading corrects does not count as a difference. The cards are not on a
+ * canvas, so their sizes are estimates.
+ */
+function asLoaded(saved: Workflow): Workflow {
+  const known = reconcileSwimlanes(saved);
+  return adoptPositions(known, { sizeOf: cardSizes(known.nodes) });
+}
 
 /** What a refused save hands over. */
 export interface SaveConflictReport {
@@ -150,7 +163,7 @@ export class SaveConflictStore {
       const loaded = await this.#load();
       if (!loaded || !mine) return;
       this.theirs = loaded;
-      this.comparison = compareWorkflows(mine, loaded);
+      this.comparison = compareWorkflows(mine, asLoaded(loaded));
     } finally {
       this.#busy = false;
     }

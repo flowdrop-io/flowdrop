@@ -4,6 +4,7 @@
  * Pure. Steps (nodes) match by id, wires (edges) by their four endpoints.
  */
 
+import { isRecord } from './bus/read.js';
 import { nodeCanvasLabel } from './workflowInterface.js';
 import type { Workflow, WorkflowNode, WorkflowEdge } from '$lib/types/index.js';
 
@@ -53,9 +54,23 @@ function countOnlyIn(from: WorkflowEdge[], other: WorkflowEdge[]): number {
   return from.filter((e) => !keys.has(edgeKey(e))).length;
 }
 
+/** A set of lanes with each lane's list in one order: which steps count, not how they are listed. */
+function unordered(set: unknown): unknown {
+  if (!isRecord(set) || !Array.isArray(set.lanes)) return set;
+  const lanes = set.lanes.map((lane: unknown) =>
+    isRecord(lane) && Array.isArray(lane.nodes) ? { ...lane, nodes: [...lane.nodes].sort() } : lane
+  );
+  return { ...set, lanes };
+}
+
 /** One kind of drawing; a workflow without it gives the same as any other. */
 function drawing(workflow: Workflow, kind: 'buses' | 'swimlanes'): string {
-  return stable(Object.fromEntries(Object.entries(workflow.metadata?.[kind] ?? {})));
+  const entries = Object.entries(workflow.metadata?.[kind] ?? {});
+  return stable(
+    Object.fromEntries(
+      kind === 'swimlanes' ? entries.map(([id, set]) => [id, unordered(set)]) : entries
+    )
+  );
 }
 
 export function compareWorkflows(mine: Workflow, theirs: Workflow): WorkflowComparison {

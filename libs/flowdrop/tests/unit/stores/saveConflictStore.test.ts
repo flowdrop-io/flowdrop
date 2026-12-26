@@ -9,7 +9,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SaveConflictStore } from '$lib/stores/saveConflictStore.svelte.js';
 import { defaultMessages } from '$lib/messages/defaults.js';
 import { apiToasts, dismissToast, showError } from '$lib/services/toastService.js';
-import { createTestWorkflow } from '../../utils/index.js';
+import { createTestNode, createTestWorkflow } from '../../utils/index.js';
 
 vi.mock('$lib/services/toastService.js', () => ({
   apiToasts: { error: vi.fn() },
@@ -17,13 +17,13 @@ vi.mock('$lib/services/toastService.js', () => ({
   showError: vi.fn()
 }));
 
-function setup(loaded: () => Promise<unknown>) {
+function setup(loaded: () => Promise<unknown>, mine = createTestWorkflow({ id: 'wf-1' })) {
   const acknowledgeServer = vi.fn();
   const retry = vi.fn().mockResolvedValue(true);
   const loadWorkflow = vi.fn(loaded);
   const store = new SaveConflictStore({
     workflow: {
-      current: createTestWorkflow({ id: 'wf-1' }),
+      current: mine,
       initialize: vi.fn(),
       acknowledgeServer
     },
@@ -89,6 +89,35 @@ describe('SaveConflictStore keepMine', () => {
     expect(showError).not.toHaveBeenCalled();
     await store.keepMine();
     expect(acknowledgeServer).toHaveBeenCalledWith({ revision: '5' });
+  });
+});
+
+describe('SaveConflictStore compare', () => {
+  const lanes = (first: string[], second: string[]) => ({
+    one: {
+      label: 'L',
+      at: [0, 0],
+      length: 900,
+      lanes: [
+        { id: 'a', label: 'A', size: 200, nodes: first },
+        { id: 'b', label: 'B', size: 200, nodes: second }
+      ]
+    }
+  });
+  const doc = (first: string[], second: string[]) => {
+    const workflow = createTestWorkflow({ id: 'wf-1' });
+    workflow.nodes = [{ ...createTestNode({ id: 'n' }), position: { x: 100, y: 40 } }];
+    workflow.metadata = { ...workflow.metadata!, swimlanes: lanes(first, second) } as never;
+    return workflow;
+  };
+
+  it('reports no lane difference that only loading made', async () => {
+    // Saved with the card listed in the lane it does not lie on, and with a step
+    // that is gone: loading put both right in ours.
+    const { store } = setup(async () => doc(['gone'], ['n']), doc(['n'], []));
+    store.report({ currentRevision: '1', retry: vi.fn() });
+    await store.compare();
+    expect(store.comparison?.swimlanesChanged).toBe(false);
   });
 });
 

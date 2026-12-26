@@ -121,6 +121,27 @@ describe('compareWorkflows', () => {
     expect(compareWorkflows(wf(), empty).same).toBe(true);
   });
 
+  it('does not flag a lane that only lists its steps in another order', () => {
+    const drawn = (nodes: string[]) =>
+      wf({
+        metadata: {
+          schemaVersion: '1',
+          createdAt: '',
+          updatedAt: '',
+          swimlanes: {
+            lanes: {
+              label: 'L',
+              at: [0, 0],
+              length: 300,
+              lanes: [{ id: 'lane', label: 'A', size: 100, nodes }]
+            }
+          }
+        }
+      });
+    expect(compareWorkflows(drawn(['a', 'b']), drawn(['b', 'a'])).same).toBe(true);
+    expect(compareWorkflows(drawn(['a', 'b']), drawn(['b'])).swimlanesChanged).toBe(true);
+  });
+
   it('flags interface, chat, name and description changes', () => {
     const theirs = wf({
       name: 'Other',
