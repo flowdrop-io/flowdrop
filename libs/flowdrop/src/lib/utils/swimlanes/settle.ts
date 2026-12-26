@@ -161,8 +161,8 @@ function pushSets(draft: Draft, before: Draft): void {
 /**
  * Loose cards the lanes now cover take the shortest way off them, not onto
  * another loose card or set. A dropped block goes as one. A card that lay on a
- * set before, and was not dropped, is left alone while its centre is on no lane
- * and no card of a lane came to lie on it.
+ * set before, and was not dropped, is left alone unless a lane or a card of one
+ * came to lie under its centre or on it.
  */
 function clearLoose(draft: Draft, before: Draft, dropped: ReadonlySet<string>): void {
   const sets = [...draft.sets.values()].map(swimlanesBox);
@@ -177,7 +177,7 @@ function clearLoose(draft: Draft, before: Draft, dropped: ReadonlySet<string>): 
       on(draft, sets, id) &&
       (dropped.has(id) ||
         !on(before, oldSets, id) ||
-        !!laneUnder(draft, id) ||
+        (!!laneUnder(draft, id) && !laneUnder(before, id)) ||
         members.some((other) => piles(draft, id, other) && !piles(before, id, other)))
   );
   if (covered.length === 0) return;
