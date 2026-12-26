@@ -54,6 +54,22 @@ test.describe('cards', () => {
     await page.mouse.up();
   });
 
+  test('the words at the pointer flip over near the right edge, on one line', async ({ page }) => {
+    await openLanes(page);
+    const grip = await cardGrip(page, 'take.1');
+    await page.mouse.move(grip.x, grip.y);
+    await page.mouse.down();
+    const pointer = { x: 1590, y: grip.y };
+    await page.mouse.move(pointer.x, pointer.y, { steps: 12 });
+    const hint = page.getByRole('tooltip', { name: 'Out of the lanes' });
+    await expect(hint).toBeVisible();
+    await expect
+      .poll(async () => (await box(hint)).x + (await box(hint)).width)
+      .toBeLessThan(pointer.x);
+    expect((await box(hint)).height).toBeLessThan(40);
+    await page.mouse.up();
+  });
+
   test('a drag into another lane says so, moves the card there and is one undo step', async ({
     page
   }) => {

@@ -44,11 +44,7 @@
 </ViewportPortal>
 
 {#if hint}
-  <NodeTip
-    anchor={new DOMRect(pointer.x + 14, pointer.y + 6, 0, 0)}
-   
-    title={hint.text}
-  />
+  <NodeTip anchor={new DOMRect(pointer.x + 14, pointer.y + 6, 0, 0)} title={hint.text} />
 {/if}
 
 <style>

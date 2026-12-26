@@ -276,7 +276,7 @@
 </ViewportPortal>
 
 {#if hint}
-  <NodeTip anchor={new DOMRect(hint.x + 14, hint.y + 6, 0, 0)} title={hint.text} />
+  <NodeTip anchor={new DOMRect(hint.x + 14, hint.y + 6, 0, 0)} variant="hint" title={hint.text} />
 {/if}
 
 <style>
