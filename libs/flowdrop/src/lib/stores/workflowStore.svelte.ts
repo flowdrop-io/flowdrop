@@ -1264,7 +1264,7 @@ export class WorkflowStore {
 
   /** Disconnect a plugged node from some lines: their edges and the inputs made for them go. */
   leaveOutBusLines(args: EditArgs<typeof bus.leaveOutBusLines>): boolean {
-    return this.#editDrawing('Leave out bus lines', 'edge_remove', bus.leaveOutBusLines, args);
+    return this.#editDrawing('Leave out bus lines', 'metadata', bus.leaveOutBusLines, args);
   }
 
   // -----------------------------------------------------------------------

@@ -409,7 +409,7 @@ export const defaultMessages = {
     listLabel: (p: { node: string; count: number; spare: number }) =>
       `${p.node} takes ${p.count === 1 ? '1 line' : `${p.count} lines`}${p.spare ? `, ${p.spare} more on the bus` : ''}`,
     add: 'Add',
-    leaveOut: 'Leave out',
+    leaveOut: 'Take off',
     unplug: 'Unplug',
     // The port menu and the node menu. `name` is given when there is more than one bus.
     putOnBus: (p: { name?: string }) => (p.name ? `Put on bus ${p.name}` : 'Put on bus'),
@@ -462,7 +462,8 @@ export const defaultMessages = {
     saidRenamed: (p: { name: string }) => `Bus renamed to ${p.name}.`,
     saidDeleted: 'Bus deleted. Its wires stay.',
     saidTaken: (p: { node: string; line: string }) => `${p.node} takes ${p.line}.`,
-    saidLeftOut: (p: { node: string; line: string }) => `${p.node} no longer takes ${p.line}.`,
+    saidLeftOut: (p: { node: string; line: string }) =>
+      `${p.line} to ${p.node} is off the bus. Its wire stays.`,
     saidUnplugged: (p: { node: string }) => `${p.node} unplugged. Its wires stay.`,
     saidLineRemoved: (p: { line: string }) => `${p.line} taken off the bus.`,
     saidWireRemoved: 'Wire removed.',

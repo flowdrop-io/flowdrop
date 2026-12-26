@@ -201,15 +201,18 @@ test('a trigger output and an output already on the bus are refused aloud', asyn
   await expect(wires(page)).toHaveCount(1);
 });
 
-test('lines a plugged node takes are added, left out and unplugged in its list', async ({
+test('lines a plugged node takes are added, taken off and unplugged in its list', async ({
   page
 }) => {
   await gotoEditor(page, 'bus');
   const open = () => page.getByRole('button', { name: /^Merge takes/ }).click();
 
   await open();
-  await item(page, 'body from Read article Leave out').click();
+  await item(page, 'body from Read article Take off').click();
   await expect(page.getByTestId('bus-count')).toHaveText('3 lines');
+  // The connection stays, as a plain wire on the canvas.
+  await expect(page.locator('.svelte-flow__edge[data-id*="body"]')).toHaveCount(1);
+  expect((await save(page)).edges).toHaveLength(9);
   // body is back on offer; summary comes after the merge node, so it is not counted.
   await expect(page.getByTestId('bus-spare')).toHaveText('+1');
   await open();
