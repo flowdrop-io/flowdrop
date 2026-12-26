@@ -23,8 +23,7 @@
   // Pure describers, no DOM: safe in the editor's static graph. The runtime
   // itself (dialog included) stays behind a dynamic import in ensureRuntime.
   import { describeCommand, summarizeCommands } from '../../webmcp/descriptors.js';
-  import { describeBuses } from '../../commands/busCommands.js';
-  import { edgeBus, readBuses } from '../../utils/bus/read.js';
+  import { assistantWorkflowState } from '../../chat/workflowState.js';
   import CommandPreview from './CommandPreview.svelte';
   import Composer from '../primitives/Composer.svelte';
   import Button from '../primitives/Button.svelte';
@@ -247,27 +246,7 @@
 
   function getWorkflowState(): unknown {
     const workflow = fd.workflow.current;
-    if (!workflow) return null;
-    const onBus = readBuses(workflow);
-    const buses = describeBuses(workflow);
-    return {
-      nodes: workflow.nodes.map((n) => ({
-        id: n.id,
-        type: n.type,
-        data: n.data,
-        position: n.position
-      })),
-      edges: workflow.edges.map((e) => ({
-        id: e.id,
-        source: e.source,
-        sourceHandle: e.sourceHandle,
-        target: e.target,
-        targetHandle: e.targetHandle,
-        ...edgeBus(e, onBus)
-      })),
-      // What the drawn buses carry; where they run is the editor's business.
-      ...(buses.length > 0 && { buses })
-    };
+    return workflow ? assistantWorkflowState(workflow) : null;
   }
 
   function getCommandContext() {
