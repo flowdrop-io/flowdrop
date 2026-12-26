@@ -172,3 +172,31 @@ describe('compareWorkflows', () => {
     expect(r.nodesChanged.find((n) => n.id === 'a')?.label).toBe('My summary');
   });
 });
+
+describe('compareWorkflows: buses', () => {
+  const path = [
+    [0, 0],
+    [0, 100]
+  ];
+  const listing = (to?: string[]) => ({
+    ...wf().metadata,
+    buses: { bus: { label: 'B', path, lines: { l: { from: 'a-output-o', ...(to && { to }) } } } }
+  });
+  const nodes = () => wf().nodes;
+
+  it('does not count a wire a stored bus still lists but no edge answers', () => {
+    const mine = wf({ nodes: nodes(), edges: [], metadata: listing() as never });
+    const theirs = wf({ nodes: nodes(), edges: [], metadata: listing(['b-input-i']) as never });
+    expect(compareWorkflows(mine, theirs).busesChanged).toBe(false);
+    expect(compareWorkflows(theirs, mine).busesChanged).toBe(false);
+  });
+
+  it('counts a wire that is drawn on the bus in one of them', () => {
+    const edges = [
+      { id: 'e', source: 'a', target: 'b', sourceHandle: 'a-output-o', targetHandle: 'b-input-i' }
+    ];
+    const mine = wf({ edges, metadata: listing(['b-input-i']) as never });
+    const theirs = wf({ edges, metadata: listing() as never });
+    expect(compareWorkflows(mine, theirs).busesChanged).toBe(true);
+  });
+});

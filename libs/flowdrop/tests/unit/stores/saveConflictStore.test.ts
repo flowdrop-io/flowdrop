@@ -125,6 +125,18 @@ describe('SaveConflictStore compare', () => {
     expect(store.comparison?.swimlanesChanged).toBe(false);
   });
 
+  it('opens when a node has no position', async () => {
+    const theirs = createTestWorkflow({ id: 'wf-1' });
+    theirs.nodes = [createTestNode({ id: 'n' })];
+    theirs.metadata = { ...theirs.metadata!, swimlanes: lanes(['n'], []) } as never;
+    delete (theirs.nodes[0] as { position?: unknown }).position;
+    const { store } = setup(async () => theirs, structuredClone(theirs));
+    await store.compare();
+    expect(store.comparing).toBe(true);
+    // Where it is says nothing about its lane: it stays where it is listed.
+    expect(store.comparison?.swimlanesChanged).toBe(false);
+  });
+
   it('goes by the size the canvas has for a card', async () => {
     // Low in lane A: a taller guess would put its middle in lane B.
     const low = () => {

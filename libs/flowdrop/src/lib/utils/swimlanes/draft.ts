@@ -28,7 +28,12 @@ export interface Draft {
 export function draftOf(workflow: Workflow, sizeOf: SizeOf): Draft {
   return {
     sets: ownNodes(readSwimlanes(workflow)),
-    positions: new Map(workflow.nodes.map((node) => [node.id, { ...node.position }])),
+    // A node without a position is nowhere: no lane takes it or lets it go.
+    positions: new Map(
+      workflow.nodes.flatMap((node) =>
+        node.position ? [[node.id, { ...node.position }] as const] : []
+      )
+    ),
     sizeOf
   };
 }

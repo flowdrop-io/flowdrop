@@ -116,8 +116,9 @@ function cardFor(node: WorkflowNode, options: FromWorkflowOptions): LayoutCard {
   const base = {
     id: node.id,
     kind,
-    x: node.position.x,
-    y: node.position.y,
+    // A backend may save a node without a position.
+    x: node.position?.x ?? 0,
+    y: node.position?.y ?? 0,
     ...(tags && (tags.left > 0 || tags.right > 0) ? { tags: { ...tags } } : {})
   };
 

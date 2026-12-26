@@ -5,6 +5,7 @@
  */
 
 import { isRecord } from './bus/read.js';
+import { reconcileBuses } from './bus/reconcile.js';
 import { nodeCanvasLabel } from './workflowInterface.js';
 import type { Workflow, WorkflowNode, WorkflowEdge } from '$lib/types/index.js';
 
@@ -63,8 +64,14 @@ function unordered(set: unknown): unknown {
   return { ...set, lanes };
 }
 
-/** One kind of drawing; a workflow without it gives the same as any other. */
-function drawing(workflow: Workflow, kind: 'buses' | 'swimlanes'): string {
+/**
+ * One kind of drawing; a workflow without it gives the same as any other. Buses
+ * are cleaned first: an editor that does not know them leaves wires listed that
+ * it has deleted.
+ */
+function drawing(saved: Workflow, kind: 'buses' | 'swimlanes'): string {
+  const whole = { ...saved, nodes: saved.nodes ?? [], edges: saved.edges ?? [] };
+  const workflow = kind === 'buses' ? reconcileBuses(whole, null) : saved;
   const entries = Object.entries(workflow.metadata?.[kind] ?? {});
   return stable(
     Object.fromEntries(
