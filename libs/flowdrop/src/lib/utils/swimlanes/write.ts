@@ -7,11 +7,11 @@
 
 import type { Workflow, WorkflowLane, WorkflowSwimlanes } from '../../types/index.js';
 import { isRecord } from '../bus/read.js';
-import { storedSwimlanes } from './read.js';
+import { storedSwimlanes, unreadableSwimlanes } from './read.js';
 
-/** A missing label stays missing. */
-function labelled(entry: Record<string, unknown>, label: string): { label?: string } {
-  return label === '' && !('label' in entry) ? {} : { label };
+/** A label the stored entry lacked stays missing; a new entry always has one. */
+function labelled(entry: Record<string, unknown> | undefined, label: string): { label?: string } {
+  return label === '' && entry && !('label' in entry) ? {} : { label };
 }
 
 /**
@@ -23,11 +23,11 @@ function mergeSet(stored: unknown, set: WorkflowSwimlanes): Record<string, unkno
   const lanes = Array.isArray(before.lanes) ? before.lanes.filter(isRecord) : [];
   return {
     ...before,
-    ...labelled(before, set.label),
+    ...labelled(isRecord(stored) ? stored : undefined, set.label),
     at: set.at,
     length: set.length,
     lanes: set.lanes.map((lane: WorkflowLane) => {
-      const entry = lanes.find((candidate) => candidate.id === lane.id) ?? {};
+      const entry = lanes.find((candidate) => candidate.id === lane.id);
       return {
         ...entry,
         id: lane.id,
@@ -41,13 +41,15 @@ function mergeSet(stored: unknown, set: WorkflowSwimlanes): Record<string, unkno
 
 /**
  * The workflow with one set written, or removed when `set` is undefined.
- * `metadata.swimlanes` goes with the last set.
+ * `metadata.swimlanes` goes with the last set. When it holds something that is
+ * no map of sets, nothing is written: it is not ours to replace.
  */
 export function putSwimlanes(
   workflow: Workflow,
   setId: string,
   set: WorkflowSwimlanes | undefined
 ): Workflow {
+  if (unreadableSwimlanes(workflow)) return workflow;
   const sets = { ...storedSwimlanes(workflow) };
   if (set) sets[setId] = mergeSet(sets[setId], set);
   else delete sets[setId];

@@ -307,3 +307,27 @@ describe('loose cards a set comes to cover', () => {
     expect(adoptPositions(after, { sizeOf })).toBe(after);
   });
 });
+
+describe('what is written for a set', () => {
+  const box = { x: 0, y: 0, width: 400, height: 200 };
+  const draw = (document: Workflow) =>
+    addSwimlanes(document, {
+      setId: 'new',
+      label: '',
+      lane: { id: 'lane', label: '' },
+      box,
+      sizeOf
+    });
+
+  it('has a label on a new set and lane, empty or not', () => {
+    const made = stored(draw(workflow([])), 'new')!;
+    expect(made).toHaveProperty('label', '');
+    expect(made.lanes[0]).toHaveProperty('label', '');
+  });
+
+  it('replaces nothing it cannot read', () => {
+    const odd = workflow([], [{ at: [0, 0] }]);
+    expect(draw(odd)).toBe(odd);
+    expect(stored(draw(workflow([], [])), 'new')).toBeDefined();
+  });
+});

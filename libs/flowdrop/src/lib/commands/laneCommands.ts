@@ -42,7 +42,12 @@ import {
   swimlanesBox
 } from '../utils/swimlanes/geometry.js';
 import { laneId, swimlanesId, laneName } from '../utils/swimlanes/names.js';
-import { ownNodes, readSwimlanes, storedSwimlanes } from '../utils/swimlanes/read.js';
+import {
+  ownNodes,
+  readSwimlanes,
+  storedSwimlanes,
+  unreadableSwimlanes
+} from '../utils/swimlanes/read.js';
 import { settle } from '../utils/swimlanes/settle.js';
 import { layoutGraphOf } from './busPaths.js';
 import { hasLanes } from './laneLayout.js';
@@ -486,6 +491,12 @@ export function executeSetLanes(
   if (!workflow) return noWorkflow();
   const name = command.name.trim();
   if (!name) return fail('INVALID_ARGUMENT', 'A set of lanes needs a name.');
+  if (unreadableSwimlanes(workflow)) {
+    return fail(
+      'INVALID_ARGUMENT',
+      'What is stored in metadata.swimlanes cannot be read, so it is left as it is.'
+    );
+  }
   const sets = findSets(workflow, name);
   if (sets.length > 1) {
     const ids = sets.map(([id]) => id).join(', ');

@@ -46,6 +46,14 @@ export function readSwimlaneSet(value: unknown): WorkflowSwimlanes | null {
   return { label: text(value.label), at: [at[0], at[1]], length, lanes };
 }
 
+/** Whether something else than a map of sets is stored where the sets go. */
+export function unreadableSwimlanes(workflow: Workflow): boolean {
+  const sets: unknown = workflow.metadata?.swimlanes;
+  // PHP saves an empty map as `[]`: that one is empty, not unreadable.
+  const empty = Array.isArray(sets) && sets.length === 0;
+  return sets !== undefined && sets !== null && !empty && !isRecord(sets);
+}
+
 /** The stored set entries as they are, readable or not. */
 export function storedSwimlanes(workflow: Workflow): Record<string, unknown> {
   const sets: unknown = workflow.metadata?.swimlanes;
