@@ -656,3 +656,46 @@ describe('set_lanes and buses', () => {
     expect(y - node.position.y).toBe(280 - was.position.y);
   });
 });
+
+describe('clear --all with lanes and buses', () => {
+  const drawn = () => {
+    const document = chat();
+    document.metadata!.buses = {
+      bus: {
+        label: 'Bus',
+        path: [
+          [380, 280],
+          [500, 280]
+        ]
+      }
+    } as never;
+    return document;
+  };
+
+  it('leaves neither, and one undo brings everything back', () => {
+    const view = open(drawn());
+    const result = view.say('clear --all');
+    expect(said(result)).toContain('removed the lanes and the buses');
+    expect(view.now().nodes).toEqual([]);
+    expect(view.now().metadata?.swimlanes).toBeUndefined();
+    expect(view.now().metadata?.buses).toBeUndefined();
+    view.undo();
+    expect(picture(view.now())).toEqual(picture(view.start));
+    expect(view.now().metadata?.buses).toEqual(view.start.metadata?.buses);
+    expect(view.now().edges).toEqual(view.start.edges);
+    expect(view.fd.history.canUndo()).toBe(false);
+  });
+
+  it('removes lanes of a workflow without nodes', () => {
+    const view = open(workflow([], { s: set([lane('a', 200)]) }));
+    expect(said(view.say('clear --all'))).toContain('removed the lanes');
+    expect(view.now().metadata?.swimlanes).toBeUndefined();
+  });
+
+  it('plain clear keeps the lanes, emptied', () => {
+    const view = open(drawn());
+    view.say('clear');
+    expect(lists(view.now())).toEqual([[], []]);
+    expect(view.now().metadata?.buses).toBeDefined();
+  });
+});

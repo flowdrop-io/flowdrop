@@ -89,7 +89,8 @@ import { applyConnectionStyling } from '../utils/edgeStyling.js';
 import { computeSwapPreview, executeSwap } from '../utils/nodeSwap.js';
 import { computeAutoLayout } from '../adapters/agentspec/autoLayout.js';
 import { interfaceTagReserve } from '../utils/interfaceTags.js';
-import { edgeBus, readBuses } from '../utils/bus/read.js';
+import { edgeBus, readBuses, storedBuses } from '../utils/bus/read.js';
+import { storedSwimlanes } from '../utils/swimlanes/read.js';
 import { normalizePlaygroundChat, withPlaygroundChat } from '../utils/playgroundChat.js';
 
 import {
@@ -1179,7 +1180,7 @@ export const COMMAND_HELP: Array<{
     name: 'clear',
     syntax: 'clear [--all]',
     description:
-      'Remove all nodes and edges; the interface stays, unbound. --all also removes the interface and the Playground chat settings'
+      'Remove all nodes and edges; the interface stays, unbound. --all also removes the interface, the Playground chat settings, the lanes and the buses'
   },
   {
     name: 'duplicate',
@@ -1481,7 +1482,8 @@ function executeRedo(context: CommandContext): CommandResult {
  * Empty the canvas. The interface is the workflow's contract and outlives its
  * body, so plain `clear` keeps every entry and only unbinds it (the store drops
  * the Playground replies on the removed nodes). `clear --all` removes the
- * interface and the Playground chat settings too. Either is one undo step.
+ * interface, the Playground chat settings, the drawn lanes and the buses too.
+ * Either is one undo step.
  */
 function executeClear(
   command: Extract<Command, { type: 'clear' }>,
@@ -1501,16 +1503,30 @@ function executeClear(
   if (command.all) {
     const hadInterface = inputs.length + outputs.length > 0;
     const hadChat = Boolean(workflow.playground?.chat);
+    // Without nodes they would stay behind as empty drawings.
+    const hadLanes = Object.keys(storedSwimlanes(workflow)).length > 0;
+    const hadBuses = Object.keys(storedBuses(workflow)).length > 0;
+    const drawings = {
+      ...(hadLanes && { swimlanes: undefined }),
+      ...(hadBuses && { buses: undefined })
+    };
     context.dispatch.batchUpdate({
       nodes: [],
       edges: [],
       // An empty contract, not `undefined`: a save omits an absent interface,
       // and the server would keep the stored one.
       ...(hadInterface && { interface: { inputs: [], outputs: [] } }),
-      ...(hadChat && { playground: withPlaygroundChat(workflow.playground, null) })
+      ...(hadChat && { playground: withPlaygroundChat(workflow.playground, null) }),
+      ...((hadLanes || hadBuses) && { metadata: drawings })
     });
-    const also = [hadInterface && 'the interface', hadChat && 'the Playground chat settings'];
-    const extra = also.filter(Boolean).join(' and ');
+    const also = [
+      hadInterface && 'the interface',
+      hadChat && 'the Playground chat settings',
+      hadLanes && 'the lanes',
+      hadBuses && 'the buses'
+    ].filter(Boolean);
+    const last = also.pop();
+    const extra = also.length ? `${also.join(', ')} and ${last}` : last;
     return { ok: true, message: extra ? `${cleared}, and removed ${extra}` : cleared };
   }
 
