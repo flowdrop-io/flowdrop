@@ -5,6 +5,7 @@
 
 import type { Workflow, WorkflowNode, WorkflowEdge } from '../../lib/types/index.js';
 import { demoBusWorkflow } from './busWorkflow.js';
+import { demoSwimlanesWorkflow } from './swimlanesWorkflow.js';
 import { getNodeById } from './nodes.js';
 import { getAgentSpecNodeMetadata } from '../../lib/adapters/agentspec/defaultNodeTypes.js';
 
@@ -4959,6 +4960,7 @@ export const mockWorkflows: Map<string, Workflow> = new Map([
   [demoTriggerNodeWorkflow.id, demoTriggerNodeWorkflow],
   [demoForEachLoopWorkflow.id, demoForEachLoopWorkflow],
   [demoBusWorkflow.id, demoBusWorkflow],
+  [demoSwimlanesWorkflow.id, demoSwimlanesWorkflow],
   [demoTemplateAutocompleteWorkflow.id, demoTemplateAutocompleteWorkflow],
   [demoDependentAutocompleteWorkflow.id, demoDependentAutocompleteWorkflow],
   [demoAgentSpecLLMPipelineWorkflow.id, demoAgentSpecLLMPipelineWorkflow],
