@@ -27,6 +27,22 @@ import type { CommandContext } from './types.js';
 
 /** Rounds until a tidy finds nothing more, so that a second one changes nothing. */
 const MAX_ROUNDS = 4;
+/**
+ * Above this many cards there is one round. A round is a whole Tidy, which
+ * settles by itself; another costs as much again and hardly moves a card.
+ */
+const FEW_CARDS = 30;
+
+/** How many cards a Tidy is for. */
+function cardsInScope(workflow: Workflow, { only, lanes }: TidyScope): number {
+  if (only) return only.size;
+  if (!lanes) return workflow.nodes.length;
+  return laneSetsOf(workflow)
+    .filter((set) => set.id === lanes.setId)
+    .flatMap((set) => set.lanes)
+    .filter((lane) => !lanes.laneId || lane.id === lanes.laneId)
+    .reduce((sum, lane) => sum + lane.cards.length, 0);
+}
 
 /** The readable sets, top to bottom. */
 function storedSets(workflow: Workflow): Map<string, WorkflowSwimlanes> {
@@ -181,10 +197,14 @@ export function tidyLaneWorkflow(
 ): LaneResult {
   let next = workflow;
   const steps: LayoutProposal[] = [];
-  for (let round = 0; round < MAX_ROUNDS; round++) {
+  const rounds = cardsInScope(workflow, scope) > FEW_CARDS ? 1 : MAX_ROUNDS;
+  const seen = new Set([JSON.stringify(workflow)]);
+  for (let round = 0; round < rounds; round++) {
     const found = tidyRound(next, context, options, scope);
-    const same = JSON.stringify(found.next) === JSON.stringify(next);
-    if (same) break;
+    // Nothing new, or back where it was before: the rounds go in a circle.
+    const state = JSON.stringify(found.next);
+    if (seen.has(state)) break;
+    seen.add(state);
     next = found.next;
     steps.push(...found.steps);
   }
