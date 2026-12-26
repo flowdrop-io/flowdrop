@@ -481,7 +481,10 @@ export function executeSetLanes(
   if (command.lanes.length === 0) {
     if (!old) {
       const names = setsOf(workflow).map(([id, set]) => setName(id, set));
-      return fail('INVALID_ARGUMENT', `There is no set "${name}". The sets: ${listCapped(names)}.`);
+      const there = names.length
+        ? `The sets: ${listCapped(names)}.`
+        : 'This workflow has no lanes.';
+      return fail('INVALID_ARGUMENT', `There is no set "${name}". ${there}`);
     }
     const next = removeSwimlanes(workflow, { setId });
     const said = `Removed the lanes of "${setName(setId, old)}". The nodes stay where they were.`;
