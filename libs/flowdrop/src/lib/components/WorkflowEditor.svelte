@@ -524,9 +524,19 @@
   // Suppressed during operations via state machine; handlers update flowNodes directly.
   // ---------------------------------------------------------------------------
   let previousSyncedWorkflowId: string | null = null;
+  let previousSyncedLoad: number | null = null;
 
   $effect(() => {
     const storeValue = fd.workflow.current;
+
+    // Before the suppression: a drag must not keep the old workflow drawn.
+    if (storeValue) {
+      const load = fd.workflow.loadGeneration;
+      if (storeValue.id !== previousSyncedWorkflowId || load !== previousSyncedLoad) {
+        previousSyncedLoad = load;
+        untrack(letGoOfGestures);
+      }
+    }
 
     // Suppressed during operations — handlers write to flowNodes directly
     if (untrack(() => machine.permissions.suppressEffect)) return;
@@ -722,6 +732,7 @@
     nodes: WorkflowNodeType[];
     event: MouseEvent | TouchEvent;
   }): void {
+    if (deafToDrags) return;
     finishTidyAnimation();
     dragRunning = true;
     startLaneDrag(targetNode, draggedNodes, event);
@@ -734,6 +745,26 @@
 
   /** A card drag began and no drop was told yet. */
   let dragRunning = false;
+  /**
+   * Set when a workflow is loaded, until the next press: xyflow still tells of a
+   * drag that began on the canvas the load replaced.
+   */
+  let deafToDrags = false;
+
+  /** What the pointer or a key still holds belongs to the workflow that was here. */
+  function letGoOfGestures(): void {
+    deafToDrags = true;
+    dragRunning = false;
+    lastDragEvent = null;
+    lastMagnet = null;
+    straightGuides = [];
+    portCoordNodeToUpdate = null;
+    currentProximityCandidates = [];
+    laneDrag = null;
+    lanePreview = null;
+    arrowMoved = false;
+    if (machine.current === 'dragging') machine.send('STOP_DRAG');
+  }
   /** What xyflow last moved the cards by. */
   let lastDragEvent: MouseEvent | TouchEvent | null = null;
 
@@ -816,6 +847,8 @@
     nodes: WorkflowNodeType[];
     event: MouseEvent | TouchEvent;
   }): void {
+    // What xyflow moved of the replaced canvas is put back.
+    if (deafToDrags) return showPositions(fd.workflow.current);
     if (!dragRunning) {
       // A drag it gave up, xyflow goes on panning for, with the same event.
       if (drag.event === lastDragEvent) return showPositions(fd.workflow.current);
@@ -881,6 +914,7 @@
     targetNode: WorkflowNodeType | null;
     nodes: WorkflowNodeType[];
   }): void {
+    if (deafToDrags) return showPositions(fd.workflow.current);
     // A drag that was never told as started has no record of its cards.
     const unstarted = !dragRunning;
     dragRunning = false;
@@ -2535,6 +2569,7 @@
   onkeydown={handleKeydown}
   onkeyup={endArrowMove}
   onblur={endArrowMove}
+  onpointerdowncapture={() => (deafToDrags = false)}
   onmouseupcapture={releaseDrag}
   ontouchendcapture={releaseDrag}
   ontouchcancelcapture={releaseDrag}

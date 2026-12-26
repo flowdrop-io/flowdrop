@@ -97,6 +97,8 @@
     base: Workflow;
     sizeOf: SizeOf;
     dragging: boolean;
+    /** The load it was pressed in: a drag does not outlive its workflow. */
+    load: number;
   }
 
   let press = $state.raw<Press | null>(null);
@@ -406,7 +408,8 @@
     flow.unselectNodesAndEdges();
     const { pointerId, clientX: x, clientY: y } = event;
     const from = screenToFlowPosition({ x, y }, { snapToGrid: false });
-    press = { grab, pointerId, x, y, from, base: workflow, sizeOf: sizes(), dragging: false };
+    const load = fd.workflow.loadGeneration;
+    press = { grab, pointerId, x, y, from, base: workflow, sizeOf: sizes(), dragging: false, load };
     // After the press is known, so the focus does not move the view under it.
     if (grab.kind === 'title' || grab.kind === 'name') {
       (event.currentTarget as HTMLElement).focus({ preventScroll: true });
@@ -420,6 +423,15 @@
     preview = null;
     if (was?.dragging) showSaved();
   }
+
+  // A load ends the drag at once: what it shows is of the workflow that was here.
+  $effect(() => {
+    // A new load shows as a new object; the count itself is not reactive.
+    void workflow;
+    untrack(() => {
+      if (press && press.load !== fd.workflow.loadGeneration) callOff();
+    });
+  });
 
   function onpointermove(event: PointerEvent): void {
     hover(event);

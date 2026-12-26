@@ -13,7 +13,9 @@ import {
   openLanes,
   position,
   saved,
-  still
+  sets,
+  still,
+  type SavedLanes
 } from './helpers/lane-helpers';
 import { setupEditorApiMocks } from './helpers/editor-helpers';
 
@@ -158,4 +160,108 @@ test('a second finger while the canvas pans by itself leaves no outline', async 
   await page.waitForTimeout(500);
 
   await expectNoDragLeft(page);
+});
+
+/** The workflow of another test page, as a file to load. */
+async function anotherWorkflow(page: Page, query: string): Promise<string> {
+  const other = await page.context().newPage();
+  await setupEditorApiMocks(other);
+  await other.goto(`/test/editor?${query}`);
+  await expect(other.locator('.svelte-flow__node').first()).toBeVisible();
+  await still(other);
+  const workflow = await saved(other);
+  await other.close();
+  return JSON.stringify(workflow);
+}
+
+/** Load a workflow file by dropping it on the canvas. */
+async function load(page: Page, file: string): Promise<void> {
+  await page.locator('.svelte-flow__pane').evaluate((pane, file) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([file], 'workflow.json', { type: 'application/json' }));
+    const { x, y } = pane.getBoundingClientRect();
+    for (const type of ['dragenter', 'dragover', 'drop']) {
+      pane.dispatchEvent(
+        new DragEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer: transfer,
+          clientX: x + 600,
+          clientY: y + 300
+        })
+      );
+    }
+  }, file);
+}
+
+/** The new workflow is drawn, untouched, and has nothing to undo. */
+async function expectAsLoaded(page: Page, file: string): Promise<void> {
+  await expect(page.getByTestId('bus')).toHaveCount(1);
+  await expect(sets(page)).toHaveCount(0);
+  await expectNoDragLeft(page);
+  await expect(page.locator('[data-dirty="true"]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Console' }).click();
+  const input = page.locator('.console-input__field');
+  await input.fill('undo');
+  await input.press('Enter');
+  await expect(page.getByText('Nothing to undo')).toBeVisible();
+  await page.getByRole('button', { name: 'Console' }).click();
+  expect((await saved(page)).nodes.map(({ id, position }) => ({ id, position }))).toEqual(
+    (JSON.parse(file) as SavedLanes).nodes.map(({ id, position }) => ({ id, position }))
+  );
+}
+
+for (const what of ['a lane', 'a card']) {
+  test(`a workflow loaded while ${what} is dragged is drawn as it is`, async ({ page }) => {
+    const file = await anotherWorkflow(page, 'workflow=bus');
+    await openLanes(page);
+    const from =
+      what === 'a card'
+        ? await cardGrip(page, 'take.1')
+        : await box(page.locator('[data-lane-part="order"]')).then((found) => ({
+            x: found.x + 60,
+            y: found.y + found.height / 2
+          }));
+    await grab(page, from, 30, 40);
+    await load(page, file);
+    await expect(page.getByTestId('bus')).toHaveCount(1);
+    await page.mouse.move(from.x + 80, from.y + 90, { steps: 4 });
+    await page.mouse.up();
+    await expectAsLoaded(page, file);
+  });
+}
+
+test('a workflow loaded while an arrow key is held gets no move of its own', async ({ page }) => {
+  const file = await anotherWorkflow(page, 'workflow=bus');
+  await openLanes(page);
+  await card(page, 'take.1').click({ position: { x: 100, y: 12 } });
+  await page.keyboard.down('ArrowRight');
+  await load(page, file);
+  await expect(page.getByTestId('bus')).toHaveCount(1);
+  await page.keyboard.up('ArrowRight');
+  await expectAsLoaded(page, file);
+});
+
+test('the same workflow loaded again while a lane is dragged gets nothing of the drag', async ({
+  page
+}) => {
+  await openLanes(page);
+  // The same workflow with one lane renamed, to see that it has arrived.
+  const document = await saved(page);
+  document.metadata.swimlanes!.order.lanes[0].label = 'Reloaded';
+  const file = JSON.stringify(document);
+  await page.reload();
+  await openLanes(page);
+  const found = await box(page.locator('[data-lane-part="order"]'));
+  const from = { x: found.x + 60, y: found.y + found.height / 2 };
+  await grab(page, from, 30, 40);
+  await load(page, file);
+  await expect(page.getByRole('button', { name: 'Reloaded', exact: true })).toBeVisible();
+  await page.mouse.move(from.x + 80, from.y + 90, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('[data-dirty="true"]')).toHaveCount(0);
+  await expectNoDragLeft(page);
+  expect((await saved(page)).metadata.swimlanes).toEqual(
+    (JSON.parse(file) as SavedLanes).metadata.swimlanes
+  );
 });
