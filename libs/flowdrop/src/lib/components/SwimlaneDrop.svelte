@@ -44,7 +44,11 @@
 </ViewportPortal>
 
 {#if hint}
-  <NodeTip anchor={new DOMRect(pointer.x + 14, pointer.y + 6, 0, 0)} title={hint.text} />
+  <NodeTip
+    anchor={new DOMRect(pointer.x + 14, pointer.y + 6, 0, 0)}
+   
+    title={hint.text}
+  />
 {/if}
 
 <style>
@@ -56,8 +60,9 @@
   }
 
   .fd-swimlane-lit {
-    background-color: color-mix(in srgb, var(--fd-primary) 6%, transparent);
-    border: 2px solid var(--fd-primary);
+    /* Quieter than the cards: about as strong as the title bar. */
+    background-color: color-mix(in srgb, var(--fd-primary) 4%, transparent);
+    border: 1px solid color-mix(in srgb, var(--fd-primary) 70%, transparent);
     border-radius: var(--fd-radius-sm);
   }
 

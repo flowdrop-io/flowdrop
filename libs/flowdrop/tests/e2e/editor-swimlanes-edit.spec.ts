@@ -39,6 +39,21 @@ test.beforeEach(async ({ page }, testInfo) => {
 const laneHint = (page: Page) => page.getByRole('tooltip', { name: /^(Into |Out of )/ });
 
 test.describe('cards', () => {
+  test('the lit lane stays quiet: a light fill and a thin outline', async ({ page }) => {
+    await openLanes(page);
+    await grab(page, await cardGrip(page, 'take.1'), 0, 400);
+    const look = await page.getByTestId('swimlane-lit').evaluate((lit) => {
+      const style = getComputedStyle(lit);
+      return {
+        outline: parseFloat(style.borderTopWidth),
+        fill: Number(/\/\s*([\d.]+)\)|,\s*([\d.]+)\)$/.exec(style.backgroundColor)?.[1] ?? 1)
+      };
+    });
+    expect(look.outline).toBe(1);
+    expect(look.fill).toBeLessThanOrEqual(0.04);
+    await page.mouse.up();
+  });
+
   test('a drag into another lane says so, moves the card there and is one undo step', async ({
     page
   }) => {
