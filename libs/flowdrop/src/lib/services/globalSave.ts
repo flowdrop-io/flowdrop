@@ -203,6 +203,7 @@ function isSaveConflict(error: unknown): ApiError | null {
 
 /** The last warnings notice of each instance. */
 const warningNotices = new WeakMap<FlowDropInstance, { id: string; key: string }>();
+let noticeCount = 0;
 
 function clearSaveWarnings(fd: FlowDropInstance): void {
   const notice = warningNotices.get(fd);
@@ -219,17 +220,26 @@ function clearSaveWarnings(fd: FlowDropInstance): void {
 function showSaveWarnings(fd: FlowDropInstance, warnings: SaveWarning[], repeatable = true): void {
   const key = JSON.stringify([fd.workflow.current?.id, warnings]);
   const last = warningNotices.get(fd);
-  if (last?.key === key && !repeatable && closedByPerson(last.id)) return;
-  if (last && last.key !== key) clearSaveWarnings(fd);
+  const same = last?.key === key;
+  const closed = last !== undefined && closedByPerson(last.id);
+  if (same && closed && !repeatable) return;
+  if (last && (!same || closed)) {
+    clearSaveWarnings(fd);
+    forgetClosed(last.id);
+  }
   const copy = fd.messages().saveWarnings;
-  const id = showWarning({
-    title: copy.title,
-    details: warnings.map((warning) => {
-      const href = safeLinkUrl(warning.url);
-      return href ? { text: warning.message, link: { label: copy.open, href } } : warning.message;
-    })
-  });
-  forgetClosed(id);
+  // An id of its own: a notice on its way out would take one with the same id along.
+  const id = same && !closed ? last.id : `flowdrop:save-warnings:${++noticeCount}`;
+  showWarning(
+    {
+      title: copy.title,
+      details: warnings.map((warning) => {
+        const href = safeLinkUrl(warning.url);
+        return href ? { text: warning.message, link: { label: copy.open, href } } : warning.message;
+      })
+    },
+    { id }
+  );
   warningNotices.set(fd, { id, key });
 }
 
@@ -332,9 +342,13 @@ export function globalSaveWorkflow(options: GlobalSaveOptions = {}): Promise<boo
     if (options.interactive === false || running.interactive) {
       return options.onWarnings ? running.promise.then(share) : running.promise;
     }
-    return running.promise.then((saved) =>
-      saved && !fd.workflow.isDirty ? share(true) : globalSaveWorkflow(options)
-    );
+    return running.promise.then((saved) => {
+      if (!saved || fd.workflow.isDirty) return globalSaveWorkflow(options);
+      // Autosave leaves a closed notice closed; a person's save shows it again.
+      const showToasts = options.features?.showToasts ?? DEFAULT_FEATURES.showToasts;
+      if (showToasts && running.warnings.length > 0) showSaveWarnings(fd, running.warnings);
+      return share(true);
+    });
   }
   const warnings: SaveWarning[] = [];
   const promise = runSave(fd, options, warnings).finally(() => {

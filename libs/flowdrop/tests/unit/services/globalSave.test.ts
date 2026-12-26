@@ -66,7 +66,7 @@ const {
   mockCheckImpact: vi.fn(),
   mockConfirmImpact: vi.fn(),
   mockImpactPending: vi.fn(() => false),
-  versionState: { editVersion: 0, locked: false },
+  versionState: { editVersion: 0, locked: false, dirty: true },
   mockShowInfo: vi.fn(),
   mockShowSuccess: vi.fn(),
   mockShowWarning: vi.fn(),
@@ -98,7 +98,7 @@ vi.mock('$lib/stores/instanceContainer.svelte.js', () => {
         return versionState.editVersion;
       },
       get isDirty() {
-        return true;
+        return versionState.dirty;
       },
       get locked() {
         return versionState.locked;
@@ -367,10 +367,13 @@ describe('globalSaveWorkflow', () => {
 
         await globalSaveWorkflow({ eventHandlers: { onSavedAsCopy }, onWarnings });
 
-        expect(mockShowWarning).toHaveBeenCalledWith({
-          title: 'Saved with warnings',
-          details: ['Needs an approval.']
-        });
+        expect(mockShowWarning).toHaveBeenCalledWith(
+          {
+            title: 'Saved with warnings',
+            details: ['Needs an approval.']
+          },
+          { id: expect.any(String) }
+        );
         expect(mockShowWarning.mock.invocationCallOrder[0]).toBeLessThan(
           onSavedAsCopy.mock.invocationCallOrder[0]
         );
@@ -862,16 +865,19 @@ describe('globalSaveWorkflow', () => {
 
       expect(await globalSaveWorkflow({})).toBe(true);
 
-      expect(mockShowWarning).toHaveBeenCalledWith({
-        title: 'Saved with warnings',
-        details: [
-          {
-            text: 'Step "Save" needs an approval.',
-            link: { label: 'Open', href: '/admin/approve/1' }
-          },
-          'A second notice.'
-        ]
-      });
+      expect(mockShowWarning).toHaveBeenCalledWith(
+        {
+          title: 'Saved with warnings',
+          details: [
+            {
+              text: 'Step "Save" needs an approval.',
+              link: { label: 'Open', href: '/admin/approve/1' }
+            },
+            'A second notice.'
+          ]
+        },
+        { id: expect.any(String) }
+      );
     });
 
     it('draws no link for an address that may not be followed', async () => {
@@ -879,10 +885,13 @@ describe('globalSaveWorkflow', () => {
 
       await globalSaveWorkflow({});
 
-      expect(mockShowWarning).toHaveBeenCalledWith({
-        title: 'Saved with warnings',
-        details: ['M']
-      });
+      expect(mockShowWarning).toHaveBeenCalledWith(
+        {
+          title: 'Saved with warnings',
+          details: ['M']
+        },
+        { id: expect.any(String) }
+      );
     });
 
     it('hands the warnings to onAfterSave, apart from the workflow', async () => {
@@ -940,7 +949,7 @@ describe('globalSaveWorkflow', () => {
     }
 
     beforeEach(() => {
-      mockShowWarning.mockImplementation((content) => JSON.stringify(content));
+      mockShowWarning.mockImplementation((_content, options) => options.id);
     });
 
     async function closedNotice(): Promise<void> {
@@ -979,6 +988,28 @@ describe('globalSaveWorkflow', () => {
       mockShowWarning.mockClear();
       answerWith({ warnings });
       await globalSaveWorkflow({ interactive: false });
+      expect(mockShowWarning).toHaveBeenCalledTimes(1);
+    });
+
+    it('is a new notice for another warning with the same text', async () => {
+      answerWith({ warnings });
+      await globalSaveWorkflow({});
+      answerWith({ warnings: [{ code: 'other', message: 'M' }] });
+      await globalSaveWorkflow({});
+      const [first, second] = mockShowWarning.mock.results.slice(-2).map(({ value }) => value);
+      expect(second).not.toBe(first);
+      expect(dismissToast).toHaveBeenCalledWith(first);
+      expect(dismissToast).not.toHaveBeenCalledWith(second);
+    });
+
+    it('comes back when the person saves while an autosave runs', async () => {
+      await closedNotice();
+      versionState.dirty = false;
+      await Promise.all([
+        globalSaveWorkflow({ interactive: false }),
+        globalSaveWorkflow({})
+      ]).finally(() => (versionState.dirty = true));
+      expect(mockClientUpdate).toHaveBeenCalledTimes(2);
       expect(mockShowWarning).toHaveBeenCalledTimes(1);
     });
 
