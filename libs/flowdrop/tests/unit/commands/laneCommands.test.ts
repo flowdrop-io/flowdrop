@@ -412,6 +412,20 @@ describe('the commands that move or add nodes', () => {
     expect(picture(view.now())).toEqual(picture(view.start));
   });
 
+  it('say what changed and leave out the list of all lanes', () => {
+    const commands: Command[] = [
+      { type: 'add_node', nodeTypeId: 'task', lane: 'B' },
+      { type: 'move_node', nodeId: 'a.1', position: { x: 900, y: 600 } },
+      { type: 'duplicate_node', nodeId: 'a.1' },
+      { type: 'swap_node', nodeId: 'a.1', newTypeId: 'task' }
+    ];
+    for (const command of commands) {
+      const result = open(chat()).run(command);
+      expect(result.ok, `${command.type}: ${said(result)}`).toBe(true);
+      expect(JSON.stringify(result), command.type).not.toContain('inNoLane');
+    }
+  });
+
   it('answers as before without lanes', () => {
     const view = open(plain());
     expect(said(view.run({ type: 'add_node', nodeTypeId: 'task' }))).toBe('Added Task as task.1');

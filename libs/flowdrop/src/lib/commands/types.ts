@@ -597,8 +597,6 @@ export interface AddNodeResultData {
   type: string;
   label: string;
   position: { x: number; y: number };
-  /** Set when the workflow has lanes. */
-  lanes?: LanesDescription;
 }
 
 /** Result data for list_nodes — all IDs are DSL-format short IDs */
@@ -776,8 +774,6 @@ export interface SwapNodeResultData {
   /** Human-readable descriptions of each dropped edge, e.g. "node.1:text → node.2:message" */
   droppedEdgeDetails: string[];
   hasDataLoss: boolean;
-  /** Set when the workflow has lanes. */
-  lanes?: LanesDescription;
   configCarriedOver: string[];
   configReset: string[];
 }
@@ -846,8 +842,6 @@ export interface DuplicateNodeResultData {
   nodeId: string;
   sourceNodeId: string;
   position: { x: number; y: number };
-  /** Set when the workflow has lanes. */
-  lanes?: LanesDescription;
 }
 
 /** Result data for workflow_get */
