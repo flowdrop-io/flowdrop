@@ -1126,20 +1126,63 @@
     if (storeValue) fd.workflow.pushHistory('Move node', storeValue);
   }
 
+  /** Controls that have the arrow keys for themselves. */
+  const ARROW_WIDGETS = [
+    'slider',
+    'spinbutton',
+    'listbox',
+    'option',
+    'combobox',
+    'menu',
+    'menubar',
+    'menuitem',
+    'tablist',
+    'tab',
+    'radiogroup',
+    'radio',
+    'grid',
+    'gridcell',
+    'tree',
+    'treeitem',
+    'scrollbar',
+    'textbox'
+  ]
+    .map((role) => `[role="${role}"]`)
+    .join();
+
+  /**
+   * Keep xyflow from moving cards for this key, and leave the event as it is.
+   * xyflow's card handler passes over a target that is marked as editable.
+   */
+  function hideFromXyflow(target: Element): void {
+    if (target.hasAttribute('contenteditable')) return;
+    target.setAttribute('contenteditable', 'false');
+    // Not a microtask: one can run between the listeners of the same key press.
+    setTimeout(() => target.removeAttribute('contenteditable'));
+  }
+
   /**
    * The arrow keys on selected cards: moved here and not by xyflow, which tells
    * nobody, so that the move is saved, can be undone and settles in the lanes.
    * Captured before it.
    */
   function handleArrowKey(event: KeyboardEvent): void {
-    const target = event.target as HTMLElement;
     const step = arrowStep(event.key, false);
     if (!step || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (!canvasEditable) return;
-    // As xyflow: typing moves no card; anything else inside a card does.
-    if (target.closest('input, textarea, select, [contenteditable], .nokey')) return;
+    const target = event.composedPath()[0] as Element;
     const wrapper = target.closest<HTMLElement>('.svelte-flow__node');
     if (!wrapper && !target.closest('.svelte-flow__selection-wrapper')) return;
+    // Typing, and a widget inside a card, have the key to themselves.
+    const widget = wrapper && target !== wrapper ? target.closest(ARROW_WIDGETS) : null;
+    if (
+      target.closest('input, textarea, select, [contenteditable], .nokey') ||
+      (widget && widget !== wrapper && wrapper!.contains(widget))
+    ) {
+      hideFromXyflow(target);
+      return;
+    }
+    // As xyflow: anything else inside a card moves it.
+    if (!canvasEditable) return;
     const selected = flowNodes.filter((n) => n.selected);
     const lead = wrapper ? selected.find((n) => n.id === wrapper.dataset.id) : selected[0];
     if (!lead) return;

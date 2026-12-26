@@ -152,3 +152,52 @@ for (const [workflow, lanes] of [
     );
   });
 }
+
+/**
+ * A widget of a node component, with the keys it has of its own. One that keeps
+ * the event to itself and one that lets it through.
+ */
+async function addWidget(page: Page, id: string, role: string, stops: boolean): Promise<void> {
+  await card(page, id).evaluate(
+    (node, { role, stops }) => {
+      const widget = document.createElement('div');
+      widget.tabIndex = 0;
+      widget.setAttribute('role', role);
+      const inner = document.createElement('span');
+      inner.tabIndex = 0;
+      widget.append(inner);
+      widget.addEventListener('keydown', (event) => {
+        if (!event.key.startsWith('Arrow')) return;
+        widget.dataset.got = `${Number(widget.dataset.got ?? 0) + 1}`;
+        widget.dataset.prevented = `${event.defaultPrevented}`;
+        if (stops) event.stopPropagation();
+      });
+      node.append(widget);
+      inner.focus();
+    },
+    { role, stops }
+  );
+}
+
+for (const [role, stops] of [
+  ['slider', true],
+  ['slider', false],
+  ['listbox', false],
+  ['tablist', false]
+] as const) {
+  const how = stops ? 'keeps' : 'lets through';
+  test(`a ${role} in a card that ${how} the arrows has them to itself`, async ({ page }) => {
+    const [first] = await open(page, 'workflow=simple');
+    await card(page, first).click({ position: { x: 100, y: 12 } });
+    const was = await card(page, first).getAttribute('style');
+    await addWidget(page, first, role, stops);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Shift+ArrowDown');
+    const widget = card(page, first).locator(`[role="${role}"]`);
+    await expect(widget).toHaveAttribute('data-got', '2');
+    await expect(widget).toHaveAttribute('data-prevented', 'false');
+    await page.waitForTimeout(200);
+    expect(await card(page, first).getAttribute('style')).toBe(was);
+    await expect(page.locator('[data-dirty="true"]')).toHaveCount(0);
+  });
+}
