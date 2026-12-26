@@ -20,7 +20,18 @@
   });
 </script>
 
-<Story asChild name="Three lanes">
+<Story
+  asChild
+  name="Three lanes"
+  parameters={{
+    docs: {
+      description: {
+        story:
+          'Drag a lane name or the title to move, an edge to resize. Tab to a lane name: Enter opens its menu, F2 renames, Shift and arrows change the size.'
+      }
+    }
+  }}
+>
   <SwimlaneDecorator
     sets={{
       a: set('Order handling', [
@@ -71,5 +82,26 @@
   <SwimlaneDecorator
     sets={{ a: set('Order handling', [lane('a', 'Sales'), lane('b', 'Not used yet')]) }}
     cards={[['Take order', 160, 70]]}
+  />
+</Story>
+
+<Story
+  asChild
+  name="Read only"
+  parameters={{
+    docs: {
+      description: {
+        story: 'On a canvas that cannot be edited the lanes are drawn and read out, and stay put.'
+      }
+    }
+  }}
+>
+  <SwimlaneDecorator
+    editable={false}
+    sets={{ a: set('Order handling', [lane('a', 'Sales'), lane('b', 'Warehouse')]) }}
+    cards={[
+      ['Take order', 160, 70],
+      ['Pick items', 460, 210]
+    ]}
   />
 </Story>
