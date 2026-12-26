@@ -200,7 +200,9 @@ function bestMove(
   card: LayoutCard,
   shifts: Array<[number, number]>,
   options: LayoutOptions,
-  before: LayoutMetrics
+  before: LayoutMetrics,
+  /** A score the move has to beat, when no other is of interest. */
+  floor?: LayoutScore
 ): Candidate | undefined {
   let best: Candidate | undefined;
   for (const [dx, dy] of shifts) {
@@ -208,7 +210,8 @@ function bestMove(
     if (!dx && !dy) continue;
     const next = replaceCard(graph, { ...card, x: card.x + dx, y: card.y + dy });
     const moved = Math.abs(dx) + Math.abs(dy);
-    const sc = scoreMove(before, next, card.id, options, moved, best?.score);
+    const bound = floor && !(best && better(best.score, floor)) ? floor : best?.score;
+    const sc = scoreMove(before, next, card.id, options, moved, bound);
     if (!best || better(sc, best.score)) best = { graph: next, dx, dy, score: sc };
   }
   return best;
@@ -352,7 +355,8 @@ function proposeAlign(
   graph: LayoutGraph,
   card: LayoutCard,
   before: LayoutMetrics,
-  options: LayoutOptions
+  options: LayoutOptions,
+  onlyBetter: boolean
 ): LayoutProposal {
   const cards = cardIndex(graph);
   const dys: number[] = [];
@@ -375,7 +379,7 @@ function proposeAlign(
     'align',
     options,
     before,
-    bestMove(graph, card, shifts, options, before),
+    bestMove(graph, card, shifts, options, before, onlyBetter ? score(before, 0) : undefined),
     (best) => shiftMessage(best.dy, card.y),
     none
   );
@@ -590,6 +594,11 @@ export interface ProposeOptions {
   force?: boolean;
   /** `measure(graph, options)`, when the caller has it already (the sweep, `beautify`). */
   before?: LayoutMetrics;
+  /**
+   * `align` only: the caller reads no refusal, so a move that does not beat the current layout
+   * need not be told from another. The reason of a refusal may then name any of them.
+   */
+  onlyBetter?: boolean;
 }
 
 /** What a primitive would do to one node, judged against the current layout. */
@@ -598,7 +607,7 @@ export function propose(
   nodeId: string,
   primitive: LayoutPrimitive,
   options: LayoutOptions,
-  { force = false, before = measure(graph, options) }: ProposeOptions = {}
+  { force = false, onlyBetter = false, before = measure(graph, options) }: ProposeOptions = {}
 ): LayoutProposal {
   const card = cardOrThrow(graph, nodeId);
   if (card.kind !== 'card') {
@@ -616,7 +625,7 @@ export function propose(
     case 'ports':
       return proposePorts(graph, card, before, options);
     case 'align':
-      return proposeAlign(graph, card, before, options);
+      return proposeAlign(graph, card, before, options, onlyBetter);
     case 'clear':
       return proposeClear(graph, card, before, options);
   }

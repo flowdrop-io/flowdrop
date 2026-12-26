@@ -160,7 +160,11 @@ function sweepOnce(graph: LayoutGraph, options: LayoutOptions): SweepResult {
     with_: LayoutOptions = options,
     force = false
   ) => {
-    const step = propose(current, id, primitive, with_, { force, before: metrics });
+    const step = propose(current, id, primitive, with_, {
+      force,
+      before: metrics,
+      onlyBetter: true
+    });
     if (step.accepted) {
       current = step.graph;
       metrics = step.after;
