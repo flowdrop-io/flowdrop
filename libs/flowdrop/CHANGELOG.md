@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.21.0] - 2026-12-26
+
 **Upgrading (hosts).** Nothing has to change. What you will notice:
 
 - An editable canvas has a toolbox on its left edge (Move view, Select area, Bus, Lanes) and an Auto layout
