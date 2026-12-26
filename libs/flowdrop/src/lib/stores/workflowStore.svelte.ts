@@ -1341,7 +1341,8 @@ export class WorkflowStore {
    * The lanes grow in every newest step that already has a card as it is now:
    * the edit that changed it, and each one after.
    */
-  #growInHistory(current: Workflow, { nodeIds, sizeOf }: EditArgs<typeof cards.growLanes>): void {
+  #growInHistory(current: Workflow, args: EditArgs<typeof cards.growLanes>): void {
+    const { nodeIds, sizeOf, grown } = args;
     const dataOf = (workflow: Workflow) =>
       new Map(workflow.nodes.map((node) => [node.id, node.data]));
     const now = dataOf(current);
@@ -1356,6 +1357,7 @@ export class WorkflowStore {
       const unmeasured = cardSizes(state.nodes);
       return cards.growLanes(state, {
         nodeIds: same,
+        grown: grown?.filter((id) => same.includes(id)),
         sizeOf: (id) => (sizeOf(id).width ? sizeOf(id) : unmeasured(id))
       });
     });

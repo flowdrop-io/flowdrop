@@ -271,5 +271,18 @@ describe('SwimlaneLayer', () => {
       expect(size()).toBe(grown);
       expect(fd.workflow.current!.nodes[0].position.x).toBe(160);
     });
+
+    it('moves a card beside the lanes off them when an edit made it grow over them', () => {
+      // Above the set, clear of it as it is.
+      show(workflow([node('a', 140, -130)], { s1: set([lane('l1', 200)], [0, 0], 800) }));
+      rename('Longer');
+      redraw();
+      const { x, y } = fd.workflow.current!.nodes[0].position;
+      const clear = y + 400 <= 0 || y >= size() + 40 || x >= 800 || x + 200 <= 0;
+      expect(clear, `card at ${x}, ${y}`).toBe(true);
+      expect(listed()).toEqual([[]]);
+      step(true);
+      expect(fd.workflow.current!.nodes[0].position).toEqual({ x: 140, y: -130 });
+    });
   });
 });

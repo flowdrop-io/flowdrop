@@ -164,7 +164,12 @@ function pushSets(draft: Draft, before: Draft): void {
  * set before, and was not dropped, is left alone unless a lane or a card of one
  * came to lie under its centre or on it.
  */
-function clearLoose(draft: Draft, before: Draft, dropped: ReadonlySet<string>): void {
+function clearLoose(
+  draft: Draft,
+  before: Draft,
+  dropped: ReadonlySet<string>,
+  grown: ReadonlySet<string>
+): void {
   const sets = [...draft.sets.values()].map(swimlanesBox);
   const oldSets = [...before.sets.values()].map(swimlanesBox);
   const on = (from: Draft, boxes: Box[], id: string) =>
@@ -176,6 +181,7 @@ function clearLoose(draft: Draft, before: Draft, dropped: ReadonlySet<string>): 
     (id) =>
       on(draft, sets, id) &&
       (dropped.has(id) ||
+        grown.has(id) ||
         !on(before, oldSets, id) ||
         (!!laneUnder(draft, id) && !laneUnder(before, id)) ||
         members.some((other) => piles(draft, id, other) && !piles(before, id, other)))
@@ -208,17 +214,19 @@ function clearLoose(draft: Draft, before: Draft, dropped: ReadonlySet<string>): 
 
 /**
  * Settle a draft after an edit. `before` is the draft as it was, `touched` the
- * sets whose cards the edit placed, `dropped` the cards a person just put down.
+ * sets whose cards the edit placed, `dropped` the cards a person just put down
+ * and `grown` the cards that became larger where they are.
  */
 export function settle(
   draft: Draft,
   before: Draft,
   touched: Iterable<string>,
-  dropped: ReadonlySet<string> = new Set()
+  dropped: ReadonlySet<string> = new Set(),
+  grown: ReadonlySet<string> = new Set()
 ): void {
   for (const id of new Set(touched)) {
     if (draft.sets.has(id)) fitSet(draft, before, id, dropped);
   }
   pushSets(draft, before);
-  clearLoose(draft, before, dropped);
+  clearLoose(draft, before, dropped, grown);
 }

@@ -188,16 +188,21 @@
     }
     seenLoad = load;
     const larger: string[] = [];
+    // Those of them that were drawn smaller before: not the new ones.
+    const grown: string[] = [];
     for (const { id, data } of nodes) {
       const was = seen.get(id);
       if (!first && was?.data !== data && !fd.workflow.isRestored(data)) noteEdit(id);
       const height = drawn.get(id) || was?.height;
-      if (height && height > (was?.height ?? 0) && edited.has(id)) larger.push(id);
+      if (height && height > (was?.height ?? 0) && edited.has(id)) {
+        larger.push(id);
+        if (was?.height) grown.push(id);
+      }
       seen.set(id, { data, height });
     }
     if (larger.length === 0) return;
     untrack(() => {
-      if (fd.workflow.growSwimlanes({ nodeIds: larger, sizeOf: sizes() })) showSaved();
+      if (fd.workflow.growSwimlanes({ nodeIds: larger, grown, sizeOf: sizes() })) showSaved();
     });
   });
 
