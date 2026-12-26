@@ -91,6 +91,7 @@ import { computeAutoLayout } from '../adapters/agentspec/autoLayout.js';
 import { interfaceTagReserve } from '../utils/interfaceTags.js';
 import { edgeBus, readBuses, storedBuses } from '../utils/bus/read.js';
 import { storedSwimlanes } from '../utils/swimlanes/read.js';
+import { isLaneTarget } from './validate.js';
 import { normalizePlaygroundChat, withPlaygroundChat } from '../utils/playgroundChat.js';
 
 import {
@@ -2118,6 +2119,21 @@ function layoutResultData(
   return { changed, before: counts(before), after: counts(after) };
 }
 
+/** What is wrong with the lanes a Tidy is for, or null. */
+function laneTargetProblem(
+  { lanes, nodeIds }: Extract<Command, { type: 'beautify_layout' }>,
+  workflow: Workflow
+): string | null {
+  if (!isLaneTarget(lanes)) return 'lanes must be a { setId, laneId? } object.';
+  if (nodeIds) return 'Give nodeIds or lanes, not both.';
+  const set = laneSetsOf(workflow).find((entry) => entry.id === lanes.setId);
+  if (!set) return `There is no set of lanes "${lanes.setId}".`;
+  if (lanes.laneId !== undefined && !set.lanes.some((lane) => lane.id === lanes.laneId)) {
+    return `The set "${set.id}" has no lane "${lanes.laneId}".`;
+  }
+  return null;
+}
+
 /** `layout beautify`: the graph sweep, one `batchUpdate` (one undo step) for every change. */
 function executeSweepLayout(
   command: Extract<Command, { type: 'beautify_layout' }>,
@@ -2133,6 +2149,8 @@ function executeSweepLayout(
   if (command.nodeIds?.length === 0) {
     return { ok: false, error: 'No nodes to tidy.', code: 'INVALID_ARGUMENT' };
   }
+  const wrong = command.lanes !== undefined && laneTargetProblem(command, workflow);
+  if (wrong) return { ok: false, error: wrong, code: 'INVALID_ARGUMENT' };
   if (command.nodeIds) {
     only = new Set();
     for (const id of command.nodeIds) {

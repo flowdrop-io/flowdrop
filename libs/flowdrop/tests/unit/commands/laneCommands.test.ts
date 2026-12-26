@@ -699,3 +699,44 @@ describe('clear --all with lanes and buses', () => {
     expect(view.now().metadata?.buses).toBeDefined();
   });
 });
+
+describe('beautify_layout with a lanes target', () => {
+  const tidy = (lanes: unknown, more: object = {}) =>
+    ({ type: 'beautify_layout', lanes, ...more }) as Command;
+
+  it.each([
+    ['text', 'a'],
+    ['an empty list', []],
+    ['a list', ['a']],
+    ['null', null],
+    ['no set id', {}],
+    ['a lane id that is no text', { setId: 's', laneId: 1 }]
+  ])('refuses %s', (_, lanes) => {
+    const view = open(chat());
+    expect(validateCommand(tidy(lanes))).toContain('"lanes" must be');
+    expect(view.run(tidy(lanes))).toMatchObject({ ok: false, code: 'INVALID_ARGUMENT' });
+    expect(view.now()).toBe(view.start);
+  });
+
+  it.each([
+    [{ setId: 'nope' }, 'There is no set of lanes "nope".'],
+    [{ setId: 's', laneId: 'nope' }, 'The set "s" has no lane "nope".']
+  ])('refuses the unknown %o', (lanes, message) => {
+    const view = open(chat());
+    expect(said(view.run(tidy(lanes)))).toBe(message);
+    expect(view.now()).toBe(view.start);
+  });
+
+  it('refuses nodeIds beside lanes, as one of them would be ignored', () => {
+    const view = open(chat());
+    const result = view.run(tidy({ setId: 's' }, { nodeIds: ['l.1'] }));
+    expect(said(result)).toBe('Give nodeIds or lanes, not both.');
+  });
+
+  it('takes a set and a lane that are there', () => {
+    const view = open(chat());
+    expect(validateCommand(tidy({ setId: 's', laneId: 'a' }))).toBeNull();
+    expect(view.run(tidy({ setId: 's', laneId: 'a' })).ok).toBe(true);
+    expect(view.run(tidy({ setId: 's' })).ok).toBe(true);
+  });
+});
