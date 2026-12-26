@@ -114,9 +114,17 @@ describe('graphite theme', () => {
       /^(inputs-frame-(border|bg|pad)|switch-on-bg|inspector-link-color|field-(control-height|control-radius|textarea-min|help-size|label-weight|tag-bg|tag-pad|example-border-style|example-bg))$/.test(
         k
       );
-    const missing = Object.keys(graphiteSkin.tokens ?? {}).filter(
-      (k) => !structural(k) && !(k in (graphiteSkin.darkTokens ?? {}))
-    );
+    // Drawn lanes and the bus: sizes, and colours that refer to others. A colour of their own
+    // still needs a dark one.
+    const refers = (k: string, value: string) =>
+      /^(swimlane|bus)-/.test(k) &&
+      !/#[0-9a-f]{3,8}\b|\b(rgb|hsl|hwb|lab|lch|oklab|oklch|color)a?\(/i.test(value);
+    const missing = Object.entries(graphiteSkin.tokens ?? {})
+      .filter(
+        ([k, value]) =>
+          !structural(k) && !refers(k, value) && !(k in (graphiteSkin.darkTokens ?? {}))
+      )
+      .map(([k]) => k);
     expect(missing).toEqual([]);
   });
 
