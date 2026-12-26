@@ -589,7 +589,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WorkflowResponse'
+                $ref: '#/components/schemas/SaveWorkflowResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '422':
@@ -659,7 +659,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WorkflowResponse'
+                $ref: '#/components/schemas/SaveWorkflowResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
@@ -7404,6 +7404,45 @@ components:
             Where the binding in effect comes from: `settings`, `interface_turn`
             (the deprecated interface `turn` annotations) or `none`. Clients should
             tolerate other values. Read-only, ignored on save.
+    SaveWarning:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: Stable code of the finding
+        message:
+          type: string
+          description: What to tell the person
+        locator:
+          type: string
+          description: The setting concerned, as `node.{step}.…`
+        url:
+          type: string
+          nullable: true
+          description: |
+            A page that resolves the warning, as a site path or an `http(s)`
+            address. May be absent or null.
+    SaveWorkflowResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              allOf:
+                - $ref: '#/components/schemas/Workflow'
+                - type: object
+                  properties:
+                    warnings:
+                      type: array
+                      description: |
+                        Things the person should know about a save that succeeded,
+                        such as a step that is refused at run time until it is
+                        approved. Present only when there are warnings.
+                      items:
+                        $ref: '#/components/schemas/SaveWarning'
     KanbanColumnDef:
       type: object
       properties:

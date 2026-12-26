@@ -146,7 +146,7 @@
         content:
           application/json:
             schema:
-              $ref: '../components/schemas/response.yaml#/WorkflowResponse'
+              $ref: '../components/schemas/response.yaml#/SaveWorkflowResponse'
       '400':
         $ref: '../components/responses.yaml#/BadRequest'
       '422':
@@ -218,7 +218,7 @@
         content:
           application/json:
             schema:
-              $ref: '../components/schemas/response.yaml#/WorkflowResponse'
+              $ref: '../components/schemas/response.yaml#/SaveWorkflowResponse'
       '400':
         $ref: '../components/responses.yaml#/BadRequest'
       '404':
