@@ -238,6 +238,22 @@ describe('bus plug, rename, delete and list', () => {
     expect(now().metadata).not.toHaveProperty('buses');
   });
 
+  it('refuses the name of another bus, however it is typed', () => {
+    open();
+    run('bus create Data with a.1:one');
+    run('bus create Other with b.1:two');
+    const before = now();
+    expect(run('bus rename Other to " dATA "')).toMatchObject({
+      ok: false,
+      code: 'INVALID_ARGUMENT',
+      error: 'There is already a bus "dATA".'
+    });
+    expect(now()).toEqual(before);
+    // Its own name in other letters is no clash.
+    expect(run('bus rename Other to OTHER').ok).toBe(true);
+    expect(buses().map(({ name }) => name)).toEqual(['Data', 'OTHER']);
+  });
+
   it('changes nothing on a locked workflow', () => {
     open();
     fd.workflow.setLocked(true);
