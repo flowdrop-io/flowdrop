@@ -224,6 +224,22 @@ describe('BusLayer', () => {
     expect(checkPlug).not.toHaveBeenCalled();
   });
 
+  it('asks about a plug only for the cards of a type that takes one', () => {
+    const document_ = twoBuses();
+    document_.nodes.push(at(node('m', { dynamic: true }), 0, 300));
+    unmount(layer!);
+    canvas.flow = new Flow(document_.nodes);
+    vi.mocked(checkPlug).mockClear();
+    layer = mount(BusLayer, {
+      target: document.body,
+      props: { workflow: document_, connectable: true },
+      context: new Map([[FLOWDROP_INSTANCE_KEY, fd]])
+    });
+    flushSync();
+    expect(document.querySelectorAll('.fd-bus-plug')).toHaveLength(1);
+    expect(vi.mocked(checkPlug).mock.calls.map(([, args]) => args.nodeId)).toEqual(['m']);
+  });
+
   it('opens the wire chosen in the list, not another one at the same input', () => {
     const document_ = twoBuses();
     // A second line of bus one, wired into the input that already has one.

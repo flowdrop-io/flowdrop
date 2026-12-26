@@ -46,6 +46,7 @@
   import { extractConfigDefaults } from '../utils/nodeIds.js';
   import { duplicateNodeData, duplicatePosition } from '../utils/duplicateNode.js';
   import { resolveComponentName } from '../utils/nodeTypes.js';
+  import { keepUnchangedEdges, keepUnchangedNodes } from '../utils/unchangedNodes.js';
   import { nodeAriaLabel } from '../utils/nodeAriaLabel.js';
   import { decideInlineCommit } from '../utils/captionText.js';
   import FlowDropZone from './FlowDropZone.svelte';
@@ -514,8 +515,9 @@
     if (!storeValue) return;
     const updatedWorkflow = WorkflowOperationsHelper.updateWorkflow(
       storeValue,
-      flowNodes,
-      unhideBusEdges(flowEdges, storeValue.edges)
+      // A node that did not change stays the store's object, and so keeps its identity.
+      keepUnchangedNodes(flowNodes, storeValue.nodes),
+      keepUnchangedEdges(unhideBusEdges(flowEdges, storeValue.edges), storeValue.edges)
     );
     fd.workflow.updateWorkflow(updatedWorkflow);
   }
@@ -569,16 +571,23 @@
     flowNodes = isNewWorkflow
       ? derived.nodes
       : keepSelection(
-          derived.nodes,
+          // Only the nodes that changed are drawn again.
+          keepUnchangedNodes(
+            derived.nodes,
+            untrack(() => flowNodes)
+          ),
           untrack(() => flowNodes)
         );
     flowEdges = isNewWorkflow
       ? derived.edges
-      : deselectHidden(
-          keepSelection(
-            derived.edges,
-            untrack(() => flowEdges)
-          )
+      : keepUnchangedEdges(
+          deselectHidden(
+            keepSelection(
+              derived.edges,
+              untrack(() => flowEdges)
+            )
+          ),
+          untrack(() => flowEdges)
         );
     previousSyncedWorkflowId = storeValue.id;
 

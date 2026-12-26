@@ -34,7 +34,6 @@
   import { interfaceBoundTooltip } from '$lib/utils/workflowInterface.js';
   import NodeConfigButton from './NodeConfigButton.svelte';
   import NodeProblemMark from './NodeProblemMark.svelte';
-  import { wiredHandleIds } from '../../utils/wiredHandles.js';
   import AlertCircleIcon from '../icons/AlertCircleIcon.svelte';
 
   interface Props {
@@ -158,7 +157,7 @@
   );
   const inputHandles = $derived(geometry.handles.filter((h) => h.direction === 'input'));
   /** Handle ids with an edge on them: the zoom tiers hide the open ones. */
-  const wired = $derived(wiredHandleIds(fd.workflow.edges, props.id));
+  const wired = $derived(fd.workflow.wiredHandles(props.id));
   const outputHandles = $derived(geometry.handles.filter((h) => h.direction === 'output'));
 </script>
 

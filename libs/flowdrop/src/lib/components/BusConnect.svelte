@@ -307,7 +307,10 @@
     const plugged = new Set(
       [...buses.values()].flatMap((bus) => bus.plugs.map((plug) => plug.node))
     );
+    // `checkPlug` looks the node up by id, so it is asked only about the types
+    // that can take a bus, not about every card of the workflow.
     return workflow.nodes
+      .filter((node) => node.data?.metadata?.configSchema?.properties?.dynamicInputs)
       .filter((node) => !plugged.has(node.id) && !checkPlug(workflow, { busId, nodeId: node.id }))
       .map((node) => ({ node, label: labelOf(node) }));
   });

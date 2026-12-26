@@ -276,6 +276,21 @@
     return wires;
   }
 
+  /** Card elements found before: a search of the canvas passes over every card. */
+  const cardElements = new Map<string, HTMLElement>();
+
+  function cardElement(nodeId: string): HTMLElement | undefined {
+    const canvas = flowStore.domNode;
+    const known = cardElements.get(nodeId);
+    if (known && known.dataset.id === nodeId && canvas?.contains(known)) return known;
+    // One pass finds them all: the next card asked for is usually another one.
+    cardElements.clear();
+    for (const card of canvas?.querySelectorAll<HTMLElement>('.svelte-flow__node') ?? []) {
+      if (card.dataset.id !== undefined) cardElements.set(card.dataset.id, card);
+    }
+    return cardElements.get(nodeId);
+  }
+
   /**
    * A node as xyflow measured it: its size and its handle centres from its
    * top-left corner, split into inputs and outputs. `undefined` until the node
@@ -286,9 +301,7 @@
     // The rendered card, not `measured`: a node written back by a command carries the size saved
     // with the workflow (possibly from an older card design), xyflow adopts it, and nothing
     // remeasures while the DOM size stays the same.
-    const element = flowStore.domNode?.querySelector<HTMLElement>(
-      `.svelte-flow__node[data-id="${CSS.escape(nodeId)}"]`
-    );
+    const element = cardElement(nodeId);
     // The DOM size is a whole number; the `measured` fallback is rounded, or a 280px card measured
     // at some zoom as 280.00002 reads as too close at gap x.
     const measuredWidth = internal?.measured.width;
