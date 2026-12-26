@@ -15,6 +15,7 @@
 <script lang="ts">
   import { useStore } from '@xyflow/svelte';
   import { untrack } from 'svelte';
+  import { isCanvasKey } from '../helpers/busDom.js';
   import { FOLLOW_FADE_WAIT_MS, type LineFollow } from '../stores/lineFollow.svelte.js';
 
   interface Props {
@@ -32,13 +33,15 @@
   let press: { x: number; y: number } | null = null;
   let dragging = false;
 
+  // A port that was only clicked does not count: without a bus the canvas keeps it
+  // in hand until another port is clicked, and nothing shows it.
   $effect(() => {
-    follow.busy = dragging || !!flow.clickConnectStartHandle || flow.connection.inProgress;
+    follow.busy = dragging || flow.connection.inProgress;
   });
 
   function drag(on: boolean): void {
     dragging = on;
-    follow.busy = on || !!flow.clickConnectStartHandle || flow.connection.inProgress;
+    follow.busy = on || flow.connection.inProgress;
   }
 
   function onpointerdown(event: PointerEvent): void {
@@ -63,13 +66,23 @@
 
   function onkeydown(event: KeyboardEvent): void {
     if (event.key !== 'Escape' || escTaken?.()) return;
-    if ((event.target as Element).closest?.('[role="menu"]')) return;
+    if (!isCanvasKey(event.target, flow.domNode)) return;
     follow.escape();
   }
 
   $effect(() => {
     void follow.selected;
     untrack(() => follow.reselected());
+  });
+
+  // A wire that is gone is let go of, so an undo does not light it again.
+  $effect(() => {
+    if (follow.keptGone) untrack(() => follow.keep(null));
+  });
+
+  // With another tool the wires of a bus take no pointer, so none says it was left.
+  $effect(() => {
+    if (!follow.enabled) untrack(() => follow.peek(null));
   });
 
   $effect(() => {

@@ -43,6 +43,12 @@ export class LineFollow {
     return null;
   });
 
+  /** Whether the kept wire is no longer in the workflow. */
+  readonly keptGone: boolean = $derived.by(() => {
+    const { workflow } = this.#source();
+    return !!this.#kept && !(workflow && followedLine(workflow, this.#kept));
+  });
+
   constructor(source: () => Source) {
     this.#source = source;
   }

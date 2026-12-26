@@ -95,6 +95,31 @@ test('a click selects and keeps the line until Esc, and deleting still works', a
   await expect(edge(page, 'read.1', 'email.1')).toHaveCount(0);
 });
 
+test('a port that was clicked once does not stop following', async ({ page }) => {
+  await open(page, 'workflow=bus-plain');
+  await page
+    .locator('.svelte-flow__node[data-id="tags.1"] .svelte-flow__handle.source')
+    .first()
+    .click();
+  const at = await spot(page, 'read.1', 'email.1');
+  await page.mouse.move(at.x, at.y);
+  await expect.poll(() => lit(page)).toEqual(FROM_TITLE);
+});
+
+test('Esc in a field elsewhere on the page keeps the line', async ({ page }) => {
+  await open(page, 'workflow=bus-plain&mode=readonly');
+  const at = await spot(page, 'read.1', 'email.1');
+  await page.mouse.click(at.x, at.y);
+  await away(page);
+  await page.evaluate(() => {
+    const field = document.body.appendChild(document.createElement('input'));
+    field.focus();
+  });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  expect(await lit(page)).toEqual(FROM_TITLE);
+});
+
 test('a read-only canvas keeps a clicked line too', async ({ page }) => {
   await open(page, 'workflow=bus-plain&mode=readonly');
   const at = await spot(page, 'read.1', 'email.1');

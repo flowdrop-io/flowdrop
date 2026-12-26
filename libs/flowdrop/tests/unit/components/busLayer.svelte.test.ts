@@ -301,7 +301,7 @@ describe('BusLayer', () => {
     vi.advanceTimersByTime(100);
     flushSync();
     expect(lit()).toHaveLength(2);
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     flushSync();
     expect(lit()).toEqual([]);
     vi.useRealTimers();
