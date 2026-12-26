@@ -96,4 +96,27 @@ describe('app.save()', () => {
     expect(onAfterSave).toHaveBeenCalledExactlyOnceWith(expect.anything(), { warnings });
     app.destroy();
   });
+
+  it('asks onBeforeSave, which can cancel the save', async () => {
+    const onBeforeSave = vi.fn().mockResolvedValue(false);
+    const app = await mountApp({ eventHandlers: { onBeforeSave } });
+    vi.mocked(fetch).mockResolvedValue(new Response('{}', { status: 404 }));
+    const write = vi.spyOn(app.instance.api.client, 'updateWorkflow');
+    expect(await app.save()).toBe(false);
+    expect(onBeforeSave).toHaveBeenCalledOnce();
+    expect(write).not.toHaveBeenCalled();
+    app.destroy();
+  });
+
+  it('reports a failed save to onSaveError and onApiError', async () => {
+    const onSaveError = vi.fn().mockResolvedValue(undefined);
+    const onApiError = vi.fn().mockReturnValue(true);
+    const app = await mountApp({ eventHandlers: { onSaveError, onApiError } });
+    vi.mocked(fetch).mockResolvedValue(new Response('{}', { status: 404 }));
+    vi.spyOn(app.instance.api.client, 'updateWorkflow').mockRejectedValue(new Error('down'));
+    await expect(app.save()).rejects.toThrow('down');
+    expect(onSaveError).toHaveBeenCalledOnce();
+    expect(onApiError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), 'save');
+    app.destroy();
+  });
 });

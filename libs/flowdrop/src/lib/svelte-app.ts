@@ -1173,10 +1173,13 @@ export async function mountFlowDropApp(
     globalSaveWorkflow({
       instance: fd,
       ...heard,
-      // The outcome of the save reaches the host from here too, as from the Save button.
+      // The same handlers as for the Save button.
       eventHandlers: {
+        onBeforeSave: eventHandlers?.onBeforeSave,
         onAfterSave: eventHandlers?.onAfterSave,
         onSavedAsCopy: eventHandlers?.onSavedAsCopy,
+        onSaveError: eventHandlers?.onSaveError,
+        onApiError: eventHandlers?.onApiError,
         onWorkflowLoad: eventHandlers?.onWorkflowLoad
       },
       onDiscardDraft: () => state.draftManager?.markAsSaved(),
