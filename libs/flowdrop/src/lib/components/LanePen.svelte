@@ -1,8 +1,9 @@
 <!--
   @component
   Drawing a new set of lanes, while the Lanes tool is picked: press, drag a box
-  and let go. The box is on the grid, and the cards that would join are lit. A
-  box over another set is refused; one too small starts over. Esc cancels.
+  and let go, or click one corner and then the other. The box is on the grid, and
+  the cards that would join are lit. A box over another set is refused; one too
+  small starts over. Esc cancels.
 
   From the keyboard it takes the focus with a cursor in the middle of the
   canvas: arrows move it, Enter or Space places a corner, then arrows size the
@@ -47,8 +48,12 @@
   /** The first corner, once placed, and the other one. */
   let start = $state.raw<Point | null>(null);
   let end = $state.raw<Point | null>(null);
-  /** The pointer that is down. */
-  let press: number | null = null;
+  /** The pointer that is down, and where on screen it went down. */
+  let press: { id: number; x: number; y: number; dragged: boolean } | null = null;
+  /** The first corner was placed by a click: the box follows the pointer. */
+  let clicked = $state(false);
+  /** Screen px a press must travel to be a drag. */
+  const DRAG_FROM = 4;
   /** Where the pointer is over the canvas, for the hint. */
   let pointer = $state.raw<Point | null>(null);
   /** Where the keyboard's cursor is before a corner is placed. */
@@ -88,6 +93,7 @@
 
   function reset(): void {
     press = null;
+    clicked = false;
     start = end = null;
   }
 
@@ -121,19 +127,32 @@
     if (press !== null) return reset();
     if (!event.isPrimary || event.button !== 0) return;
     (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
-    press = event.pointerId;
-    start = at(event);
-    end = null;
+    const { pointerId: id, clientX: x, clientY: y } = event;
+    press = { id, x, y, dragged: false };
+    if (clicked) end = at(event);
+    else {
+      start = at(event);
+      end = null;
+    }
   }
 
   function onpointermove(event: PointerEvent): void {
     pointer = { x: event.clientX, y: event.clientY };
-    if (event.pointerId === press) end = at(event);
+    if (press && event.pointerId === press.id) {
+      const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y);
+      if (moved > DRAG_FROM) press.dragged = true;
+      end = at(event);
+    } else if (!press && clicked) end = at(event);
   }
 
   function onpointerup(event: PointerEvent): void {
-    if (event.pointerId !== press || !start) return;
-    finish(penBox(start, at(event)));
+    if (!press || event.pointerId !== press.id || !start) return;
+    if (clicked || press.dragged) return finish(penBox(start, at(event)));
+    // A click: the other corner is the next one.
+    press = null;
+    end = null;
+    clicked = true;
+    say(msg.penSecond);
   }
 
   /** An arrow moves the cursor, or sizes the box once a corner is placed. */
@@ -207,7 +226,8 @@
       return { ...flowToScreenPosition(spot), text: keys };
     }
     if (!pointer) return null;
-    const text = refused ? msg.overlap : start ? msg.penRelease : msg.penStart;
+    const going = clicked ? msg.penSecond : msg.penRelease;
+    const text = refused ? msg.overlap : start ? going : msg.penStart;
     return { ...pointer, text };
   });
 </script>

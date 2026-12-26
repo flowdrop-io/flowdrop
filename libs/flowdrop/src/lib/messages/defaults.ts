@@ -492,8 +492,9 @@ export const defaultMessages = {
     saidOut: 'Out of the lanes.',
     // Drawing lanes with the toolbox, by pointer or keys.
     penLabel: 'Draw lanes',
-    penStart: 'Press and drag around the steps',
+    penStart: 'Drag around the steps, or click two corners',
     penRelease: 'Let go to finish',
+    penSecond: 'Click the other corner',
     penKeys: 'Arrows move. Enter or Space places a corner. Esc cancels.',
     penSizing: 'Arrows size it. Shift takes bigger steps. Enter finishes. Esc cancels.',
     saidSize: (p: { width: number; height: number; count: number }) =>
@@ -522,6 +523,9 @@ export const defaultMessages = {
     addBelow: 'Add lane below',
     moveUp: 'Move up',
     moveDown: 'Move down',
+    taller: 'Taller',
+    longer: 'Longer',
+    shorter: 'Shorter',
     removeLane: 'Remove lane',
     removeAll: 'Remove all lanes',
     removeSet: 'Remove lanes',

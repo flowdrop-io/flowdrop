@@ -464,6 +464,7 @@
       class:fd-bus__name--selected={edit?.selected}
       style:left="{drawn.spot[0]}px"
       style:top="{drawn.spot[1]}px"
+      style:--fd-bus-target="{24 / flow.viewport.zoom}px"
       role={edit ? 'button' : 'group'}
       tabindex="0"
       aria-haspopup={edit ? 'menu' : undefined}
@@ -478,9 +479,11 @@
   {/if}
   <span id={describedBy} hidden>{description}</span>
 
+  <!-- Line names and counts are in the bus's description: not read a second time. -->
   {#each lineNames as name (name.for)}
     <div
       class="fd-bus__line-name"
+      aria-hidden="true"
       style:left="{name.at[0]}px"
       style:top="{name.at[1]}px"
       data-testid="bus-line-name"
@@ -492,7 +495,12 @@
 
   {#each wires as wire (wire.end.key)}
     {#if wire.end.kind === 'plug' && onlines}
-      <div class="fd-bus__lines" style:left="{wire.port[0]}px" style:top="{wire.port[1]}px">
+      <div
+        class="fd-bus__lines"
+        style:left="{wire.port[0]}px"
+        style:top="{wire.port[1]}px"
+        style:--fd-bus-target="{24 / flow.viewport.zoom}px"
+      >
         <Button
           size="sm"
           class="nodrag nopan"
@@ -518,6 +526,7 @@
     {:else if wire.end.kind === 'plug'}
       <div
         class="fd-bus__count"
+        aria-hidden="true"
         style:left="{wire.port[0]}px"
         style:top="{wire.port[1]}px"
         data-testid="bus-count"
@@ -921,6 +930,31 @@
     cursor: pointer;
     touch-action: none;
     user-select: none;
+  }
+
+  /* At least 24 px on screen to press at, however far out the view is; unseen. */
+  .fd-bus__name--button::after,
+  .fd-bus__lines :global(button)::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    width: max(100%, var(--fd-bus-target));
+    height: max(100%, var(--fd-bus-target));
+    transform: translateX(-50%);
+  }
+
+  .fd-bus__name--button::after {
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  /* Downwards only: the cable runs above it. */
+  .fd-bus__lines :global(button) {
+    position: relative;
+  }
+
+  .fd-bus__lines :global(button)::after {
+    top: 0;
   }
 
   .fd-bus__name--selected {

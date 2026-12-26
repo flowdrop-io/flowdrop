@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Without `onSavedAsCopy`, the editor carries the warnings across the page load to the copy (`sessionStorage`,
     five minutes, needs the copy's `id`) and shows the notice once when the copy has loaded.
   - The default `save` tool of a mount (WebMCP and the chat panel) answers with them in `data.warnings`.
+- Drawn lanes and the bus without a drag or sight: lanes can be drawn with two clicks, their menus size them
+  ("Taller", "Shorter", "Longer"), each menu is named after what it is for, names are read once, the bus name and
+  its lines button take a press over at least 24 px, and far out a focused lane still shows its name.
 - **Drawn bus.** A path on the canvas that carries many wires. Drop an output on it to start a line, drop an
   input on it to take a line, plug it into a node with dynamic inputs to give the node one input per line.
   It is a drawing: the workflow holds only ordinary port-to-port edges, so nothing changes for an engine that
@@ -132,6 +135,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In high contrast mode cards have a visible edge.
+- The wordmark's name is on the image itself, not on a plain element inside it.
 - The arrow keys on selected cards are an edit now: the move is saved, marked as unsaved and can be undone. It
   only changed the canvas before. In Test mode the arrow keys move no card. This holds with the focus on
   something inside a card too, and each move is said to screen readers.

@@ -45,6 +45,8 @@
     entries: CanvasMenuEntry[];
     /** A heading that also names the menu, for a menu that asks something. */
     title?: string;
+    /** What the menu is for, as its name, when there is no heading to give one. */
+    label?: string;
     /** Left edge of the menu, in viewport (client) px. */
     x: number;
     /** Top edge of the menu, in viewport (client) px. */
@@ -57,7 +59,7 @@
     anchor?: Element;
   }
 
-  const { entries, title, x, y, onselect, onclose, anchor }: Props = $props();
+  const { entries, title, label, x, y, onselect, onclose, anchor }: Props = $props();
 
   /** The icon column exists only when some entry has an icon. */
   const hasIcons = $derived(
@@ -197,7 +199,7 @@
   class="canvas-context-menu nodrag nopan nowheel"
   role="menu"
   tabindex="-1"
-  aria-label={title ?? m().contextMenu.menuLabel}
+  aria-label={title ?? label ?? m().contextMenu.menuLabel}
   onkeydown={handleKeydown}
   {@attach open}
   {@attach place}

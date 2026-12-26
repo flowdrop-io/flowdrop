@@ -524,7 +524,11 @@ test.describe('the Lanes tool', () => {
     await expect(page.getByText('Lanes cannot overlap').first()).toBeVisible();
     await expect(sets(page)).toHaveCount(2);
     const a = await spot(page, 1300, 100);
-    await page.mouse.click(a.x, a.y);
+    // A short drag: a click without one places a corner.
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(a.x + 8, a.y + 8, { steps: 3 });
+    await page.mouse.up();
     await expect(page.getByText('That was too small').first()).toBeVisible();
     await expect(tool(page)).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');

@@ -625,8 +625,16 @@
     ];
   }
 
+  interface Shown {
+    /** A heading in the menu. */
+    title?: string;
+    /** The menu's name, without a heading. */
+    label?: string;
+    entries: CanvasMenuEntry[];
+  }
+
   /** The title and entries of the open menu. */
-  const shown = $derived.by((): { title?: string; entries: CanvasMenuEntry[] } | null => {
+  const shown = $derived.by((): Shown | null => {
     if (!menu) return null;
     const { id, x, y } = menu;
     if (menu.kind === 'edges') {
@@ -638,7 +646,9 @@
       const end = sceneOf(id)?.ends.find((candidate) => candidate.key === key);
       return end ? { title: wireTitle(end), entries: wireEntries(id, end) } : null;
     }
-    if (menu.kind === 'bus') return { entries: busEntries(id, x, y) };
+    if (menu.kind === 'bus') {
+      return { label: sceneOf(id)?.label || msg.unnamed, entries: busEntries(id, x, y) };
+    }
     const title = msg.wiresTitle({ name: sceneOf(id)?.label || msg.unnamed });
     return { title, entries: wireListEntries(id, x, y, menu.port) };
   });

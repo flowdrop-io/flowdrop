@@ -34,7 +34,9 @@
   import type { Workflow } from '../types/index.js';
   import { busLabel } from '../utils/bus/names.js';
   import type { SizeOf } from '../utils/swimlanes/draft.js';
+  import { LAYOUT_GRID } from '../layout/types.js';
   import {
+    applyLaneAction,
     dragAction,
     previewAction,
     type LaneAction,
@@ -101,7 +103,12 @@
   /** The drag as it would be saved. */
   let preview = $state.raw<(LanePreview & { action: LaneAction }) | null>(null);
   let renaming = $state.raw<{ setId: string; laneId?: string; value: string } | null>(null);
-  let menu = $state.raw<{ x: number; y: number; entries: CanvasMenuEntry[] } | null>(null);
+  let menu = $state.raw<{
+    x: number;
+    y: number;
+    label: string;
+    entries: CanvasMenuEntry[];
+  } | null>(null);
   /** The set under the pointer. */
   let hovered = $state<string | null>(null);
   /** The set a finger or pen last touched. */
@@ -339,12 +346,29 @@
       add: (index: number) => add(setId, index),
       removeAll: () => removeSet(setId)
     };
+    /** One step of size as a menu entry, when it changes anything. */
+    const size = (action: LaneAction) =>
+      applyLaneAction(workflow, action, sizes()) === workflow
+        ? undefined
+        : () => {
+            run(action, sizes());
+            void focusPart(setId, partLane(grab));
+          };
     if (grab.kind !== 'name') {
-      const actions = { ...common, rename: () => rename(setId), tidy: tidy() };
+      const long = (by: number) => size({ kind: 'length', setId, length: set.length + by });
+      const actions = {
+        ...common,
+        rename: () => rename(setId),
+        tidy: tidy(),
+        grow: long(LAYOUT_GRID),
+        shrink: long(-LAYOUT_GRID)
+      };
       return buildSetEntries(set.lanes.length, actions, msg);
     }
     const { laneId } = grab;
     const index = set.lanes.findIndex((lane) => lane.id === laneId);
+    const high = (by: number) =>
+      size({ kind: 'size', setId, laneId, size: set.lanes[index].size + by });
     return buildRowEntries(
       index,
       set.lanes.length,
@@ -352,6 +376,8 @@
         ...common,
         rename: () => rename(setId, laneId),
         tidy: tidy(laneId),
+        grow: high(LAYOUT_GRID),
+        shrink: high(-LAYOUT_GRID),
         remove: () => removeLane(setId, laneId),
         moveTo: (to) => {
           run({ kind: 'order', setId, laneId, index: to }, sizes());
@@ -364,7 +390,7 @@
 
   function openMenu(grab: LaneGrab, x: number, y: number): void {
     renaming = null;
-    menu = { x, y, entries: entriesFor(grab) };
+    menu = { x, y, label: nameOf(grab.setId, partLane(grab)), entries: entriesFor(grab) };
   }
 
   const partLane = (grab: LaneGrab) => ('laneId' in grab ? grab.laneId : undefined);
@@ -659,6 +685,7 @@
   {#key menu}
     <CanvasContextMenu
       entries={menu.entries}
+      label={menu.label}
       x={menu.x}
       y={menu.y}
       onselect={(entry) => {

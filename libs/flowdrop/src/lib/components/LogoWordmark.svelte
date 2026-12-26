@@ -9,7 +9,13 @@
   **Not for** a small square spot; use `Logo`.
 -->
 <div class="flowdrop-logo-wordmark">
-  <svg viewBox="0 0 2500 499.99999" version="1.1" xmlns="http://www.w3.org/2000/svg">
+  <svg
+    viewBox="0 0 2500 499.99999"
+    version="1.1"
+    xmlns="http://www.w3.org/2000/svg"
+    role="img"
+    aria-label="FlowDrop"
+  >
     <g transform="translate(472.2413,571.30469)">
       <g transform="matrix(1.2053353,0,0,1.2053353,-1246.7763,-599.46548)">
         <path
@@ -54,7 +60,7 @@
         />
       </g>
     </g>
-    <g aria-label="FlowDrop" style="font-size:400.327px;fill:var(--logo-text);stroke-width:10.4252">
+    <g style="font-size:400.327px;fill:var(--logo-text);stroke-width:10.4252">
       <path
         d="M 710.85926,99.779646 V 116.59025 H 584.38877 v 92.65381 h 91.48097 v 16.81061 H 584.38877 V 358.97574 H 540.79848 V 99.779646 Z"
         style="fill:var(--logo-text)"

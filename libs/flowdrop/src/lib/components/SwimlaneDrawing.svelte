@@ -110,7 +110,12 @@
     class:fd-swimlanes__title--tagged={tagged?.title}
     style:height="{LANE_TITLE}px"
   >
-    <span class="fd-swimlanes__text" class:fd-swimlanes__hidden={edit?.renaming === setId}>
+    <!-- With a button over it that says the same, the text is for the eye only. -->
+    <span
+      class="fd-swimlanes__text"
+      class:fd-swimlanes__hidden={edit?.renaming === setId}
+      aria-hidden={edit ? true : undefined}
+    >
       {title}
     </span>
     {#if edit}
@@ -148,6 +153,7 @@
           class:fd-swimlanes__hidden={edit?.renaming === partKey(setId, lane.id)}
           class:fd-swimlanes__name--tagged={tagged?.lanes.has(lane.id)}
           style:-webkit-line-clamp={lines(lane.size)}
+          aria-hidden={edit ? true : undefined}
         >
           {lane.label}
         </span>
@@ -448,6 +454,32 @@
   :global([data-fd-zoom='glyph']) .fd-swimlanes__name,
   :global([data-fd-zoom='map']) .fd-swimlanes__name {
     visibility: hidden;
+  }
+
+  /* Far out, what has the keyboard still shows its name, at its size on screen. */
+  :global([data-fd-zoom='glyph'])
+    .fd-swimlanes__lane:has(.fd-swimlanes__part--name:focus-visible)
+    .fd-swimlanes__name,
+  :global([data-fd-zoom='map'])
+    .fd-swimlanes__lane:has(.fd-swimlanes__part--name:focus-visible)
+    .fd-swimlanes__name,
+  :global([data-fd-zoom='glyph'])
+    .fd-swimlanes__title:has(.fd-swimlanes__part--title:focus-visible)
+    .fd-swimlanes__text,
+  :global([data-fd-zoom='map'])
+    .fd-swimlanes__title:has(.fd-swimlanes__part--title:focus-visible)
+    .fd-swimlanes__text {
+    visibility: visible;
+    position: relative;
+    z-index: 1;
+    display: block;
+    flex: none;
+    width: max-content;
+    overflow: visible;
+    background-color: var(--fd-card);
+    border-radius: var(--fd-radius-sm);
+    scale: var(--fd-swimlane-scale);
+    transform-origin: 0 50%;
   }
 
   @media (forced-colors: active) {

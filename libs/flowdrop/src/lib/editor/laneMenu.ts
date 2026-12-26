@@ -67,6 +67,37 @@ export interface LaneRowActions {
   moveTo(index: number): void;
   remove(): void;
   removeAll(): void;
+  /** One step of size, as the arrow keys take it; absent when it would do nothing. */
+  grow?: () => void;
+  shrink?: () => void;
+}
+
+/** The two entries that size a lane or a set, for a pointer that cannot drag. */
+function sizeEntries(
+  axis: 'vertical' | 'horizontal',
+  actions: Pick<LaneRowActions, 'grow' | 'shrink'>,
+  messages: LaneMessages
+): CanvasMenuEntry[] {
+  const [growIcon, shrinkIcon] =
+    axis === 'vertical'
+      ? ['mdi:arrow-expand-vertical', 'mdi:arrow-collapse-vertical']
+      : ['mdi:arrow-expand-horizontal', 'mdi:arrow-collapse-horizontal'];
+  return [
+    {
+      id: 'grow',
+      icon: growIcon,
+      label: axis === 'vertical' ? messages.taller : messages.longer,
+      disabled: !actions.grow,
+      run: () => actions.grow?.()
+    },
+    {
+      id: 'shrink',
+      icon: shrinkIcon,
+      label: messages.shorter,
+      disabled: !actions.shrink,
+      run: () => actions.shrink?.()
+    }
+  ];
 }
 
 function tidyEntry(label: string, tidy: (() => void) | undefined): CanvasMenuEntry {
@@ -120,6 +151,7 @@ export function buildRowEntries(
       disabled: index === count - 1,
       run: () => actions.moveTo(index + 1)
     },
+    ...sizeEntries('vertical', actions, messages),
     { id: 'separator-remove', separator: true },
     {
       id: 'remove',
@@ -143,7 +175,7 @@ export function buildRowEntries(
 /** The menu of a set's title. */
 export function buildSetEntries(
   count: number,
-  actions: Pick<LaneRowActions, 'rename' | 'tidy' | 'add' | 'removeAll'>,
+  actions: Pick<LaneRowActions, 'rename' | 'tidy' | 'add' | 'removeAll' | 'grow' | 'shrink'>,
   messages: LaneMessages = defaultMessages.swimlanes
 ): CanvasMenuEntry[] {
   return [
@@ -160,6 +192,7 @@ export function buildSetEntries(
       label: messages.addLane,
       run: () => actions.add(count)
     },
+    ...sizeEntries('horizontal', actions, messages),
     { id: 'separator-remove', separator: true },
     {
       id: 'remove-all',

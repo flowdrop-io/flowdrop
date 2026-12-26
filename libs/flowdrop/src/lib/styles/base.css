@@ -96,6 +96,36 @@
   outline-offset: var(--fd-ring-offset);
 }
 
+/* High contrast drops the shadows and fills a card is told by, so draw its edge.
+   Focus is on the wrapper, so this ring does not hide the focus one. */
+@media (forced-colors: active) {
+  .svelte-flow__node
+    :is(
+      .flowdrop-workflow-node,
+      .flowdrop-simple-node,
+      .flowdrop-square-node__square,
+      .flowdrop-terminal-node__circle-wrapper,
+      .flowdrop-atom-node__pill,
+      .flowdrop-notes-node,
+      .flowdrop-idea-node__card
+    ) {
+    outline: 1px solid CanvasText;
+  }
+
+  .svelte-flow__node.selected
+    :is(
+      .flowdrop-workflow-node,
+      .flowdrop-simple-node,
+      .flowdrop-square-node__square,
+      .flowdrop-terminal-node__circle-wrapper,
+      .flowdrop-atom-node__pill,
+      .flowdrop-notes-node,
+      .flowdrop-idea-node__card
+    ) {
+    outline: 3px solid Highlight;
+  }
+}
+
 /* Layout utilities */
 .flowdrop-layout {
   display: flex;
