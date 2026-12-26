@@ -70,6 +70,10 @@ describe('bus create', () => {
       ok: false,
       error: expect.stringContaining('metadata.buses cannot be read')
     });
+    expect(run('bus put a.1:one on Data')).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('metadata.buses cannot be read')
+    });
     expect(now().metadata?.buses).toBe(stored);
   });
 
@@ -275,7 +279,8 @@ describe('lists of wires', () => {
   it.each([
     'a.1:one > c.1:in b.1:two>d.1:more',
     'a.1:one -> c.1:in b.1:two → d.1:more',
-    'a.1:one to c.1:in b.1:two to d.1:more'
+    'a.1:one to c.1:in b.1:two to d.1:more',
+    'a.1:one >  c.1:in  b.1:two  to  d.1:more'
   ])('keeps a wire written with spaces whole in "%s"', (list) => {
     const parsed = parseCommand(`bus take ${list} off`);
     expect(parsed.ok && parsed.command).toMatchObject({ type: 'bus_take_off' });

@@ -93,7 +93,7 @@ function unquote(raw: string): string {
 function wireList(raw: string): string[] {
   // A comma, or a space before the next `node:port`, unless it is inside `a:x -> b:y`.
   return raw
-    .split(/,|(?<![>→]|\sto)\s+(?=[^\s,:>→]+:)/i)
+    .split(/,|(?<!(?:[>→]|\sto)\s*)\s+(?=[^\s,:>→]+:)/i)
     .map((wire) => wire.trim())
     .filter(Boolean);
 }

@@ -109,8 +109,15 @@ function findWires(workflow: Workflow, wires: string[]): Checked<WireRef[]> {
   return { ok: true, value: refs };
 }
 
+const cannotRead = () =>
+  fail(
+    'INVALID_ARGUMENT',
+    'What is stored in metadata.buses cannot be read, so it is left as it is.'
+  );
+
 /** The bus with this id, else the one with this name. */
 function findBus(workflow: Workflow, wanted: string): Checked<{ id: string; name: string }> {
+  if (unreadableBuses(workflow)) return no(cannotRead());
   const all = [...readBuses(workflow)].map(([id, { label }]) => ({ id, name: label }));
   const name = wanted.trim().toLowerCase();
   const named = all.filter((bus) => bus.name.toLowerCase() === name);
@@ -241,12 +248,7 @@ export function executeBusCreate(
 ): CommandResult {
   const workflow = context.getWorkflow();
   if (!workflow) return noWorkflow();
-  if (unreadableBuses(workflow)) {
-    return fail(
-      'INVALID_ARGUMENT',
-      'What is stored in metadata.buses cannot be read, so it is left as it is.'
-    );
-  }
+  if (unreadableBuses(workflow)) return cannotRead();
   const refs = findWires(workflow, command.wires);
   if (!refs.ok) return refs.result;
 
