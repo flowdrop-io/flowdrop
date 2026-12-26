@@ -1,5 +1,5 @@
 /**
- * Lane commands: say which steps belong together, and let the editor place
+ * Lane commands: say which nodes belong together, and let the editor place
  * them. Lanes are a drawing: no command here adds or removes a connection.
  * Each is one undo step, and one that changes nothing writes nothing.
  *
@@ -232,7 +232,7 @@ export function laneChanges(before: Workflow, after: Workflow): string {
       ([title, ids]) => `${listCapped(ids)} ${ids.length === 1 ? 'is' : 'are'} now in "${title}".`
     ),
     ...(left.length ? [`No longer in a lane: ${listCapped(left)}.`] : []),
-    ...empty.map(([id, set]) => `The set "${setName(id, set)}" has no steps in it now.`)
+    ...empty.map(([id, set]) => `The set "${setName(id, set)}" has no nodes in it now.`)
   ].join(' ');
 }
 
@@ -320,7 +320,7 @@ export function executeLanesList(context: CommandContext): CommandResult {
   const lanes = describeLanes(workflow);
   const rows = (lanes?.sets ?? []).flatMap((set) => [
     `${set.id} "${set.name}"`,
-    ...set.lanes.map((lane) => `  "${lane.name}": ${lane.nodes.join(', ') || 'no steps'}`)
+    ...set.lanes.map((lane) => `  "${lane.name}": ${lane.nodes.join(', ') || 'no nodes'}`)
   ]);
   if (lanes?.inNoLane.length) rows.push(`In no lane: ${lanes.inNoLane.join(', ')}`);
   return {
@@ -484,7 +484,7 @@ export function executeSetLanes(
       return fail('INVALID_ARGUMENT', `There is no set "${name}". The sets: ${listCapped(names)}.`);
     }
     const next = removeSwimlanes(workflow, { setId });
-    const said = `Removed the lanes of "${setName(setId, old)}". The steps stay where they were.`;
+    const said = `Removed the lanes of "${setName(setId, old)}". The nodes stay where they were.`;
     return done(context, workflow, next, andThen(said, laneChanges(workflow, next)));
   }
 
@@ -525,11 +525,11 @@ export function executeSetLanes(
   const next = commit(workflow, draft);
 
   const title = setName(setId, draft.sets.get(setId)!);
-  const steps = `${listed.length} step${listed.length === 1 ? '' : 's'}`;
+  const count = `${listed.length} node${listed.length === 1 ? '' : 's'}`;
   const said =
     next === workflow
       ? `The lanes of "${title}" are like that already.`
-      : `Set "${title}": ${lanes.map((lane) => lane.label || title).join(', ')}, with ${steps}.`;
+      : `Set "${title}": ${lanes.map((lane) => lane.label || title).join(', ')}, with ${count}.`;
   return done(context, workflow, next, andThen(said, laneChanges(workflow, next)));
 }
 
@@ -573,7 +573,7 @@ export function executeLanesRemove(
     : removeSwimlanes(workflow, { setId });
   const said = describeLanes(next)?.sets.some((set) => set.id === setId)
     ? `Removed lane "${name}".`
-    : `Removed the lanes of "${name}". The steps stay where they were.`;
+    : `Removed the lanes of "${name}". The nodes stay where they were.`;
   return done(context, workflow, next, andThen(said, laneChanges(workflow, next)));
 }
 

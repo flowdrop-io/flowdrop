@@ -41,16 +41,16 @@ test('a set said as a whole is drawn, listed, renamed and removed', async ({ pag
   await openLanes(page);
   const before = await saved(page);
   await say(page, 'lanes set "After sales" with "Post": mail.1; "Returns":');
-  await answer(page, 'Set "After sales": Post, Returns, with 1 step.');
+  await answer(page, 'Set "After sales": Post, Returns, with 1 node.');
   await expect(laneName(page, 'Returns')).toBeVisible();
 
   await say(page, 'lanes rename Returns to Claims');
   await expect(laneName(page, 'Claims')).toBeVisible();
   await say(page, 'lanes');
-  await answer(page, '"Claims": no steps');
+  await answer(page, '"Claims": no nodes');
 
   await say(page, 'lanes remove After sales');
-  await answer(page, 'Removed the lanes of "After sales". The steps stay where they were.');
+  await answer(page, 'Removed the lanes of "After sales". The nodes stay where they were.');
   await expect(laneName(page, 'Claims')).toHaveCount(0);
   expect(wires(await saved(page))).toEqual(wires(before));
 });

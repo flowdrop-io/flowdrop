@@ -184,7 +184,7 @@ describe('set_lanes', () => {
     const view = open(plain());
     const result = view.run({ type: 'set_lanes', name: 'Order', lanes: two });
     expect(said(result)).toBe(
-      'Set "Order": Sales, Warehouse, with 3 steps. a.1, l.1 are now in "Sales". b.1 is now in "Warehouse".'
+      'Set "Order": Sales, Warehouse, with 3 nodes. a.1, l.1 are now in "Sales". b.1 is now in "Warehouse".'
     );
     expectSound(view);
     expect(view.now().edges).toBe(view.start.edges);
@@ -220,7 +220,7 @@ describe('set_lanes', () => {
     });
     expect(said(result)).toContain('No longer in a lane: b.1.');
     expect(said(result)).toContain('l.1 is now in "A".');
-    expect(said(result)).toContain('The set "Other" has no steps in it now.');
+    expect(said(result)).toContain('The set "Other" has no nodes in it now.');
     expectSound(view);
   });
 
@@ -228,7 +228,7 @@ describe('set_lanes', () => {
     const view = open(chat());
     const result = view.run({ type: 'set_lanes', name: 'Chat', lanes: [] });
     expect(said(result)).toBe(
-      'Removed the lanes of "Chat". The steps stay where they were. No longer in a lane: a.1, b.1.'
+      'Removed the lanes of "Chat". The nodes stay where they were. No longer in a lane: a.1, b.1.'
     );
     expect(view.now().metadata?.swimlanes).toBeUndefined();
     expect(view.now().nodes).toBe(view.start.nodes);
@@ -266,6 +266,12 @@ describe('set_lanes', () => {
     expect(view.now()).toBe(view.start);
   });
 
+  it('says that there are no lanes to remove', () => {
+    expect(said(open(plain()).run({ type: 'set_lanes', name: 'No', lanes: [] }))).toBe(
+      'There is no set "No". This workflow has no lanes.'
+    );
+  });
+
   it('refuses a locked editor', () => {
     const view = open(chat());
     view.fd.workflow.setLocked(true);
@@ -294,7 +300,7 @@ describe('move_to_lane', () => {
     const view = open(chat());
     const result = view.run({ type: 'move_to_lane', nodeIds: ['a.1', 'b.1'], lane: null });
     expect(said(result)).toBe(
-      'No longer in a lane: a.1, b.1. The set "Chat" has no steps in it now.'
+      'No longer in a lane: a.1, b.1. The set "Chat" has no nodes in it now.'
     );
     expectSound(view);
   });
@@ -432,7 +438,7 @@ describe('the Console', () => {
     const view = open(chat());
     expect(said(view.say('lanes remove A'))).toBe('Removed lane "A". a.1 is now in "B".');
     expect(said(view.say('lanes remove Chat'))).toBe(
-      'Removed the lanes of "Chat". The steps stay where they were. No longer in a lane: a.1, b.1.'
+      'Removed the lanes of "Chat". The nodes stay where they were. No longer in a lane: a.1, b.1.'
     );
     expect(view.now().edges).toBe(view.start.edges);
   });

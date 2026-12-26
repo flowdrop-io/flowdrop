@@ -263,11 +263,11 @@ export function leavesRoom(
         card.y >= room.top + LANE_PADDING &&
         right <= room.right - LANE_PADDING &&
         bottom <= room.bottom - LANE_PADDING;
-      return inside ? null : 'it would take the card out of its lane';
+      return inside ? null : 'it would take the node out of its lane';
     }
     const onSet = sets.map(setBox).some((box) => {
       return card.x < box.right && box.left < right && card.y < box.bottom && box.top < bottom;
     });
-    return onSet ? 'it would put the card on the lanes' : null;
+    return onSet ? 'it would put the node on the lanes' : null;
   };
 }
