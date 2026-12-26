@@ -4,7 +4,7 @@
  * @module utils/bus/reconcile
  */
 
-import type { Workflow } from '../../types/index.js';
+import type { Workflow, WorkflowNode } from '../../types/index.js';
 import { buildHandleId } from '../handleIds.js';
 import {
   busAttachments,
@@ -22,18 +22,30 @@ import {
 } from './read.js';
 import { addWire, mapWires, patchBus, putBus } from './write.js';
 
-/**
- * A line lives while its source node and port do. A node whose metadata states
- * no outputs is of an unknown type (a backend that cannot resolve it sends only
- * the type id), so its lines stay.
- */
-function lineAlive(workflow: Workflow, handle: string): boolean {
-  const node = outputNode(workflow.nodes, handle);
-  if (!node) return false;
-  if (!Array.isArray(node.data?.metadata?.outputs)) return true;
+function listsOutput(node: WorkflowNode, handle: string): boolean {
   return busPorts(node, 'output').some(
     (port) => buildHandleId(node.id, 'output', port.id) === handle
   );
+}
+
+/**
+ * A line lives while its source node does, and its port as far as that is
+ * known. A node without metadata is of an unknown type (a backend that cannot
+ * resolve it sends only the type id). An empty port list, or a wire from the
+ * port, keeps the line too, unless this change is what took the port away:
+ * saved data must not lose a line on the way in.
+ */
+function lineAlive(workflow: Workflow, handle: string, before: Workflow | null | undefined) {
+  const node = outputNode(workflow.nodes, handle);
+  if (!node) return false;
+  const outputs = node.data?.metadata?.outputs;
+  if (!Array.isArray(outputs) || listsOutput(node, handle)) return true;
+  if (before === undefined) return false;
+  if (outputs.length > 0 && !workflow.edges.some((edge) => edge.sourceHandle === handle)) {
+    return false;
+  }
+  const was = before && outputNode(before.nodes, handle);
+  return !was || !listsOutput(was, handle);
 }
 
 /** A stored entry with only what is gone taken out; the entry itself when nothing is. */
@@ -41,7 +53,8 @@ function reconcileBus(
   workflow: Workflow,
   id: string,
   stored: unknown,
-  wires: ReadonlySet<string | null>
+  wires: ReadonlySet<string | null>,
+  before: Workflow | null | undefined
 ): unknown {
   const bus = readBus(stored);
   if (!bus) return stored;
@@ -49,7 +62,7 @@ function reconcileBus(
 
   const dead = new Set(
     Object.entries(bus.lines)
-      .filter(([, { from }]) => !lineAlive(workflow, from))
+      .filter(([, { from }]) => !lineAlive(workflow, from, before))
       .map(([line]) => line)
   );
   if (dead.size > 0) {
@@ -97,14 +110,17 @@ function reconcileBus(
  * Only `metadata.buses` changes; `nodes` and `edges` stay the same arrays.
  * Returns the workflow itself when there is nothing to drop. A bus that cannot
  * be read is kept as it is.
+ *
+ * `before` is the workflow this change was made from, `null` for one just
+ * loaded. Without it an unlisted port counts as gone.
  */
-export function reconcileBuses(workflow: Workflow): Workflow {
+export function reconcileBuses(workflow: Workflow, before?: Workflow | null): Workflow {
   const entries = Object.entries(storedBuses(workflow));
   if (entries.length === 0) return workflow;
   const wires = new Set(workflow.edges.map(edgeKey));
   let result = workflow;
   for (const [id, stored] of entries) {
-    const next = reconcileBus(result, id, stored, wires);
+    const next = reconcileBus(result, id, stored, wires, before);
     if (next !== stored) result = putBus(result, id, next as Record<string, unknown>);
   }
   return result;

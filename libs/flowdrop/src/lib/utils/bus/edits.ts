@@ -242,7 +242,10 @@ export function takeBusLine(
     : [...workflow.edges, newEdge(source, sourceHandle, target, targetHandle)];
   const next = listNowhere({ ...workflow, edges }, new Set([key]));
   const { stored } = find(next, args.busId)!;
-  return reconcileBuses(putBus(next, args.busId, addWire(stored, args.line, targetHandle)));
+  return reconcileBuses(
+    putBus(next, args.busId, addWire(stored, args.line, targetHandle)),
+    workflow
+  );
 }
 
 /** The two ports of an existing wire, or why it cannot go on a bus. */
@@ -306,7 +309,10 @@ export function putWiresOnBus(
     keys.add(key);
   }
   if (keys.size === 0) return workflow;
-  return reconcileBuses(putBus(listNowhere(workflow, keys, args.busId), args.busId, entry));
+  return reconcileBuses(
+    putBus(listNowhere(workflow, keys, args.busId), args.busId, entry),
+    workflow
+  );
 }
 
 /** Make wires on a bus plain wires again. Their lines stay on the bus. */
@@ -316,7 +322,7 @@ export function takeWiresOffBus(workflow: Workflow, args: { edgeIds: string[] })
     workflow.edges.flatMap((edge) => (wanted.has(edge.id) ? (edgeKey(edge) ?? []) : []))
   );
   const next = listNowhere(workflow, keys);
-  return next === workflow ? workflow : reconcileBuses(next);
+  return next === workflow ? workflow : reconcileBuses(next, workflow);
 }
 
 /**
@@ -373,7 +379,7 @@ export function removeBusLine(workflow: Workflow, args: { busId: string; line: s
   const { stored } = find(plain, args.busId)!;
   const lines = { ...storedLines(stored) };
   delete lines[args.line];
-  return reconcileBuses(putBus(plain, args.busId, patchBus(stored, { lines })));
+  return reconcileBuses(putBus(plain, args.busId, patchBus(stored, { lines })), workflow);
 }
 
 export function checkPlug(
@@ -489,7 +495,7 @@ export function plugBus(
             ...added
           ]
   };
-  return reconcileBuses(putBus(next, args.busId, addPlugInputs(stored, node.id, cable)));
+  return reconcileBuses(putBus(next, args.busId, addPlugInputs(stored, node.id, cable)), workflow);
 }
 
 /** The edges of a node's cable, each with its line. */
@@ -522,7 +528,7 @@ export function leaveOutBusLines(
       .map(({ edge, line }) => [edge, line])
   );
   if (pulled.size === 0) return workflow;
-  return reconcileBuses(dropCables(workflow, pulled));
+  return reconcileBuses(dropCables(workflow, pulled), workflow);
 }
 
 /**

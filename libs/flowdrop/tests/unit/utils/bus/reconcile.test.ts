@@ -95,6 +95,56 @@ describe('reconcileBuses', () => {
     expect(reconcileBuses(kept)).toBe(kept);
   });
 
+  const withOutputs = (document: Workflow, keep: (id: string) => boolean): Workflow => ({
+    ...document,
+    nodes: document.nodes.map((n) => ({
+      ...n,
+      data: {
+        ...n.data,
+        metadata: { ...n.data.metadata, outputs: n.data.metadata.outputs.filter((p) => keep(p.id)) }
+      }
+    }))
+  });
+
+  it('keeps every line, tap and plug of nodes that arrive with empty port lists', () => {
+    const document = full();
+    const unresolved = {
+      ...document,
+      nodes: document.nodes.map((n) => ({
+        ...n,
+        data: { ...n.data, metadata: { ...n.data.metadata, inputs: [], outputs: [] } }
+      }))
+    };
+    expect(reconcileBuses(unresolved, null)).toBe(unresolved);
+    const unwired = reconcileBuses({ ...unresolved, edges: [] }, null);
+    expect(Object.keys(bus(unwired).lines)).toEqual(['title', 'body', 'author']);
+  });
+
+  it('drops the lines of ports a change took away, down to none', () => {
+    const document = { ...full(), edges: [] };
+    const none = withOutputs(document, () => false);
+    expect(reconcileBuses(none, document).metadata.buses!.bus).not.toHaveProperty('lines');
+  });
+
+  it('keeps a wired line of an unlisted port when loading, not when the port is taken away', () => {
+    const document = full();
+    const trimmed = withOutputs(document, (id) => id !== 'title');
+    expect(reconcileBuses(trimmed, null)).toBe(trimmed);
+    // Already unlisted before the change: the change did not take it away.
+    expect(reconcileBuses(trimmed, trimmed)).toBe(trimmed);
+    expect(Object.keys(bus(reconcileBuses(trimmed, document)).lines)).toEqual(['body', 'author']);
+    // Without a wire the line has nothing to hold on to.
+    const unwired = { ...trimmed, edges: [] };
+    expect(Object.keys(bus(reconcileBuses(unwired, null)).lines)).toEqual(['body', 'author']);
+  });
+
+  it('keeps a loaded line of an unlisted port through later bus edits', () => {
+    const trimmed = withOutputs(full(), (id) => id !== 'title');
+    const next = reshapeBus(trimmed, { busId: 'bus', pins: [] });
+    const unplugged = unplugBus(next, { busId: 'bus', nodeId: 'merge.1' });
+    expect(Object.keys(bus(unplugged).lines)).toContain('title');
+  });
+
   it('drops a plug that receives nothing, and its pin', () => {
     const document = full();
     const next = reconciled({

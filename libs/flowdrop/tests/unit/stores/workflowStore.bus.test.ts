@@ -607,3 +607,22 @@ describe('WorkflowStore: drawn buses', () => {
     expect(store().takeWiresOffBus({ edgeIds: ids })).toBe(false);
   });
 });
+
+describe('WorkflowStore: loading buses', () => {
+  it('keeps the lines of nodes that arrive with empty port lists', () => {
+    const fd = createFlowDropInstance();
+    const source = withBus();
+    fd.workflow.initialize({
+      ...source,
+      nodes: source.nodes.map((n) => ({
+        ...n,
+        data: { ...n.data, metadata: { ...n.data.metadata, outputs: [] } }
+      }))
+    });
+    expect(Object.keys(fd.workflow.current!.metadata.buses!.bus.lines!)).toEqual([
+      'title',
+      'body',
+      'author'
+    ]);
+  });
+});

@@ -293,6 +293,8 @@ export class WorkflowStore {
    * one-undo-step-per-field granularity.
    */
   #configEditKey: string | null = null;
+  /** The workflow as it was before the open config edit. */
+  #beforeConfigEdit: Workflow | null = null;
 
   /** Undo/redo engine for this instance (constructor-injected). */
   readonly #history: HistoryService;
@@ -667,9 +669,9 @@ export class WorkflowStore {
    * would otherwise lose its line half-way through. A config edit changes no
    * node id, so the lanes need not wait.
    */
-  #setWorkflow(workflow: Workflow): Workflow {
+  #setWorkflow(workflow: Workflow, before: Workflow | null = this.#workflow): Workflow {
     const next = reconcileSwimlanes(
-      this.#configEditKey === null ? reconcileBuses(workflow) : workflow
+      this.#configEditKey === null ? reconcileBuses(workflow, before) : workflow
     );
     this.#workflow = next;
     return next;
@@ -702,7 +704,7 @@ export class WorkflowStore {
   initialize(workflow: Workflow): void {
     this.#loadGeneration++;
     this.#configEditKey = null;
-    workflow = this.#setWorkflow(normalizeWorkflowMetadata(workflow));
+    workflow = this.#setWorkflow(normalizeWorkflowMetadata(workflow), null);
     // Reset version counters — workflow is "clean" after initialization
     this.#editVersion = 0;
     this.#savedVersion = 0;
@@ -736,7 +738,8 @@ export class WorkflowStore {
     // (the history service already closed the transaction).
     this.#configEditKey = null;
     this.#restoringFromHistory = true;
-    workflow = this.#setWorkflow(normalizeWorkflowMetadata(workflow));
+    // A recorded state was already settled when it was recorded.
+    workflow = this.#setWorkflow(normalizeWorkflowMetadata(workflow), null);
     // As the store holds them, so that they are the same objects later.
     for (const node of this.#workflow?.nodes ?? []) this.#restored.add(node.data);
     // Decide clean/dirty before bumping, so the host sees one flip at most.
@@ -937,6 +940,7 @@ export class WorkflowStore {
         this.#history.startTransaction(this.#workflow, 'Update node config');
       }
       this.#configEditKey = sessionKey;
+      this.#beforeConfigEdit = this.#workflow;
     }
 
     this.#setWorkflow({
@@ -967,7 +971,8 @@ export class WorkflowStore {
     // A session can only be open when a workflow is loaded, so #workflow is
     // non-null here. The buses catch up now that the edit is finished.
     const edited = this.#workflow;
-    if (edited) this.#setWorkflow(edited);
+    if (edited) this.#setWorkflow(edited, this.#beforeConfigEdit);
+    this.#beforeConfigEdit = null;
     if (this.#workflow !== edited) this.#bumpVersion();
     // Commit its final (post-change) state as one undo step.
     if (this.#historyEnabled && this.#workflow) {
