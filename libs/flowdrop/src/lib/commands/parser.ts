@@ -23,7 +23,8 @@ import { consoleRefusal } from './console.js';
 
 type ParserRule = {
   pattern: RegExp;
-  parse: (match: RegExpMatchArray) => Command;
+  /** Null when what the pattern took does not parse after all. */
+  parse: (match: RegExpMatchArray) => Command | null;
 };
 
 /** The `--gap-x <n>` / `--gap-y <n>` flags of a matched flag run (the last of a repeated flag wins). */
@@ -98,15 +99,41 @@ function wireList(raw: string): string[] {
 
 const nodeList = (raw: string): string[] => raw.split(/[\s,]+/).filter(Boolean);
 
-/** A lane or set as typed: each part of `Set / Lane` may be quoted. */
-const laneRef = (raw: string): string => raw.split(' / ').map(unquote).join(' / ');
+/**
+ * A lane or set as typed: each part of `Set / Lane` may be quoted, and a ` / `
+ * inside quotes belongs to the name.
+ */
+function laneRef(raw: string): string {
+  const parts: string[] = [];
+  let quoted = false;
+  let from = 0;
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] === '"') quoted = !quoted;
+    else if (!quoted && raw.startsWith(' / ', i)) {
+      parts.push(raw.slice(from, i));
+      from = i + 3;
+      i += 2;
+    }
+  }
+  parts.push(raw.slice(from));
+  return parts.map(unquote).join(' / ');
+}
 
-/** `"<lane>": node, node; "<lane>": node`, as the pattern of `lanes set` accepts it. */
-function laneList(raw: string): { name: string; nodes: string[] }[] {
-  return [...raw.matchAll(/\s*("[^"]*"|[^:;"]+):([^;]*);?/g)].map((part) => ({
-    name: unquote(part[1]),
-    nodes: nodeList(part[2])
-  }));
+/**
+ * `"<lane>": node, node; "<lane>": node`, or null when it is something else.
+ * One lane at a time: one pattern for all of them backtracks without end on a
+ * mistyped line.
+ */
+function laneList(raw: string): { name: string; nodes: string[] }[] | null {
+  const lanes: { name: string; nodes: string[] }[] = [];
+  let rest = raw.trimStart();
+  do {
+    const part = /^("[^"]*"|[^:;"]+):([^;]*);?/.exec(rest);
+    if (!part) return null;
+    lanes.push({ name: unquote(part[1]), nodes: nodeList(part[2]) });
+    rest = rest.slice(part[0].length).trimStart();
+  } while (rest);
+  return lanes;
 }
 
 /** A free-text value: `"…"` is JSON-unquoted (so `""` is empty), anything else is verbatim. */
@@ -377,23 +404,25 @@ const rules: ParserRule[] = [
   },
   // lanes set "<set>" with "<lane>": <node>, <node>; "<lane>": <node>
   {
-    pattern:
-      /^lanes\s+set\s+("[^"]*"|\S+)\s+with\s+((?:\s*(?:"[^"]*"|[^:;"]+):[^;]*)(?:;\s*(?:"[^"]*"|[^:;"]+):[^;]*)*;?)$/i,
-    parse: (m) => ({ type: 'set_lanes', name: unquote(m[1]), lanes: laneList(m[2]) })
+    pattern: /^lanes\s+set\s+("[^"]*"|\S+)\s+with\s+([\s\S]*)$/i,
+    parse: (m) => {
+      const lanes = laneList(m[2]);
+      return lanes && { type: 'set_lanes', name: unquote(m[1]), lanes };
+    }
   },
   // lanes put <node>[, <node>...] in <lane>
   {
-    pattern: /^lanes\s+put\s+(\S.*?)\s+in\s+(\S.*)$/i,
+    pattern: /^lanes\s+put\s+(\S(?:.*?\S)??)\s+in\s+(\S.*)$/i,
     parse: (m) => ({ type: 'move_to_lane', nodeIds: nodeList(m[1]), lane: laneRef(m[2]) })
   },
   // lanes take <node>[, <node>...] out
   {
-    pattern: /^lanes\s+take\s+(\S.*?)\s+out$/i,
+    pattern: /^lanes\s+take\s+(\S(?:.*?\S)??)\s+out$/i,
     parse: (m) => ({ type: 'move_to_lane', nodeIds: nodeList(m[1]), lane: null })
   },
   // lanes rename <lane or set> to <name>
   {
-    pattern: /^lanes\s+rename\s+(".*?"|\S.*?)\s+to\s+(\S.*)$/i,
+    pattern: /^lanes\s+rename\s+(".*?"|\S(?:.*?\S)??)\s+to\s+(\S.*)$/i,
     parse: (m) => ({ type: 'lanes_rename', target: laneRef(m[1]), name: unquote(m[2]) })
   },
   // lanes remove <lane or set>
@@ -762,8 +791,9 @@ export function parseCommand(input: string): ParseResult {
 
   for (const rule of rules) {
     const match = trimmed.match(rule.pattern);
-    if (match) {
-      return { ok: true, command: rule.parse(match) };
+    const command = match && rule.parse(match);
+    if (command) {
+      return { ok: true, command };
     }
   }
 

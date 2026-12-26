@@ -510,3 +510,51 @@ describe('random commands', () => {
     }
   });
 });
+
+describe('long and quoted lines', () => {
+  const parse = (line: string) => parseCommand(line);
+  const quickly = (line: string) => {
+    const from = performance.now();
+    const result = parse(line);
+    // Linear work: far under this even on a busy machine.
+    expect(performance.now() - from).toBeLessThan(500);
+    return result;
+  };
+  const many = Array.from({ length: 100 }, (_, i) => `lane ${i}: a.${i}`).join('; ');
+
+  it('reads 100 lanes, and refuses a mistyped end at once', () => {
+    const good = quickly(`lanes set "x" with ${many};`);
+    expect(good).toMatchObject({ ok: true, command: { type: 'set_lanes' } });
+    expect(good.ok && good.command.type === 'set_lanes' && good.command.lanes).toHaveLength(100);
+    expect(quickly(`lanes set "x" with ${many}; x`).ok).toBe(false);
+    expect(quickly(`lanes set "x" with ${many};;`).ok).toBe(false);
+    expect(parse('lanes set "x" with ').ok).toBe(false);
+  });
+
+  it('takes long runs of spaces at once', () => {
+    const gap = ' '.repeat(50_000);
+    expect(quickly(`lanes set x with${gap}x`).ok).toBe(false);
+    for (const verb of ['put a', 'take a', 'rename a']) {
+      expect(quickly(`lanes ${verb}${gap}x`).ok).toBe(false);
+    }
+    expect(quickly(`lanes put a${gap}in${gap}b`).ok).toBe(true);
+  });
+
+  it('keeps a slash inside quotes in the name', () => {
+    const ref = (line: string) => {
+      const result = parse(line);
+      return result.ok && 'lane' in result.command ? result.command.lane : null;
+    };
+    expect(ref('lanes put a.1 in "Pick / Pack"')).toBe('Pick / Pack');
+    expect(ref('lanes put a.1 in Order / "Pick / Pack"')).toBe('Order / Pick / Pack');
+    expect(ref('lanes put a.1 in "A / B" / "C"')).toBe('A / B / C');
+  });
+
+  it('moves to a lane whose quoted name has a slash', () => {
+    const view = open(chat());
+    view.run({ type: 'lanes_rename', target: 'B', name: 'Pick / Pack' });
+    const result = parse('lanes put a.1 in "Pick / Pack"');
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(view.run(result.command).ok).toBe(true);
+  });
+});
