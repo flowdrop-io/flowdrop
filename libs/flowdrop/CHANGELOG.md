@@ -62,6 +62,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`layout auto` ends with a Tidy up,** still one undo step, up to 120 nodes and from left to right. It draws
   every bus anew around the nodes, puts nodes without wires in rows under the flow, and lays separate flows out
   one by one. Ports are reordered where that cuts crossings.
+- **Tidy up and `layout auto` take well under a second in most workflows,** where large or tangled ones could take
+  several. They stop improving after a fixed amount of work, so the same workflow always gets the same layout.
 - **Tidy up and `layout auto` count how far a wire runs,** so a node is no longer sent a page down to straighten one
   wire. Tidy up leaves nodes without wires where they are.
 - Graphite's plain data wires are one step darker in light mode, for 3:1 contrast on the canvas.
