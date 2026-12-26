@@ -24,7 +24,7 @@ import {
 } from '../utils/bus/edits.js';
 import { busId, busLabel } from '../utils/bus/names.js';
 import { lineWires, plugReport } from '../utils/bus/offers.js';
-import { busPorts, edgeBus, readBuses, storedBuses } from '../utils/bus/read.js';
+import { busPorts, edgeBus, readBuses, storedBuses, unreadableBuses } from '../utils/bus/read.js';
 import { buildHandleId, extractPortId } from '../utils/handleIds.js';
 import { redrawBuses } from './busPaths.js';
 import {
@@ -241,6 +241,12 @@ export function executeBusCreate(
 ): CommandResult {
   const workflow = context.getWorkflow();
   if (!workflow) return noWorkflow();
+  if (unreadableBuses(workflow)) {
+    return fail(
+      'INVALID_ARGUMENT',
+      'What is stored in metadata.buses cannot be read, so it is left as it is.'
+    );
+  }
   const refs = findWires(workflow, command.wires);
   if (!refs.ok) return refs.result;
 

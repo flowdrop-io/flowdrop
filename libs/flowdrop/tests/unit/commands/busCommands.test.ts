@@ -59,6 +59,20 @@ const wires = () =>
     .sort();
 
 describe('bus create', () => {
+  it('leaves stored buses it cannot read as they are, and says so', () => {
+    open();
+    const stored = 'from a later version';
+    fd.workflow.initialize({
+      ...now(),
+      metadata: { ...now().metadata, buses: stored }
+    } as unknown as Workflow);
+    expect(run('bus create with a.1:one')).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('metadata.buses cannot be read')
+    });
+    expect(now().metadata?.buses).toBe(stored);
+  });
+
   it('draws a bus between the cards with the wires on it, in one undo step', () => {
     open();
     const before = now();
