@@ -36,6 +36,10 @@ describe('splitSaveWarnings', () => {
     expect(warnings).toEqual([]);
   });
 
+  it.each(['7', 7, true, null])('returns an answer that is no workflow as it is: %j', (data) => {
+    expect(splitSaveWarnings(data as never)).toEqual({ workflow: data, warnings: [] });
+  });
+
   it('takes the warnings off the workflow', () => {
     const data = { ...createTestWorkflow({ id: 'wf-1' }), warnings: [{ code: 'c', message: 'M' }] };
 

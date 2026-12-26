@@ -40,7 +40,10 @@ export function splitSaveWarnings(data: Workflow): {
   workflow: Workflow;
   warnings: SaveWarning[];
 } {
-  if (!('warnings' in data)) return { workflow: data, warnings: [] };
+  // Some backends answer with less than the workflow, such as its id.
+  if (typeof data !== 'object' || data === null || !('warnings' in data)) {
+    return { workflow: data, warnings: [] };
+  }
   const { warnings, ...workflow } = data as Workflow & { warnings?: unknown };
   return { workflow, warnings: parseSaveWarnings(warnings) };
 }
