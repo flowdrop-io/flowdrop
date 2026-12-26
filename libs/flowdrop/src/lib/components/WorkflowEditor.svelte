@@ -86,6 +86,9 @@
   import ZoomTier from './ZoomTier.svelte';
   import InterfaceTagLayer, { type InterfaceTagEdit } from './InterfaceTagLayer.svelte';
   import BusLayer from './BusLayer.svelte';
+  import SwimlaneLayer from './SwimlaneLayer.svelte';
+  import { readSwimlanes } from '../utils/swimlanes/read.js';
+  import { swimlanesBox } from '../utils/swimlanes/geometry.js';
   import BusPen from './BusPen.svelte';
   import CanvasToolbox, { type CanvasTool } from './CanvasToolbox.svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -279,6 +282,9 @@
   // For the same reason the corner control has no lock (`showLock`): it made
   // nodes undraggable behind our props.
 
+  /** How far down the toolbar over the canvas reaches, in px. */
+  const TOOLBAR_HEIGHT = 44;
+
   // The canvas tool. 'move' is the canvas as it is without a toolbox.
   let tool = $state<CanvasTool>('move');
   let toolboxRef: CanvasToolbox | undefined = $state();
@@ -290,6 +296,25 @@
   let busesShown = $state(true);
   const hasBuses = $derived(!!fd.workflow.current && readBuses(fd.workflow.current).size > 0);
   const busesDrawn = $derived(busesShown || !hasBuses);
+  const swimlanes = $derived(
+    fd.workflow.current ? [...readSwimlanes(fd.workflow.current).values()] : []
+  );
+
+  /** What a fit keeps in view beside the cards: the lanes, and the buses when drawn. */
+  function drawingBounds(): Array<{ path: ReadonlyArray<[number, number]> }> {
+    const workflow = fd.workflow.current;
+    const buses = workflow && busesDrawn ? [...readBuses(workflow).values()] : [];
+    const lanes = swimlanes.map((set) => {
+      const { left, top, right, bottom } = swimlanesBox(set);
+      return {
+        path: [
+          [left, top],
+          [right, bottom]
+        ] as Array<[number, number]>
+      };
+    });
+    return [...buses, ...lanes];
+  }
 
   function selectTool(next: CanvasTool): void {
     tool = next;
@@ -2163,10 +2188,7 @@
                 fd.workflow.current
                   ? interfaceTagReserve(fd.workflow.current)
                   : new Map<string, { left: number; right: number }>()}
-              extraBounds={() =>
-                fd.workflow.current && busesDrawn
-                  ? [...readBuses(fd.workflow.current).values()]
-                  : []}
+              extraBounds={drawingBounds}
             />
             <ZoomTier />
             <StraightGuides guides={straightGuides} />
@@ -2177,6 +2199,13 @@
               nodes={flowNodes}
             />
             {#if fd.workflow.current}
+              {#if swimlanes.length > 0}
+                <SwimlaneLayer
+                  workflow={fd.workflow.current}
+                  leftInset={() => (toolboxShown ? (toolboxRef?.clearance() ?? 0) : 0)}
+                  topInset={hostEditable ? TOOLBAR_HEIGHT : 0}
+                />
+              {/if}
               {#if busesDrawn}
                 <BusLayer
                   bind:this={busLayer}

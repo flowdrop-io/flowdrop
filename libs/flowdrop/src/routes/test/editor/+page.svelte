@@ -19,6 +19,8 @@
     - ?dangling=1        -> adds a wire between two nodes that do not exist
     - ?workflow=bus      -> a drawn bus: line sources, taps, a merge node plugged in by one
                            cable and a result put back on the bus
+    - ?workflow=swimlanes -> a set of three lanes and a group box; one card is listed on a
+                           lane it does not lie on
     - ?workflow=bus-start -> the same cards with no bus yet, only the two wires out of the
                            merge node; the merge type states a config value for its first plug
     - ?workflow=config   -> the config-form shapes: a Switch-like gateway whose
@@ -1763,6 +1765,54 @@
     }
   };
 
+  // Swimlanes (?workflow=swimlanes): a set of three lanes and a group box. The invoice card
+  // is listed on the Sales lane and lies on the Finance lane.
+  const step = (id: string, position: [number, number], name: string) =>
+    busNode(
+      id,
+      position,
+      busNodeType(id, name, 'mdi:circle-outline', [['in', 'in']], [['out', 'out']])
+    );
+  const swimlanesWorkflow: Workflow = {
+    id: 'test-workflow-swimlanes',
+    name: 'Swimlanes Workflow',
+    nodes: [
+      step('take.1', [160, 80], 'Take order'),
+      step('pick.1', [480, 280], 'Pick items'),
+      step('pack.1', [800, 280], 'Pack parcel'),
+      step('invoice.1', [800, 480], 'Send invoice'),
+      step('mail.1', [160, 760], 'Write to the customer')
+    ],
+    edges: [
+      busEdge('take.1', 'out', 'pick.1', 'in'),
+      busEdge('pick.1', 'out', 'pack.1', 'in'),
+      busEdge('pack.1', 'out', 'invoice.1', 'in')
+    ],
+    metadata: {
+      schemaVersion: '1.0.0',
+      createdAt: '2024-01-01T00:00:00Z',
+      updatedAt: '2024-01-01T00:00:00Z',
+      swimlanes: {
+        order: {
+          label: 'Order handling',
+          at: [0, 0],
+          length: 1100,
+          lanes: [
+            { id: 'sales', label: 'Sales', size: 200, nodes: ['take.1', 'invoice.1'] },
+            { id: 'warehouse', label: 'Warehouse', size: 200, nodes: ['pick.1', 'pack.1'] },
+            { id: 'finance', label: 'Finance and accounting', size: 200, nodes: [] }
+          ]
+        },
+        notify: {
+          label: 'Notify',
+          at: [0, 700],
+          length: 560,
+          lanes: [{ id: 'all', label: '', size: 200, nodes: ['mail.1'] }]
+        }
+      }
+    }
+  };
+
   // Bus start (?workflow=bus-start): the same cards before the bus is drawn. The merge node
   // states a config value for its first plug, the tags are a list and Read has a trigger.
   const busStartWorkflow: Workflow = {
@@ -1869,6 +1919,7 @@
       }
     },
     bus: busWorkflow,
+    swimlanes: swimlanesWorkflow,
     'bus-start': busStartWorkflow,
     straight: straightWorkflow,
     tangled: tangledWorkflow,

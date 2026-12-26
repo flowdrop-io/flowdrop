@@ -475,6 +475,13 @@ export const defaultMessages = {
   },
 
   // The toolbox on the left edge of the canvas. The names are also the tooltips.
+  swimlanes: {
+    unnamed: 'Lanes',
+    unnamedLane: 'Lane',
+    lane: (p: { name: string; count: number }) =>
+      `${p.name}, ${p.count === 1 ? '1 step' : `${p.count} steps`}`
+  },
+
   toolbox: {
     label: 'Tools',
     move: 'Move view',
