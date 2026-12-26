@@ -399,6 +399,17 @@ describe('random drawings', () => {
     }
   }, 30_000);
 
+  it('one tidy up of many cards, some loose beside the lanes, leaves nothing for a second', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const view = open(besideLanes(seed, 36));
+      view.run(tidy);
+      const once = view.now();
+      view.run(tidy);
+      expect(places(view.now()), `seed ${seed}`).toEqual(places(once));
+      expect(stored(view.now()), `seed ${seed}`).toEqual(stored(once));
+    }
+  }, 30_000);
+
   it('tidy up right after auto layout moves few cards', () => {
     let moved = 0;
     for (let seed = 1; seed <= 100; seed++) {
@@ -427,6 +438,24 @@ function scattered(count: number): Workflow {
   );
   const edges = nodes.slice(1).map((to, i) => wire(nodes[int(i + 1)].id, to.id));
   return wired(nodes, edges, { s: set(lanes, [0, 0], count * 40 + 400) });
+}
+
+/** `count` cards, every third loose left of the three lanes, the others in them, wired at random. */
+function besideLanes(seed: number, count: number): Workflow {
+  let state = seed;
+  const int = (below: number) => (state = (state * 48271) % 2147483647) % below;
+  const lanes = Array.from({ length: 3 }, (_, l) => lane(`l${l}`, 400, []));
+  let inside = 0;
+  const nodes = Array.from({ length: count }, (_, i) => {
+    if (i % 3 === 0) return node(`n${i}`, -600 + int(3) * 240, int(12) * 110);
+    const l = inside % 3;
+    const column = Math.floor(inside++ / 3);
+    lanes[l].nodes.push(`n${i}`);
+    const y = l * 400 + 40 + Math.floor(column / 6) * 130;
+    return node(`n${i}`, 140 + (column % 6) * 260 + int(40), y + int(40));
+  });
+  const edges = nodes.slice(1).map((to, i) => wire(nodes[int(i + 1)].id, to.id));
+  return wired(nodes, edges, { s: set(lanes, [0, 0], 1800) });
 }
 
 function timed(name: string, run: () => unknown): void {

@@ -28,8 +28,10 @@ import type { CommandContext } from './types.js';
 /** Rounds until a tidy finds nothing more, so that a second one changes nothing. */
 const MAX_ROUNDS = 4;
 /**
- * Above this many cards there is one round. A round is a whole Tidy, which
- * settles by itself; another costs as much again and hardly moves a card.
+ * A Tidy of a lane, a set or a selection of more cards than this has one round,
+ * which settles them; another costs as much again and hardly moves a card. A
+ * Tidy of everything may stop halfway after one round, so it runs them all, up
+ * to the limit of cards it takes at all.
  */
 const FEW_CARDS = 30;
 
@@ -197,7 +199,8 @@ export function tidyLaneWorkflow(
 ): LaneResult {
   let next = workflow;
   const steps: LayoutProposal[] = [];
-  const rounds = cardsInScope(workflow, scope) > FEW_CARDS ? 1 : MAX_ROUNDS;
+  const part = !!(scope.only || scope.lanes);
+  const rounds = part && cardsInScope(workflow, scope) > FEW_CARDS ? 1 : MAX_ROUNDS;
   const seen = new Set([JSON.stringify(workflow)]);
   for (let round = 0; round < rounds; round++) {
     const found = tidyRound(next, context, options, scope);
