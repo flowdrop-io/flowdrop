@@ -83,7 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     differ.
 - **Tidy up and `layout auto` keep nodes in their lanes.** Lanes are resized to fit, and what lies below a set
   that got shorter moves up with it. "Tidy this lane" and "Tidy these lanes" arrange only those, and "Tidy node"
-  keeps a node in its lane.
+  keeps a node in its lane. A lane also grows when a swap or new settings make a node in it taller.
 - **Lanes for agents.** New tools `set_lanes` (one set of lanes, described as a whole; the editor places the
   nodes) and `move_to_lane`; `add_node` takes an optional `lane`, and `inspect` takes "lanes". The workflow
   state sent to the Assistant lists the sets, their lanes and node ids, without sizes or places. Commands that
@@ -125,7 +125,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The arrow keys on selected cards are an edit now: the move is saved, marked as unsaved and can be undone. It
-  only changed the canvas before. In Test mode the arrow keys move no card.
+  only changed the canvas before. In Test mode the arrow keys move no card. This holds with the focus on
+  something inside a card too, and each move is said to screen readers.
+- A card drag that the canvas gives up (a second finger, an undo that removes the dragged card) leaves the
+  cards where they are saved.
 - **Tidy up and `layout auto` no longer scatter the cards.** Both count how far a wire runs, so a card is not sent a
   page down to straighten one wire. Loose cards are not taken for the start of the flow: Tidy up leaves them in their
   place, `layout auto` puts them in rows under it. Separate flows are laid out one by one, a note stays beside its
