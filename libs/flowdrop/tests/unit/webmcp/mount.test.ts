@@ -297,4 +297,37 @@ describe('mountFlowDropApp({ webmcp })', () => {
 
     app.destroy();
   });
+
+  it('answers a save with the warnings the backend reported', async () => {
+    const runtime = createFakeModelContext();
+    Object.defineProperty(document, 'modelContext', { value: runtime, configurable: true });
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network'));
+    vi.spyOn(window, 'fetch').mockRejectedValue(new Error('no network'));
+    vi.mocked(globalSaveModule.globalSaveWorkflow).mockClear();
+    vi.mocked(globalSaveModule.globalSaveWorkflow).mockImplementationOnce(async (options) => {
+      options?.onWarnings?.([{ code: 'needs_approval', message: 'Needs an approval.' }]);
+      return true;
+    });
+
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const app = await mountFlowDropApp(el, {
+      workflow,
+      nodes: [textIn],
+      portConfig: DEFAULT_PORT_CONFIG,
+      categories: [],
+      webmcp: { approval: 'auto' },
+      features: { showToasts: false, autoSaveDraft: false },
+      instanceId: `mount-save-warnings-${Math.random().toString(36).slice(2)}`
+    });
+
+    await untilAttached(app);
+    await app.webmcp!.ready;
+
+    const out = await runtime.call('flowdrop_save');
+    expect(out.ok).toBe(true);
+    expect(JSON.stringify(out)).toContain('Needs an approval.');
+
+    app.destroy();
+  });
 });

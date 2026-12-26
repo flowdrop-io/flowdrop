@@ -5,6 +5,8 @@
  * @module types/impact
  */
 
+import type { SaveWarning } from './events.js';
+
 export type ImpactSeverity = 'breaks' | 'changes' | 'info';
 
 /** One thing the save touches. */
@@ -62,6 +64,8 @@ export interface SavedCopy {
   id: string | null;
   /** The editor URL of the copy, when the backend names it. */
   editorUrl: string | null;
+  /** Present only when the backend saved the copy with warnings (`data.warnings`). */
+  warnings?: SaveWarning[];
 }
 
 /** What the person decided in the impact dialog. Internal: nothing public takes or returns it. */

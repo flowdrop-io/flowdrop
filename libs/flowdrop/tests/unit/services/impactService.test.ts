@@ -257,6 +257,17 @@ describe('impactService', () => {
     expect(copy).toEqual({ id: '7', editorUrl: '/admin/flowdrop/7/edit' });
   });
 
+  it('saveAsCopy passes on the warnings the copy was saved with', async () => {
+    const warnings = [{ code: 'needs_approval', message: 'Needs an approval.', url: '/a/1' }];
+    fetchMock.mockResolvedValueOnce(json({ success: true, data: { id: 7, warnings } }));
+    const copy = await saveAsCopy(config, authProvider, '/workflow/wf1/copy', draft);
+    expect(copy.warnings).toEqual(warnings);
+
+    fetchMock.mockResolvedValueOnce(json({ success: true, data: { id: 8, warnings: [] } }));
+    const plain = await saveAsCopy(config, authProvider, '/workflow/wf1/copy', draft);
+    expect(plain).not.toHaveProperty('warnings');
+  });
+
   it('saveAsCopy sends auth to a copy url anywhere on the API origin, as 2.18 did', async () => {
     const based = createEndpointConfig('https://api.example.com/api/flowdrop');
     fetchMock.mockResolvedValueOnce(json({ success: true, data: { id: 'wf2' } }));

@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `locator` and `url`) on create and update. The editor lists them in a warning notice that stays until closed,
   with each `url` as a link that opens in a new tab, and hands them to `onAfterSave` as an optional second
   argument (`{ warnings }`). Backends that send no `warnings` behave as before.
+  - "Save as a copy" reads them from the copy's response too: the same notice, and `copy.warnings` for
+    `onSavedAsCopy`. Following the copy to its editor URL takes the notice with it, so a host that leaves the
+    page should show them there.
+  - The default `save` tool of a mount (WebMCP and the chat panel) answers with them in `data.warnings`.
 - **Drawn bus.** A path on the canvas that carries many wires. Drop an output on it to start a line, drop an
   input on it to take a line, plug it into a node with dynamic inputs to give the node one input per line.
   It is a drawing: the workflow holds only ordinary port-to-port edges, so nothing changes for an engine that

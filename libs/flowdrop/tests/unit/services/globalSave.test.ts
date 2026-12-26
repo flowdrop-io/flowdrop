@@ -356,6 +356,42 @@ describe('globalSaveWorkflow', () => {
         expect(mockClientUpdate).not.toHaveBeenCalled();
       });
 
+      it('shows the warnings of a saved copy before the host takes over', async () => {
+        const warnings = [{ code: 'needs_approval', message: 'Needs an approval.' }];
+        const copy = { id: '9', editorUrl: '/admin/9', warnings };
+        mockCheckImpact.mockResolvedValue({ status: 'ok', report: refusedReport });
+        mockConfirmImpact.mockResolvedValue({ action: 'copied', copy });
+        const onSavedAsCopy = vi.fn(async () => {});
+        const onWarnings = vi.fn();
+
+        await globalSaveWorkflow({ eventHandlers: { onSavedAsCopy }, onWarnings });
+
+        expect(mockShowWarning).toHaveBeenCalledWith({
+          title: 'Saved with warnings',
+          details: ['Needs an approval.']
+        });
+        expect(mockShowWarning.mock.invocationCallOrder[0]).toBeLessThan(
+          onSavedAsCopy.mock.invocationCallOrder[0]
+        );
+        expect(onWarnings).toHaveBeenCalledWith(warnings);
+        expect(onSavedAsCopy).toHaveBeenCalledWith(copy, expect.objectContaining({ id: 'wf-1' }));
+      });
+
+      it('shows no toast for a copy when toasts are off, and still tells the host', async () => {
+        const copy = { id: '9', editorUrl: null, warnings: [{ code: 'c', message: 'M' }] };
+        mockCheckImpact.mockResolvedValue({ status: 'ok', report: refusedReport });
+        mockConfirmImpact.mockResolvedValue({ action: 'copied', copy });
+        const onSavedAsCopy = vi.fn(async () => {});
+
+        await globalSaveWorkflow({
+          features: { showToasts: false },
+          eventHandlers: { onSavedAsCopy }
+        });
+
+        expect(mockShowWarning).not.toHaveBeenCalled();
+        expect(onSavedAsCopy).toHaveBeenCalledWith(copy, expect.anything());
+      });
+
       it('follows the copy editor url when the host has no handler', async () => {
         const assign = vi.fn();
         vi.stubGlobal('window', { ...globalThis.window, location: { assign } });
@@ -803,6 +839,15 @@ describe('globalSaveWorkflow', () => {
         'Step "Save" needs an approval.',
         'A second notice.'
       ]);
+    });
+
+    it('tells the caller through onWarnings', async () => {
+      answerWith({ warnings });
+      const onWarnings = vi.fn();
+
+      await globalSaveWorkflow({ onWarnings });
+
+      expect(onWarnings.mock.calls[0][0]).toHaveLength(2);
     });
 
     it('shows no toast when toasts are off, and still tells the host', async () => {

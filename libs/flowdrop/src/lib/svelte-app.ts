@@ -21,7 +21,7 @@ import type { EndpointConfig } from './config/endpoints.js';
 import type { AuthProvider } from './types/auth.js';
 import type { EditorPlaygroundConfig } from './types/playground.js';
 import type { EditorLock } from './types/lock.js';
-import type { FlowDropEventHandlers, FlowDropFeatures } from './types/events.js';
+import type { FlowDropEventHandlers, FlowDropFeatures, SaveWarning } from './types/events.js';
 import type { FlowDropTheme, FlowDropThemeName } from './types/theme.js';
 import type { WorkflowFormatAdapter } from './registry/workflowFormatRegistry.js';
 import { DEFAULT_PORT_CONFIG } from './config/defaultPortConfig.js';
@@ -1160,13 +1160,16 @@ export async function mountFlowDropApp(
   }
 
   /**
-   * The mount's Save (`app.save()`, the default WebMCP `onSave`). `onRefused` hears
-   * when the backend refused it because things use the workflow.
+   * The mount's Save (`app.save()`, the default WebMCP `onSave`). `heard.onRefused`
+   * hears when the backend refused it because things use the workflow,
+   * `heard.onWarnings` what the backend reported about what it did write.
    */
-  const saveFromMount = (onRefused?: GlobalSaveOptions['onRefused']): Promise<boolean> =>
+  const saveFromMount = (
+    heard: Pick<GlobalSaveOptions, 'onRefused' | 'onWarnings'> = {}
+  ): Promise<boolean> =>
     globalSaveWorkflow({
       instance: fd,
-      onRefused,
+      ...heard,
       // The refused-save answers reach the host from here too, as from the Save button.
       eventHandlers: {
         onSavedAsCopy: eventHandlers?.onSavedAsCopy,
@@ -1309,13 +1312,22 @@ export async function mountFlowDropApp(
   // persist and run the same way.
   const defaultOnSave: NonNullable<WebMCPMountOptions['onSave']> = async () => {
     // The dialog answers through the callback, before the save resolves.
-    const heard: { refused?: SaveRefusalOutcome } = {};
-    if (await saveFromMount((outcome) => (heard.refused = outcome))) return undefined;
+    const heard: { refused?: SaveRefusalOutcome; warnings?: SaveWarning[] } = {};
+    const saved = await saveFromMount({
+      onRefused: (outcome) => (heard.refused = outcome),
+      onWarnings: (warnings) => (heard.warnings = warnings)
+    });
+    const data = heard.warnings && { warnings: heard.warnings };
+    if (saved) {
+      return data ? { ok: true, message: 'Workflow saved with warnings', data } : undefined;
+    }
     if (heard.refused) {
       return {
         ok: false,
         code: 'WORKFLOW_IN_USE_BREAKING',
-        message: SAVE_REFUSED_MESSAGES[heard.refused]
+        message: SAVE_REFUSED_MESSAGES[heard.refused],
+        // Only a copy can have warnings here.
+        ...(data && { data })
       };
     }
     return {

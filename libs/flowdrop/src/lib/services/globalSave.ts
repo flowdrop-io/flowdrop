@@ -96,6 +96,12 @@ export interface GlobalSaveOptions {
    * loaded) or `kept` (they kept editing). The save itself resolves `false`.
    */
   onRefused?: (outcome: SaveRefusalOutcome) => void;
+  /**
+   * Called when the backend wrote the workflow, or the copy made instead of a
+   * refused save, and reported warnings. A copy's warnings are heard before
+   * `onSavedAsCopy` and before the editor follows the copy.
+   */
+  onWarnings?: (warnings: SaveWarning[]) => void;
 }
 
 /** What the person did about a refused save. */
@@ -460,6 +466,8 @@ async function runSave(fd: FlowDropInstance, options: GlobalSaveOptions): Promis
     // stamp rather than the one this save just superseded.
     fd.workflow.acknowledgeServer({ revision: savedWorkflow.revision, can: savedWorkflow.can });
 
+    if (warnings.length > 0) options.onWarnings?.(warnings);
+
     // Mark dirty state as clean
     if (onMarkAsSaved) {
       onMarkAsSaved(savedVersion);
@@ -628,6 +636,12 @@ async function afterSavedAsCopy(
   showToasts: boolean
 ): Promise<void> {
   try {
+    const warnings = copy.warnings ?? [];
+    if (warnings.length > 0) {
+      options.onWarnings?.(warnings);
+      // Shown first: a host or the editor may leave the page next.
+      if (showToasts) showSaveWarnings(fd, warnings);
+    }
     const handler = options.eventHandlers?.onSavedAsCopy;
     if (handler) {
       await handler(copy, draft);

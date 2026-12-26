@@ -22,6 +22,7 @@ import type {
 } from '../types/impact.js';
 import { resolveRequestUrl, safeLinkUrl } from '../utils/links.js';
 import type { Workflow } from '../types/index.js';
+import { parseSaveWarnings } from '../utils/saveWarnings.js';
 
 export type ImpactResult =
   | { status: 'ok'; report: ImpactReport }
@@ -177,7 +178,7 @@ function apiOrigin(baseUrl: string): string | undefined {
  * named (a path on this site, or a full URL on this site's or the API's
  * origin). Throws with the backend's
  * reason when it refuses. The answer names the copy as `{ data: { id,
- * editorUrl } }`; either may be missing.
+ * editorUrl, warnings } }`; any may be missing.
  */
 export async function saveAsCopy(
   config: EndpointConfig,
@@ -211,7 +212,9 @@ export async function saveAsCopy(
   const data = body?.data ?? {};
   const editorUrl = data.editorUrl ?? data.editor_url;
   const id = data.id;
+  const warnings = parseSaveWarnings(data.warnings);
   return {
+    ...(warnings.length > 0 ? { warnings } : {}),
     id: typeof id === 'string' || typeof id === 'number' ? String(id) : null,
     editorUrl: typeof editorUrl === 'string' ? safeLinkUrl(editorUrl) : null
   };
