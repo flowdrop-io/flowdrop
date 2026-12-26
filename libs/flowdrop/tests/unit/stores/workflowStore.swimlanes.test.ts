@@ -411,3 +411,29 @@ describe('WorkflowStore: two nodes that grew', () => {
     expect(size()).toBeGreaterThanOrEqual(320);
   });
 });
+
+describe('WorkflowStore: what growing lanes reports', () => {
+  function grow(second: number) {
+    const fd = createFlowDropInstance({ id: `grown-report-${second}` });
+    fd.workflow.initialize(
+      workflow([node('a', 140, 60), node('b', 140, second)], {
+        s: set([lane('l1', 200, ['a']), lane('l2', 200, second > 200 ? ['b'] : [])])
+      })
+    );
+    const onChange = vi.fn();
+    fd.workflow.setOnWorkflowChange(onChange);
+    expect(
+      fd.workflow.growSwimlanes({ nodeIds: ['a'], sizeOf: () => ({ width: 200, height: 300 }) })
+    ).toBe(true);
+    return onChange.mock.calls.map((call) => call[1]);
+  }
+
+  it('is metadata when only a lane grew', () => {
+    // `b` is loose, beside the set and above where it would be pushed.
+    expect(grow(-500)).toEqual(['metadata']);
+  });
+
+  it('is a node move when a card in the lane below moved down', () => {
+    expect(grow(260)).toEqual(['node_move']);
+  });
+});

@@ -1372,9 +1372,8 @@ export class WorkflowStore {
     if (this.#historyEnabled) this.#growInHistory(current, args);
     const next = cards.growLanes(current, args);
     if (next === current) return false;
-    this.#setWorkflow({ ...next, metadata: buildMetadata(next.metadata) });
-    this.#bumpVersion();
-    this.#notifyWorkflowChange('node_move');
+    // Says `metadata` when only a lane grew.
+    this.#putDrawing(next, 'node_move');
     return true;
   }
 
