@@ -201,5 +201,8 @@ describe('growLanes', () => {
     const before = chat();
     expect(growLanes(before, { nodeIds: ['a1'], sizeOf })).toBe(before);
     expect(growLanes(before, { nodeIds: ['l1'], sizeOf: tall })).toBe(before);
+    // A new card that no lane lists yet stays where it was put.
+    const added = { ...before, nodes: [...before.nodes, node('new', 400, 60)] };
+    expect(growLanes(added, { nodeIds: ['new'], sizeOf })).toBe(added);
   });
 });
