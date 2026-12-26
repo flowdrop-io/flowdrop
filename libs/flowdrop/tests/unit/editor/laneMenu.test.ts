@@ -60,6 +60,16 @@ describe('the menus of a lane and of a set', () => {
     return entry;
   };
 
+  it('offers to tidy the lane or the set, and not without cards', () => {
+    const tidy = vi.fn();
+    const lanes = buildRowEntries(0, 1, { ...row(), tidy });
+    expect(choose(lanes, 'tidy')).toMatchObject({ label: 'Tidy this lane', disabled: false });
+    const sets = buildSetEntries(1, { ...row(), tidy });
+    expect(choose(sets, 'tidy')).toMatchObject({ label: 'Tidy these lanes' });
+    expect(tidy).toHaveBeenCalledTimes(2);
+    expect(choose(buildRowEntries(0, 1, row()), 'tidy')).toMatchObject({ disabled: true });
+  });
+
   it('adds beside the lane and moves it', () => {
     const calls = row();
     const entries = buildRowEntries(1, 3, calls);

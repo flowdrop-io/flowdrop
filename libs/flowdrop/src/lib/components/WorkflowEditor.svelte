@@ -1497,14 +1497,21 @@
    * Tidy the whole graph, or these nodes only (`layout beautify`): one undo step, or "already
    * tidy" and nothing moves.
    */
-  function tidyLayout(nodeIds: readonly string[] = tidyGroup): void {
+  function tidyLayout(
+    nodeIds: readonly string[] = tidyGroup,
+    lanes?: { setId: string; laneId?: string }
+  ): void {
     if (!canvasEditable) return;
     const context = layoutContext();
     if (!context || flowNodes.length === 0) return;
     const msgs = getMsgs().tidy;
     const from = positionsOf(flowNodes);
     const result = executeCommand(
-      { type: 'beautify_layout', ...(nodeIds.length ? { nodeIds: [...nodeIds] } : {}) },
+      {
+        type: 'beautify_layout',
+        ...(nodeIds.length ? { nodeIds: [...nodeIds] } : {}),
+        ...(lanes && { lanes })
+      },
       context
     );
     // A refusal (too many nodes) is not "already tidy": say what it is.
@@ -2482,6 +2489,7 @@
                   tool !== 'lanes'}
                 grips={tool === 'move'}
                 onshow={showLanes}
+                ontidy={(lanes) => tidyLayout([], lanes)}
               />
               {#if laneDrag}
                 <SwimlaneDrop

@@ -60,11 +60,23 @@ export function buildLaneEntries(
 
 export interface LaneRowActions {
   rename(): void;
+  /** Tidy up the cards of the lane, or of all lanes of the set; absent without cards. */
+  tidy?: () => void;
   /** A new lane at this place among the others. */
   add(index: number): void;
   moveTo(index: number): void;
   remove(): void;
   removeAll(): void;
+}
+
+function tidyEntry(label: string, tidy: (() => void) | undefined): CanvasMenuEntry {
+  return {
+    id: 'tidy',
+    icon: 'mdi:broom',
+    label,
+    disabled: !tidy,
+    run: () => tidy?.()
+  };
 }
 
 /** The menu of a lane, `index` of `count` in its set. */
@@ -81,6 +93,7 @@ export function buildRowEntries(
       label: messages.rename,
       run: () => actions.rename()
     },
+    tidyEntry(messages.tidyLane, actions.tidy),
     {
       id: 'add-above',
       icon: 'mdi:table-row-plus-before',
@@ -130,7 +143,7 @@ export function buildRowEntries(
 /** The menu of a set's title. */
 export function buildSetEntries(
   count: number,
-  actions: Pick<LaneRowActions, 'rename' | 'add' | 'removeAll'>,
+  actions: Pick<LaneRowActions, 'rename' | 'tidy' | 'add' | 'removeAll'>,
   messages: LaneMessages = defaultMessages.swimlanes
 ): CanvasMenuEntry[] {
   return [
@@ -140,6 +153,7 @@ export function buildSetEntries(
       label: messages.rename,
       run: () => actions.rename()
     },
+    tidyEntry(messages.tidyLanes, actions.tidy),
     {
       id: 'add',
       icon: 'mdi:table-row-plus-after',

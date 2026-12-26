@@ -62,9 +62,19 @@
     grips?: boolean;
     /** Put the cards on the canvas where this workflow has them. */
     onshow?: (workflow: Workflow) => void;
+    /** Tidy up the cards of one lane, or of all lanes of the set. */
+    ontidy?: (lanes: { setId: string; laneId?: string }) => void;
   }
 
-  const { workflow, leftInset, toolbar, editable = false, grips = true, onshow }: Props = $props();
+  const {
+    workflow,
+    leftInset,
+    toolbar,
+    editable = false,
+    grips = true,
+    onshow,
+    ontidy
+  }: Props = $props();
 
   const fd = getInstance();
   const flow = useStore();
@@ -260,12 +270,17 @@
     const { setId } = grab;
     const set = setOf(setId);
     if (!set) return [];
+    const cards = (laneId?: string) =>
+      set.lanes.some((lane) => (!laneId || lane.id === laneId) && lane.nodes.length > 0);
+    const tidy = (laneId?: string) =>
+      ontidy && cards(laneId) ? () => ontidy({ setId, laneId }) : undefined;
     const common = {
       add: (index: number) => add(setId, index),
       removeAll: () => removeSet(setId)
     };
     if (grab.kind !== 'name') {
-      return buildSetEntries(set.lanes.length, { ...common, rename: () => rename(setId) }, msg);
+      const actions = { ...common, rename: () => rename(setId), tidy: tidy() };
+      return buildSetEntries(set.lanes.length, actions, msg);
     }
     const { laneId } = grab;
     const index = set.lanes.findIndex((lane) => lane.id === laneId);
@@ -275,6 +290,7 @@
       {
         ...common,
         rename: () => rename(setId, laneId),
+        tidy: tidy(laneId),
         remove: () => removeLane(setId, laneId),
         moveTo: (to) => {
           run({ kind: 'order', setId, laneId, index: to }, sizes());
