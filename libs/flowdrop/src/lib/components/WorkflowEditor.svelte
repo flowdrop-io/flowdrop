@@ -702,6 +702,8 @@
 
   /** A card drag began and no drop was told yet. */
   let dragRunning = false;
+  /** What xyflow last moved the cards by. */
+  let lastDragEvent: MouseEvent | TouchEvent | null = null;
 
   /**
    * xyflow gives up a drag without saying so (a second finger, a dragged card
@@ -782,8 +784,13 @@
     nodes: WorkflowNodeType[];
     event: MouseEvent | TouchEvent;
   }): void {
-    // After a drag it gave up, xyflow may not tell the start of the next one.
-    if (!dragRunning) handleNodeDragStart(drag);
+    if (!dragRunning) {
+      // A drag it gave up, xyflow goes on panning for, with the same event.
+      if (drag.event === lastDragEvent) return showPositions(fd.workflow.current);
+      // And it may not tell the start of the next one.
+      handleNodeDragStart(drag);
+    }
+    lastDragEvent = drag.event;
     const { targetNode, nodes: draggedNodes, event } = drag;
     applyMagnet(draggedNodes, event);
     showLaneDrag(event);

@@ -129,3 +129,33 @@ test('the drag after one that was given up moves the card to its new lane', asyn
     .find((entry) => entry.nodes.includes('take.1'));
   expect(lane?.label).toBe(into);
 });
+
+test('a second finger while the canvas pans by itself leaves no outline', async ({
+  page,
+  context
+}) => {
+  await openLanes(page);
+  const touch = await context.newCDPSession(page);
+  const from = await cardGrip(page, 'take.1');
+  const canvas = await box(page.locator('.svelte-flow'));
+  // At the lower edge the canvas pans for as long as the finger rests there.
+  const edge = { x: from.x, y: canvas.y + canvas.height - 5, id: 0 };
+  const second = { x: from.x + 400, y: from.y + 100, id: 1 };
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: (typeof edge)[]) =>
+    touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+
+  await send('touchStart', { ...edge, y: from.y });
+  for (let step = 1; step <= 6; step++) {
+    await send('touchMove', { ...edge, y: from.y + ((edge.y - from.y) * step) / 6 });
+  }
+  await expect(page.getByTestId('swimlane-from')).toBeVisible();
+  await send('touchStart', edge, second);
+  await send('touchMove', { ...edge, x: edge.x + 2 }, { ...second, y: second.y + 2 });
+  // The second finger goes first, then the one on the card.
+  await send('touchEnd', second);
+  await send('touchEnd');
+  // The canvas still pans; what it says of the drag must not bring it back.
+  await page.waitForTimeout(500);
+
+  await expectNoDragLeft(page);
+});
