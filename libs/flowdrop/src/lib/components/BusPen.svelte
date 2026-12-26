@@ -18,7 +18,7 @@
 <script lang="ts">
   import { useStore, useSvelteFlow, ViewportPortal } from '@xyflow/svelte';
   import { m } from '../messages/index.js';
-  import { isCanvasKey, keepInView } from '../helpers/busDom.js';
+  import { coverCanvas, isCanvasKey, keepInView } from '../helpers/busDom.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
   import { showInfo } from '../services/toastService.js';
   import type { BusPoint } from '../types/index.js';
@@ -221,25 +221,12 @@
     event.stopPropagation();
   }
 
-  /**
-   * The cover goes inside xyflow's zoom element: beside the pane, so no press
-   * reaches the pane or a card, and inside what listens for wheel and pinch.
-   */
   function cover(element: HTMLDivElement): () => void {
-    element.closest('.svelte-flow')?.querySelector('.svelte-flow__zoom')?.append(element);
     surface = element;
-    element.focus({ preventScroll: true });
+    const undo = coverCanvas(element);
     // Focus that came from the keyboard shows the cursor at once.
     if (element.matches(':focus-visible')) cursor = middle();
-    // One finger must not move the view; two go through, to zoom.
-    const keep = (event: TouchEvent) => {
-      if (event.touches.length === 1) event.stopPropagation();
-    };
-    element.addEventListener('touchmove', keep);
-    return () => {
-      element.removeEventListener('touchmove', keep);
-      element.remove();
-    };
+    return undo;
   }
 
   const points = $derived(pen.cursor ? [...pen.points, pen.cursor] : pen.points);

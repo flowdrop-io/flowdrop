@@ -45,6 +45,25 @@ export function focusCanvas(flowRoot: Element | null | undefined): void {
   if (flowRoot) region(flowRoot)?.focus({ preventScroll: true });
 }
 
+/**
+ * Put a drawing surface over the canvas and give it the keyboard. It goes
+ * inside xyflow's zoom element: beside the pane, so no press reaches the pane
+ * or a card, and inside what listens for wheel and pinch. Returns the undoing.
+ */
+export function coverCanvas(element: HTMLElement): () => void {
+  element.closest('.svelte-flow')?.querySelector('.svelte-flow__zoom')?.append(element);
+  element.focus({ preventScroll: true });
+  // One finger must not move the view; two go through, to zoom.
+  const keep = (event: TouchEvent) => {
+    if (event.touches.length === 1) event.stopPropagation();
+  };
+  element.addEventListener('touchmove', keep);
+  return () => {
+    element.removeEventListener('touchmove', keep);
+    element.remove();
+  };
+}
+
 /** Move the view so that a point of the canvas is on screen. */
 export function keepInView(
   flowRoot: HTMLElement | null | undefined,
