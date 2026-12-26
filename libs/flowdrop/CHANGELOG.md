@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `onWorkflowChange` reports a change of a drawing as `metadata`, or as `node_move` when nodes moved with it.
 - A host that replaces the nodes and the edges of a workflow does so in one call (`batchUpdate`). Emptying one
   first also empties the lanes and buses.
+- `app.save()` now calls `onAfterSave`, `onSaveError` and `onApiError`, as documented, and shows no toast with
+  `features.showToasts: false`. Remove what you do yourself after it for lack of these calls, or it runs twice.
 - `layout auto` and Tidy up give other results than in 2.20.0; see Changed.
 
 ### Added
@@ -28,8 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Drawn bus.** A path on the canvas that carries many wires. Drop an output on it to start a line, drop an input
   on it to take a line, or plug it into a node with dynamic inputs to give the node one input per line. It is a
   drawing, saved in `metadata.buses`: the workflow holds only ordinary edges, so nothing changes for an engine
-  that runs it. Deleting a bus, unplugging a node or taking a line off keeps the connections, as plain wires; "Leave out", in the list of a plugged-in node,
-  disconnects one line.
+  that runs it. Deleting a bus, unplugging a node or taking a line off keeps
+  the connections, as plain wires; "Leave out", in the list of a plugged-in node, disconnects one line.
   - Wires that are there already go on with "Put on bus". A button beside the zoom controls shows the plain wires.
   - In the Console: `bus list`, `create`, `put`, `take`, `plug`, `rename` and `delete`.
   - `NodeExtensions.bus.config` holds config values a node type wants set when a bus is first plugged into it.
@@ -39,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Auto layout keep every node in its lane.
   - In the Console: `lanes`, `lanes set`, `put`, `take`, `rename`, `remove` and `tidy`. `add_node` takes a `lane`.
 - Both can be drawn and changed with the keyboard alone, are one undo step per action, are kept in drafts and are
-  compared after a save conflict. Export to Agent Spec leaves them out, without a warning.
+  compared after a save conflict. `clear --all` removes them too. Export to Agent Spec leaves them out, without a warning.
 - **Following a line.** Pointing at a wire lights every wire that leaves the same output, on every bus that
   carries it, and fades the rest. A selected wire keeps its line until Esc. Also read only and in Test mode.
 - **Save warnings.** A backend may accept a save and still report `data.warnings` (`code`, `message`, optional
@@ -78,9 +80,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   control in a node that uses them itself, such as a slider, a list or tabs. For other controls, the class `nokey`
   on an element keeps its keys.
 - **Backspace no longer deletes wires that do not look selected.** A selected wire could stay selected unseen.
-- `beautify_layout` with an empty `nodeIds` is refused. It tidied the whole workflow.
 - `layout auto` puts every node that only feeds others on the left. It started from one of them and moved the
   others past the last column, so their wires ran backwards.
+- **`app.save()` calls `onAfterSave`, `onSaveError` and `onApiError`.** Only the Save button did. `onBeforeSave`
+  stays with the Save button, so a host may hold a save back there and write it with `app.save()` later.
+- `WorkflowAdapter.cloneWorkflow` connects the wires of the copy to the ports of its own nodes. They named the
+  ports of the original.
 - **The save and export helpers keep workflow metadata.** `WorkflowOperationsHelper.saveWorkflow` and
   `exportWorkflow`, `WorkflowAdapter.importWorkflow` and the in-memory `updateWorkflow` of the storage service
   dropped every member but the schema version and the two dates. `updateWorkflow` takes a given `metadata` as the
