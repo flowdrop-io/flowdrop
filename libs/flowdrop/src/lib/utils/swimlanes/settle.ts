@@ -70,8 +70,6 @@ function fitSet(draft: Draft, set: WorkflowSwimlanes, dropped: ReadonlySet<strin
   }
 }
 
-/** The air a set that grows leaves to the ones below it. */
-
 /** Whether two sets share a column with less than `gap` between them. */
 function nearer(
   a: WorkflowSwimlanes | undefined,
