@@ -336,6 +336,7 @@ WorkflowLane:
     size:
       type: number
       minimum: 0
+      exclusiveMinimum: true
       description: Height in canvas pixels, above 0.
     nodes:
       type: array
@@ -369,6 +370,7 @@ WorkflowSwimlanes:
     length:
       type: number
       minimum: 0
+      exclusiveMinimum: true
       description: Width in canvas pixels, above 0.
     lanes:
       type: array

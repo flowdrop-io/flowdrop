@@ -1482,7 +1482,7 @@
         },
         "size": {
           "type": "number",
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "description": "Height in canvas pixels, above 0."
         },
         "nodes": {
@@ -1701,7 +1701,7 @@
         },
         "length": {
           "type": "number",
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "description": "Width in canvas pixels, above 0."
         },
         "lanes": {

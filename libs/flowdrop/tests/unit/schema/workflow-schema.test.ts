@@ -287,6 +287,14 @@ describe('Workflow JSON Schema', () => {
       expect($defs.WorkflowSwimlanes.additionalProperties).toBe(true);
       expect($defs.WorkflowLane.additionalProperties).toBe(true);
     });
+
+    it('takes a size above 0 only, as reading does', () => {
+      const sizes = [$defs.WorkflowLane.properties.size, $defs.WorkflowSwimlanes.properties.length];
+      for (const rule of sizes) {
+        expect(rule).toMatchObject({ exclusiveMinimum: 0 });
+        expect(rule).not.toHaveProperty('minimum');
+      }
+    });
   });
 
   describe('no OpenAPI-only properties', () => {

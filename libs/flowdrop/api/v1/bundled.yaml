@@ -4715,6 +4715,7 @@ components:
         size:
           type: number
           minimum: 0
+          exclusiveMinimum: true
           description: Height in canvas pixels, above 0.
         nodes:
           type: array
@@ -4747,6 +4748,7 @@ components:
         length:
           type: number
           minimum: 0
+          exclusiveMinimum: true
           description: Width in canvas pixels, above 0.
         lanes:
           type: array

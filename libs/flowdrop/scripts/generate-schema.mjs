@@ -121,6 +121,12 @@ function convertSchema(schema, currentFile) {
     }
   }
 
+  // OpenAPI 3.0 `exclusiveMinimum: true` -> JSON Schema: the bound is the value.
+  if (schema.exclusiveMinimum === true) {
+    result.exclusiveMinimum = result.minimum;
+    delete result.minimum;
+  }
+
   // If we have $ref alongside other properties (e.g., $ref + description),
   // use allOf to merge them per JSON Schema semantics.
   if (result['$ref'] && Object.keys(result).length > 1) {
