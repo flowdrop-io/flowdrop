@@ -33,8 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Drawn bus.** A path on the canvas that carries many wires. Drop an output on it to start a line, drop an input
   on it to take a line, or plug it into a node with dynamic inputs to give the node one input per line. It is a
   drawing, saved in `metadata.buses`: the workflow holds only ordinary edges, so nothing changes for an engine
-  that runs it. Deleting a bus, unplugging a node or taking a line off keeps
-  the connections, as plain wires.
+  that runs it. Deleting a bus, unplugging a node or taking a line off keeps the connections, as plain wires.
   - Wires that are there already go on with "Put on bus". A button beside the zoom controls shows the plain wires.
   - In the Console: `bus list`, `create`, `put`, `take`, `plug`, `rename` and `delete`.
   - `NodeExtensions.bus.config` holds config values a node type wants set when a bus is first plugged into it.
