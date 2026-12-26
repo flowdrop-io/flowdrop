@@ -23,6 +23,8 @@
     action?: string;
     /** Drawn quieter; still to be chosen. */
     dimmed?: boolean;
+    /** One of a choice: whether it is the current one, which gets a tick. */
+    checked?: boolean;
   };
 
   /** Do what a chosen entry that carries its own `run` says. */
@@ -58,7 +60,9 @@
   const { entries, title, x, y, onselect, onclose, anchor }: Props = $props();
 
   /** The icon column exists only when some entry has an icon. */
-  const hasIcons = $derived(entries.some((e) => !isSeparator(e) && e.icon));
+  const hasIcons = $derived(
+    entries.some((e) => !isSeparator(e) && (e.icon || e.checked !== undefined))
+  );
 
   let menuEl: HTMLDivElement | undefined = $state();
 
@@ -66,7 +70,8 @@
   let previouslyFocused: HTMLElement | SVGElement | null = null;
 
   /** What the arrows reach: every entry to choose, and a refused one that says why. */
-  const REACHABLE = '[role="menuitem"]:not([aria-disabled="true"]), [data-reason]';
+  const CHOOSABLE = '[role^="menuitem"]:not([aria-disabled="true"])';
+  const REACHABLE = `${CHOOSABLE}, [data-reason]`;
 
   function items(): HTMLButtonElement[] {
     return Array.from(menuEl?.querySelectorAll<HTMLButtonElement>(REACHABLE) ?? []);
@@ -103,7 +108,7 @@
     el.showPopover?.();
     // With nothing to choose the menu itself takes the focus, so Escape still closes it.
     (
-      el.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ??
+      el.querySelector<HTMLElement>(CHOOSABLE) ??
       el.querySelector<HTMLElement>('[data-reason]') ??
       el
     ).focus({ preventScroll: true });
@@ -213,7 +218,8 @@
         class="canvas-context-menu__item"
         class:canvas-context-menu__item--danger={entry.danger}
         class:canvas-context-menu__item--dimmed={entry.dimmed}
-        role="menuitem"
+        role={entry.checked === undefined ? 'menuitem' : 'menuitemradio'}
+        aria-checked={entry.checked}
         tabindex="-1"
         aria-disabled={entry.disabled ? 'true' : undefined}
         data-reason={entry.disabled && entry.hint ? true : undefined}
@@ -221,7 +227,9 @@
       >
         {#if hasIcons}
           <span class="canvas-context-menu__icon" aria-hidden="true">
-            {#if entry.icon}
+            {#if entry.checked}
+              <Icon icon="mdi:check" />
+            {:else if entry.icon}
               <Icon icon={entry.icon} />
             {/if}
           </span>

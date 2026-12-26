@@ -14,14 +14,13 @@
 -->
 
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { useNodesInitialized, useStore, ViewportPortal } from '@xyflow/svelte';
   import SwimlaneDrawing from './SwimlaneDrawing.svelte';
   import type { Workflow } from '../types/index.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
-  import { getEditorSettings } from '../stores/settingsStore.svelte.js';
   import { ownNodes, readSwimlanes } from '../utils/swimlanes/read.js';
-  import { cardSizes } from '../utils/swimlanes/sizes.js';
+  import { canvasCardSizes } from '../helpers/laneSizes.js';
   import { swimlaneTags, TAG_HEIGHT } from '../utils/swimlanes/tags.js';
   import { m } from '../messages/index.js';
 
@@ -46,6 +45,15 @@
     return [...ownNodes(readSwimlanes(workflow), (id) => ids.has(id))];
   });
 
+  let said = $state('');
+
+  /** Say something that happened to a screen reader. */
+  export function say(text: string): void {
+    // Emptied first, so the same words are said again.
+    said = '';
+    void tick().then(() => (said = text));
+  }
+
   /** The load whose cards were already put on their lanes. */
   let adopted: number | undefined;
 
@@ -59,12 +67,7 @@
     // Cards of the workflow that was here before may still count as measured.
     if (!nodes.every((node) => flow.nodeLookup.get(node.id)?.measured.width)) return;
     adopted = load;
-    untrack(() => {
-      const showDescriptions = getEditorSettings().showNodeDescriptions;
-      fd.workflow.adoptSwimlanes({
-        sizeOf: cardSizes(nodes, { measured: measure, showDescriptions })
-      });
-    });
+    untrack(() => fd.workflow.adoptSwimlanes({ sizeOf: canvasCardSizes(fd, nodes) }));
   });
 
   /** The bottom edge is left to the zoom controls. */
@@ -103,6 +106,8 @@
   <SwimlaneDrawing {set} tagged={spots.get(setId)} />
 {/each}
 
+<div class="fd-swimlane-said" role="status" aria-live="polite">{said}</div>
+
 {#if tags.length > 0}
   <ViewportPortal target="front">
     <!-- The names are read out from the drawing. -->
@@ -126,6 +131,16 @@
 {/if}
 
 <style>
+  /* Said, not seen. */
+  .fd-swimlane-said {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .fd-swimlane-tag {
     position: absolute;
     box-sizing: border-box;

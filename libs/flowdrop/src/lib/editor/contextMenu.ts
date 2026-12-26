@@ -114,6 +114,8 @@ export interface DefaultEntriesOptions {
   editsInPlace?: (node: WorkflowNode) => boolean;
   /** More entries for a single node's menu, above Delete: the editor's bus entries. */
   nodeEntries?: (node: WorkflowNode) => ContextMenuEntry[];
+  /** More entries for a selection's menu, above Delete. */
+  selectionEntries?: (nodes: WorkflowNode[]) => ContextMenuEntry[];
 }
 
 /**
@@ -224,7 +226,11 @@ export function buildDefaultContextMenuEntries(
   }
 
   if (ctx.target === 'selection' && ctx.nodes.length > 1) {
-    const straighten = [...tidyEntry(ctx, messages), ...portEntries(ctx, messages)];
+    const straighten = [
+      ...tidyEntry(ctx, messages),
+      ...portEntries(ctx, messages),
+      ...(options.selectionEntries?.(ctx.nodes) ?? [])
+    ];
     return [
       ...straighten,
       ...(straighten.length > 0 ? [{ id: 'separator-selection', separator: true } as const] : []),

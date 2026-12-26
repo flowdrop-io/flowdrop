@@ -87,8 +87,18 @@
   import InterfaceTagLayer, { type InterfaceTagEdit } from './InterfaceTagLayer.svelte';
   import BusLayer from './BusLayer.svelte';
   import SwimlaneLayer from './SwimlaneLayer.svelte';
+  import SwimlaneDrop from './SwimlaneDrop.svelte';
   import { readSwimlanes } from '../utils/swimlanes/read.js';
   import { swimlanesBox } from '../utils/swimlanes/geometry.js';
+  import { laneName } from '../utils/swimlanes/names.js';
+  import { dropCards } from '../utils/swimlanes/cards.js';
+  import { arrowMoves } from '../utils/swimlanes/arrows.js';
+  import type { SizeOf } from '../utils/swimlanes/draft.js';
+  import { dropHint, type DropHint } from '../utils/swimlanes/hint.js';
+  import { canvasCardSizes } from '../helpers/laneSizes.js';
+  import { buildLaneEntries, type LaneMenuActions } from '../editor/laneMenu.js';
+  import { arrowStep } from '../utils/bus/keyboard.js';
+  import type { Box } from '../layout/arrange.js';
   import BusPen from './BusPen.svelte';
   import CanvasToolbox, { type CanvasTool } from './CanvasToolbox.svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -289,6 +299,7 @@
   let tool = $state<CanvasTool>('move');
   let toolboxRef: CanvasToolbox | undefined = $state();
   let busLayer: BusLayer | undefined = $state();
+  let laneLayer: SwimlaneLayer | undefined = $state();
   /**
    * Whether buses are drawn, or the plain wires they stand for. How this canvas
    * is looked at, and never part of the workflow.
@@ -657,8 +668,17 @@
    * the sync effect to prevent reactive loops during high-frequency
    * position updates. SvelteFlow mutates flowNodes directly via bind:nodes.
    */
-  function handleNodeDragStart(): void {
+  function handleNodeDragStart({
+    targetNode,
+    nodes: draggedNodes,
+    event
+  }: {
+    targetNode: WorkflowNodeType | null;
+    nodes: WorkflowNodeType[];
+    event: MouseEvent | TouchEvent;
+  }): void {
     finishTidyAnimation();
+    startLaneDrag(targetNode, draggedNodes, event);
     machine.send('START_DRAG');
     lastMagnet = null;
     straightGuides = [];
@@ -726,6 +746,7 @@
     event: MouseEvent | TouchEvent;
   }): void {
     applyMagnet(draggedNodes, event);
+    showLaneDrag(event);
     if (!getEditorSettings().proximityConnect || !targetNode || !canvasEditable) {
       if (currentProximityCandidates.length > 0) {
         flowEdges = ProximityConnectHelper.removePreviewEdges(flowEdges);
@@ -803,6 +824,7 @@
 
     // Sync flowNodes/flowEdges → store
     syncFlowToStore();
+    endLaneDrag();
 
     // Push history AFTER the drag completed
     const storeValue = fd.workflow.current;
@@ -812,6 +834,210 @@
 
     // Transition to idle — sync effect is now unblocked
     machine.send('STOP_DRAG');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Cards and drawn lanes: every move of a card settles which lane it is in
+  // ---------------------------------------------------------------------------
+
+  /** A card drag on a canvas with lanes. */
+  interface LaneDrag {
+    ids: string[];
+    leadId: string;
+    /** Where the lead card was, as drawn. */
+    from: Box;
+    origin: Map<string, { x: number; y: number }>;
+    sizeOf: SizeOf;
+    hint: DropHint | null;
+    pointer: { x: number; y: number };
+  }
+
+  let laneDrag = $state.raw<LaneDrag | null>(null);
+
+  function laneSizes(): SizeOf {
+    return canvasCardSizes(fd, fd.workflow.current?.nodes ?? []);
+  }
+
+  /** Put on the canvas the positions the store has. */
+  function showPositions(workflow: Workflow | null): void {
+    const at = new Map(workflow?.nodes.map((n) => [n.id, n.position]));
+    flowNodes = flowNodes.map((n) => {
+      const position = at.get(n.id);
+      return position && (position.x !== n.position.x || position.y !== n.position.y)
+        ? { ...n, position: { x: position.x, y: position.y } }
+        : n;
+    });
+  }
+
+  /** Settle cards just put somewhere, already in the store; the caller pushes the history. */
+  function settleCards(ids: string[], leadId: string, sizeOf: SizeOf = laneSizes()): void {
+    if (swimlanes.length === 0) return;
+    if (fd.workflow.dropCards({ ids, leadId, sizeOf })) showPositions(fd.workflow.current);
+  }
+
+  function pointerOf(event: MouseEvent | TouchEvent): { x: number; y: number } {
+    const point = 'touches' in event ? (event.touches[0] ?? event.changedTouches[0]) : event;
+    return { x: point.clientX, y: point.clientY };
+  }
+
+  function startLaneDrag(
+    target: WorkflowNodeType | null,
+    dragged: WorkflowNodeType[],
+    event: MouseEvent | TouchEvent
+  ): void {
+    laneDrag = null;
+    const workflow = fd.workflow.current;
+    if (!workflow || swimlanes.length === 0 || dragged.length === 0) return;
+    const sizeOf = laneSizes();
+    const origin = new Map(workflow.nodes.map((n) => [n.id, n.position]));
+    const boxOf = (id: string): Box => {
+      const { x, y } = origin.get(id)!;
+      const { width, height } = sizeOf(id);
+      return { left: x, top: y, right: x + width, bottom: y + height };
+    };
+    const pointer = pointerOf(event);
+    const spot = canvasControllerRef?.canvasScreenToFlow(pointer);
+    // A selection is dragged as one: the card under the pointer leads it.
+    const lead =
+      target?.id ??
+      dragged.find((n) => {
+        const box = boxOf(n.id);
+        return spot && spot.x >= box.left && spot.x <= box.right
+          ? spot.y >= box.top && spot.y <= box.bottom
+          : false;
+      })?.id ??
+      dragged[0].id;
+    const ids = dragged.map((n) => n.id);
+    laneDrag = { ids, leadId: lead, from: boxOf(lead), origin, sizeOf, hint: null, pointer };
+  }
+
+  /** The dragged cards as the canvas has them now. */
+  function draggedMoves(ids: readonly string[]): { id: string; at: { x: number; y: number } }[] {
+    const dragged = new Set(ids);
+    return flowNodes.filter((n) => dragged.has(n.id)).map((n) => ({ id: n.id, at: n.position }));
+  }
+
+  function showLaneDrag(event: MouseEvent | TouchEvent): void {
+    const workflow = fd.workflow.current;
+    if (!laneDrag || !workflow) return;
+    const { ids, leadId, sizeOf } = laneDrag;
+    const hint = dropHint(
+      workflow,
+      { moves: draggedMoves(ids), leadId, sizeOf },
+      getMsgs().swimlanes
+    );
+    laneDrag = { ...laneDrag, hint, pointer: pointerOf(event) };
+  }
+
+  function endLaneDrag(): void {
+    const drag = laneDrag;
+    laneDrag = null;
+    if (!drag) return;
+    const moved = draggedMoves(drag.ids).some(({ id, at }) => {
+      const was = drag.origin.get(id);
+      return was?.x !== at.x || was.y !== at.y;
+    });
+    if (!moved) return;
+    sayLanes(drag.ids, drag.leadId, () => settleCards(drag.ids, drag.leadId, drag.sizeOf));
+  }
+
+  /** The lane that lists a node, by name. */
+  function laneNameOf(id: string): string {
+    const msgs = getMsgs().swimlanes;
+    for (const set of swimlanes) {
+      const lane = set.lanes.find((candidate) => candidate.nodes.includes(id));
+      if (lane) return laneName(set, lane, msgs);
+    }
+    return '';
+  }
+
+  /** Do something to cards, and say it when the lead one changed lanes. */
+  function sayLanes(ids: readonly string[], leadId: string, change: () => void): void {
+    const before = laneNameOf(leadId);
+    change();
+    const after = laneNameOf(leadId);
+    const msgs = getMsgs().swimlanes;
+    if (after !== before) {
+      laneLayer?.say(after ? msgs.saidInto({ name: after }) : msgs.saidOut);
+    }
+  }
+
+  const laneMenuActions: LaneMenuActions = {
+    put(to, nodeIds) {
+      syncMovedCards();
+      sayLanes(nodeIds, nodeIds[0], () => {
+        fd.workflow.putInLane({ nodeIds, ...to, sizeOf: laneSizes() });
+      });
+    },
+    takeOut(nodeIds) {
+      syncMovedCards();
+      sayLanes(nodeIds, nodeIds[0], () => {
+        fd.workflow.takeOutOfLanes({ nodeIds, sizeOf: laneSizes() });
+      });
+    }
+  };
+
+  /** A lane edit starts from the store: send it the cards the canvas has moved since. */
+  function syncMovedCards(): void {
+    const at = new Map(fd.workflow.current?.nodes.map((n) => [n.id, n.position]));
+    const moved = flowNodes.some((n) => {
+      const was = at.get(n.id);
+      return was && (was.x !== n.position.x || was.y !== n.position.y);
+    });
+    if (moved) syncFlowToStore();
+  }
+
+  function laneEntries(nodes: readonly WorkflowNodeType[]) {
+    const workflow = fd.workflow.current;
+    if (!workflow || props.editorMode === 'test') return [];
+    const ids = nodes.map((n) => n.id);
+    return buildLaneEntries(workflow, ids, laneMenuActions, getMsgs().swimlanes);
+  }
+
+  /** Arrow keys moved cards and the undo step waits for the key to come up. */
+  let arrowMoved = false;
+
+  function endArrowMove(): void {
+    if (!arrowMoved) return;
+    arrowMoved = false;
+    const storeValue = fd.workflow.current;
+    if (storeValue) fd.workflow.pushHistory('Move node', storeValue);
+  }
+
+  /**
+   * The arrow keys on selected cards, where there are lanes: moved here and not
+   * by xyflow, so that they settle and can be undone. Captured before it.
+   */
+  function handleArrowKey(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement;
+    const step = arrowStep(event.key, false);
+    if (!step || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!canvasEditable || swimlanes.length === 0) return;
+    const wrapper = target.classList.contains('svelte-flow__node') ? target : null;
+    if (!wrapper && !target.classList.contains('svelte-flow__selection-wrapper')) return;
+    const selected = flowNodes.filter((n) => n.selected);
+    const lead = wrapper ? selected.find((n) => n.id === wrapper.dataset.id) : selected[0];
+    if (!lead) return;
+    event.preventDefault();
+    event.stopPropagation();
+    syncMovedCards();
+    const workflow = fd.workflow.current;
+    if (!workflow) return;
+    // The step xyflow takes: a grid step, or 5 px, four times that with Shift.
+    const size = (snapGrid?.[0] ?? 5) * (event.shiftKey ? 4 : 1);
+    const ids = selected.map((n) => n.id);
+    const sizeOf = laneSizes();
+    const by = { x: step[0] * size, y: step[1] * size };
+    const moves = arrowMoves(workflow, { ids, leadId: lead.id, by, sizeOf });
+    // Against an edge nothing moves, and nothing is written.
+    if (dropCards(workflow, { moves, leadId: lead.id, sizeOf }) === workflow) return;
+    const at = new Map(moves.map((move) => [move.id, move.at]));
+    flowNodes = flowNodes.map((n) => (at.has(n.id) ? { ...n, position: at.get(n.id)! } : n));
+    sayLanes(ids, lead.id, () => {
+      syncFlowToStore();
+      settleCards(ids, lead.id, sizeOf);
+    });
+    arrowMoved = true;
   }
 
   /**
@@ -998,6 +1224,7 @@
       await tick();
 
       if (history) {
+        await settleNewCard(newNode.id);
         const storeValue = fd.workflow.current;
         if (storeValue) {
           fd.workflow.pushHistory('Add node', storeValue);
@@ -1008,6 +1235,15 @@
     })();
 
     return { id: newNode.id, done };
+  }
+
+  /** A new card joins the lane it landed on, once it is measured. */
+  async function settleNewCard(id: string): Promise<void> {
+    if (swimlanes.length === 0) return;
+    for (let frame = 0; frame < 10 && fd.measureNode && !fd.measureNode(id); frame++) {
+      await new Promise(requestAnimationFrame);
+    }
+    settleCards([id], id);
   }
 
   /**
@@ -1108,7 +1344,7 @@
    * null when the user cancelled. `decideInlineCommit` holds the rules and
    * cleans the text.
    */
-  function handleInlineCommit(id: string, text: string | null): void {
+  async function handleInlineCommit(id: string, text: string | null): Promise<void> {
     const node = flowNodes.find((n) => n.id === id);
     const isNew = pendingNewIds.delete(id);
     // Gone (undo, workflow switch).
@@ -1128,6 +1364,10 @@
 
     flowNodes = flowNodes.map((n) => (n.id === id ? { ...n, data: { ...n.data, label } } : n));
     syncFlowToStore();
+    if (outcome === 'add' && swimlanes.length > 0) {
+      await tick();
+      await settleNewCard(id);
+    }
     const storeValue = fd.workflow.current;
     if (storeValue) {
       fd.workflow.pushHistory(outcome === 'add' ? 'Add caption' : 'Edit caption', storeValue);
@@ -1448,7 +1688,8 @@
     };
     const entries = resolveContextMenuEntries(ctx, props.contextMenu, getMsgs().contextMenu, {
       editsInPlace: nodeEditsInPlace,
-      nodeEntries: (node) => busEntries(node.id, clientX, clientY)
+      nodeEntries: (node) => [...busEntries(node.id, clientX, clientY), ...laneEntries([node])],
+      selectionEntries: laneEntries
     });
     if (entries.length === 0) {
       openMenu = null;
@@ -2097,7 +2338,7 @@
   }
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window onkeydown={handleKeydown} onkeyup={endArrowMove} onblur={endArrowMove} />
 
 <div class="flowdrop-scope flowdrop-workflow-editor">
   <!-- Main Editor Area -->
@@ -2113,6 +2354,7 @@
       onmousedowncapture={suppressPortDragSelection}
       onpointerover={handleCanvasOver}
       onpointerout={handleCanvasOut}
+      onkeydowncapture={handleArrowKey}
     >
       <FlowDropZone
         ondrop={handleNodeDrop}
@@ -2201,9 +2443,17 @@
             {#if fd.workflow.current}
               {#if swimlanes.length > 0}
                 <SwimlaneLayer
+                  bind:this={laneLayer}
                   workflow={fd.workflow.current}
                   leftInset={() => (toolboxShown ? (toolboxRef?.clearance() ?? 0) : 0)}
                   topInset={hostEditable ? TOOLBAR_HEIGHT : 0}
+                />
+              {/if}
+              {#if laneDrag}
+                <SwimlaneDrop
+                  from={laneDrag.from}
+                  hint={laneDrag.hint}
+                  pointer={laneDrag.pointer}
                 />
               {/if}
               {#if busesDrawn}

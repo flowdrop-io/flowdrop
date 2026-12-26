@@ -36,6 +36,18 @@ import { settle } from './settle.js';
 const sameLane = (a: LaneRef | null, b: LaneRef | null) =>
   a?.setId === b?.setId && a?.laneId === b?.laneId;
 
+/** Cards that were put somewhere: where each is now, and which one leads. */
+export interface Drop {
+  moves: { id: string; at: Point }[];
+  leadId: string;
+  sizeOf: SizeOf;
+}
+
+/** The lane cards go to; `to` is null for outside every lane. */
+export interface Landing {
+  to: LaneRef | null;
+}
+
 /** Node ids from top to bottom, then left to right. */
 function inReadingOrder(draft: Draft, ids: readonly string[]): string[] {
   const at = (id: string) => draft.positions.get(id)!;
@@ -43,25 +55,49 @@ function inReadingOrder(draft: Draft, ids: readonly string[]): string[] {
 }
 
 /**
- * After a drag. When every moved card is still where it belongs, nobody changes
- * lanes. Else all go where the lead card is, and keep their arrangement.
+ * Where moved cards go, with the draft holding their new positions. Null when
+ * every one is still where it belongs; else all go where the lead card is.
  */
-export function dropCards(
-  workflow: Workflow,
-  args: { moves: { id: string; at: Point }[]; leadId: string; sizeOf: SizeOf }
-): Workflow {
+function landing(draft: Draft, ids: readonly string[], leadId: string): Landing | null {
+  if (ids.every((id) => sameLane(laneOf(draft, id), laneUnder(draft, id)))) return null;
+  return { to: laneUnder(draft, leadId) };
+}
+
+/** A draft with the moved cards at their new places; null when the lead is not among them. */
+function moved(workflow: Workflow, args: Drop): { draft: Draft; ids: string[] } | null {
   const draft = draftOf(workflow, args.sizeOf);
   const moves = args.moves.filter(
     ({ id, at }) => draft.positions.has(id) && Number.isFinite(at.x) && Number.isFinite(at.y)
   );
-  if (!moves.some(({ id }) => id === args.leadId)) return workflow;
-  const before = copyDraft(draft);
+  if (!moves.some(({ id }) => id === args.leadId)) return null;
   for (const { id, at } of moves) draft.positions.set(id, { x: at.x, y: at.y });
-  const ids = moves.map(({ id }) => id);
+  return { draft, ids: moves.map(({ id }) => id) };
+}
 
-  if (!ids.every((id) => sameLane(laneOf(draft, id), laneUnder(draft, id)))) {
-    assign(draft, ids, laneUnder(draft, args.leadId));
-  }
+/**
+ * What a drop here would do to the lanes: the lane the cards would go to (null
+ * for outside), or null when no card would change lanes. For drag feedback, with
+ * the same rule as {@link dropCards}.
+ */
+export function previewDrop(workflow: Workflow, args: Drop): Landing | null {
+  const found = moved(workflow, args);
+  if (!found) return null;
+  const { draft, ids } = found;
+  const land = landing(draft, ids, args.leadId);
+  return land && !ids.every((id) => sameLane(laneOf(draft, id), land.to)) ? land : null;
+}
+
+/**
+ * After a drag. When every moved card is still where it belongs, nobody changes
+ * lanes. Else all go where the lead card is, and keep their arrangement.
+ */
+export function dropCards(workflow: Workflow, args: Drop): Workflow {
+  const found = moved(workflow, args);
+  if (!found) return workflow;
+  const { draft, ids } = found;
+  const before = draftOf(workflow, args.sizeOf);
+  const land = landing(draft, ids, args.leadId);
+  if (land) assign(draft, ids, land.to);
   const touched = ids.flatMap((id) => laneOf(draft, id)?.setId ?? []);
   settle(draft, before, touched, new Set(ids));
   return commit(workflow, draft);

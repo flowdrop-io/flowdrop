@@ -479,7 +479,17 @@ export const defaultMessages = {
     unnamed: 'Lanes',
     unnamedLane: 'Lane',
     lane: (p: { name: string; count: number }) =>
-      `${p.name}, ${p.count === 1 ? '1 step' : `${p.count} steps`}`
+      `${p.name}, ${p.count === 1 ? '1 step' : `${p.count} steps`}`,
+    // The label at the pointer while cards are dragged.
+    into: (p: { name: string }) => `Into ${p.name}`,
+    out: 'Out of the lanes',
+    // The menu of a step, or of several.
+    moveTo: 'Move to lane',
+    inSet: (p: { set: string; lane: string }) => `${p.set}: ${p.lane}`,
+    takeOut: 'Take out of the lanes',
+    // Said once, to a screen reader, after something happened.
+    saidInto: (p: { name: string }) => `Moved to ${p.name}.`,
+    saidOut: 'Out of the lanes.'
   },
 
   // The toolbox on the left edge of the canvas. The names are also the tooltips.
