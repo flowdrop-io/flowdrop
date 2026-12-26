@@ -20,11 +20,10 @@
   import { m } from '../messages/index.js';
   import { showInfo, showSuccess } from '../services/toastService.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
-  import { getBehaviorSettings } from '../stores/settingsStore.svelte.js';
   import type { BusPoint, Workflow, WorkflowNode } from '../types/index.js';
   import { checkLine, checkPlug, checkTake } from '../utils/bus/edits.js';
   import { busLines, busNear, plugOffers, plugReport } from '../utils/bus/offers.js';
-  import { busPorts, edgeBus, isCableEdge, isPlugged, readBuses } from '../utils/bus/read.js';
+  import { busPorts, edgeBus, isPlugged, readBuses } from '../utils/bus/read.js';
   import { plugPoint } from '../utils/bus/scene.js';
   import { buildHandleId, extractPortId } from '../utils/handleIds.js';
   import { isTriggerEventInput } from '../utils/reservedPorts.js';
@@ -386,30 +385,17 @@
     ];
   }
 
-  function unplug(busId: string, nodeId: string, line?: string): void {
+  function leaveOut(busId: string, nodeId: string, line: string): void {
     const node = nodeOf(nodeId);
-    if (!node) return;
-    const ask = !line && getBehaviorSettings().confirmDelete;
-    if (ask && !window.confirm(msg.confirmUnplug({ node: labelOf(node) }))) return;
-    if (!fd.workflow.unplugBus({ busId, nodeId, ...(line && { lines: [line] }) })) return;
-    const said = { node: labelOf(node) };
-    say(line ? msg.saidLeftOut({ ...said, line }) : msg.saidUnplugged(said));
+    if (!node || !fd.workflow.leaveOutBusLines({ busId, nodeId, lines: [line] })) return;
+    say(msg.saidLeftOut({ node: labelOf(node), line }));
   }
 
-  /** The wires of a node's cable become plain wires; the node keeps its inputs. */
-  function takeOff(busId: string, nodeId: string): void {
-    const bus = buses.get(busId);
-    if (!bus) return;
-    const edgeIds = workflow.edges
-      .filter(
-        (edge) =>
-          edge.target === nodeId &&
-          edgeBus(edge, buses)?.bus === busId &&
-          isCableEdge(edge, bus, workflow.nodes)
-      )
-      .map((edge) => edge.id);
-    if (!fd.workflow.takeWiresOffBus({ edgeIds })) return;
-    say(msg.saidTakenOff({ count: edgeIds.length }));
+  /** The wires of the node's cable become plain wires; the node keeps its inputs. */
+  function unplug(busId: string, nodeId: string): void {
+    const node = nodeOf(nodeId);
+    if (!node || !fd.workflow.unplugBus({ busId, nodeId })) return;
+    say(msg.saidUnplugged({ node: labelOf(node) }));
   }
 
   function add(busId: string, nodeId: string, line: string): void {
@@ -427,7 +413,7 @@
         label: line,
         hint: msg.from({ node: labelOf(source) }),
         action: msg.leaveOut,
-        run: () => unplug(busId, nodeId, line)
+        run: () => leaveOut(busId, nodeId, line)
       })),
       ...(others.length ? [{ id: 'separator-others', separator: true as const }] : []),
       ...others.map(({ line, source, loops }) => ({
@@ -455,21 +441,10 @@
             }
           ]
         : []),
-      ...(taken.length
-        ? [
-            {
-              id: 'take-off',
-              icon: 'mdi:call-split',
-              label: msg.takeOff,
-              run: () => takeOff(busId, nodeId)
-            }
-          ]
-        : []),
       {
         id: 'unplug',
         icon: 'mdi:power-plug-off-outline',
         label: msg.unplug,
-        danger: true,
         run: () => unplug(busId, nodeId)
       }
     ];

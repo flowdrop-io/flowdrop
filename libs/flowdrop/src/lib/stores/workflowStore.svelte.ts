@@ -1213,9 +1213,9 @@ export class WorkflowStore {
     return this.#editDrawing('Take wires off bus', 'metadata', bus.takeWiresOffBus, args);
   }
 
-  /** Take a line off a bus, along with its wires. */
+  /** Take a line off a bus; its edges stay, as plain wires. */
   removeBusLine(args: EditArgs<typeof bus.removeBusLine>): boolean {
-    return this.#editDrawing('Delete bus line', 'edge_remove', bus.removeBusLine, args);
+    return this.#editDrawing('Take line off bus', 'metadata', bus.removeBusLine, args);
   }
 
   /** Plug a bus into a node: the first time, or to add lines later. */
@@ -1223,9 +1223,14 @@ export class WorkflowStore {
     return this.#editDrawing('Plug in bus', 'edge_add', bus.plugBus, args);
   }
 
-  /** Pull lines out of a node's cable. */
+  /** Take a node's cable off a bus; its edges stay, as plain wires. */
   unplugBus(args: EditArgs<typeof bus.unplugBus>): boolean {
-    return this.#editDrawing('Unplug bus', 'edge_remove', bus.unplugBus, args);
+    return this.#editDrawing('Unplug bus', 'metadata', bus.unplugBus, args);
+  }
+
+  /** Disconnect a plugged node from some lines: their edges and the inputs made for them go. */
+  leaveOutBusLines(args: EditArgs<typeof bus.leaveOutBusLines>): boolean {
+    return this.#editDrawing('Leave out bus lines', 'edge_remove', bus.leaveOutBusLines, args);
   }
 
   // -----------------------------------------------------------------------
@@ -1304,6 +1309,7 @@ export class WorkflowStore {
    * a paste or a new node. No history entry: the caller pushes one afterwards, so
    * that the move and what it does to the lanes are one step. For the same reason
    * an open config edit stays open.
+   * @internal For the canvas.
    */
   dropCards(args: { ids: string[]; leadId: string; sizeOf: SizeOf }): boolean {
     const current = this.#workflow;
@@ -1324,6 +1330,7 @@ export class WorkflowStore {
   /**
    * After an edit that made cards larger, once they are measured: their lanes
    * grow, as part of that edit and of its undo step.
+   * @internal For the canvas.
    */
   growSwimlanes(args: EditArgs<typeof cards.growLanes>): boolean {
     const current = this.#workflow;
@@ -1367,6 +1374,7 @@ export class WorkflowStore {
    * Once after a load, when the cards are measured: position wins over the lists.
    * Part of loading, not an edit: the workflow stays clean, undo starts from the
    * result and the host is not told. Refused once something was edited.
+   * @internal For the canvas.
    */
   adoptSwimlanes(args: EditArgs<typeof cards.adoptPositions>): boolean {
     const current = this.#workflow;

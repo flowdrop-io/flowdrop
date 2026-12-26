@@ -143,7 +143,7 @@
     disableSidebar?: boolean;
     /**
      * Show the toolbox on the left edge of the canvas (Move view, Select area,
-     * Bus). Only an editable canvas in Edit mode has it. @default true
+     * Bus, Lanes). Only an editable canvas in Edit mode has it. @default true
      */
     showToolbox?: boolean;
     /**

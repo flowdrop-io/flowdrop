@@ -15,6 +15,7 @@ import {
   reshapeBus,
   takeBusLine,
   takeWiresOffBus,
+  leaveOutBusLines,
   unplugBus
 } from '$lib/utils/bus/edits.js';
 import { plugOffers } from '$lib/utils/bus/offers.js';
@@ -146,8 +147,9 @@ describe('lines', () => {
     expect(reconcileBuses(next)).toBe(next);
     expect(plugs(next)).toEqual(['merge.1']);
     const gone = removeBusLine(next, { busId: 'bus', line: 'a_input_b_output_c' });
-    expect(gone.edges).toEqual([]);
-    expect(inputs(gone, 'merge.1')).toEqual([]);
+    expect(gone.edges).toBe(next.edges);
+    expect(drawn(gone)).toEqual([null, null]);
+    expect(plugs(gone)).toEqual([]);
   });
 
   it('refuses control outputs and unknown ports', () => {
@@ -224,11 +226,12 @@ describe('lines', () => {
     expect(checkTake(start, args)).toBe('event-input');
   });
 
-  it('removes a line with its wires', () => {
+  it('removes a line and keeps its wires, as plain ones', () => {
     const start = take(take(withBus(), 'title'), 'body', 'email.1', 'subject');
     const next = removeBusLine(start, { busId: 'bus', line: 'title' });
     expect(Object.keys(bus(next).lines)).toEqual(['body', 'author']);
-    expect(drawn(next)).toEqual(['body']);
+    expect(next.edges).toBe(start.edges);
+    expect(drawn(next)).toEqual([null, 'body']);
   });
 });
 
@@ -331,44 +334,57 @@ describe('plugs', () => {
     expect(plug(empty)).toBe(empty);
   });
 
-  it('pulls single lines, then the plug with the last one', () => {
+  it('unplugs a node and keeps its wires and inputs', () => {
     const plugged = plug(withBus());
-    const some = unplugBus(plugged, { busId: 'bus', nodeId: 'merge.1', lines: ['body'] });
+    const off = unplugBus(plugged, { busId: 'bus', nodeId: 'merge.1' });
+    expect(off.edges).toBe(plugged.edges);
+    expect(off.nodes).toBe(plugged.nodes);
+    expect(drawn(off)).toEqual([null, null, null]);
+    expect(plugs(off)).toEqual([]);
+    expect(Object.keys(bus(off).lines)).toEqual(Object.keys(bus(plugged).lines));
+    expect(unplugBus(off, { busId: 'bus', nodeId: 'merge.1' })).toBe(off);
+    // The same wires go back on the cable.
+    const again = plug(off);
+    expect(again.edges).toBe(plugged.edges);
+    expect(inputs(again, 'merge.1')).toEqual(inputs(plugged, 'merge.1'));
+    expect(drawn(again)).toEqual(drawn(plugged));
+  });
+
+  it('leaves out single lines, then the plug with the last one', () => {
+    const plugged = plug(withBus());
+    const some = leaveOutBusLines(plugged, { busId: 'bus', nodeId: 'merge.1', lines: ['body'] });
     expect(inputs(some, 'merge.1')!.map((i) => i.name)).toEqual(['title', 'author']);
     expect(some.edges).toHaveLength(2);
     expect(plugs(some)).toEqual(['merge.1']);
 
-    const none = unplugBus(some, { busId: 'bus', nodeId: 'merge.1' });
+    const rest = { busId: 'bus', nodeId: 'merge.1', lines: ['title', 'author'] };
+    const none = leaveOutBusLines(some, rest);
     expect(inputs(none, 'merge.1')).toEqual([]);
     expect(none.edges).toEqual([]);
     expect(none.metadata.buses!.bus).not.toHaveProperty('plugs');
     expect(Object.keys(bus(none).lines)).toHaveLength(3);
-    expect(unplugBus(none, { busId: 'bus', nodeId: 'merge.1' })).toBe(none);
+    expect(leaveOutBusLines(none, rest)).toBe(none);
   });
 
   it.each([
-    ['unplugBus', (w: Workflow) => unplugBus(w, { busId: 'bus', nodeId: 'merge.1' })],
-    ['removeBusLine', (w: Workflow) => removeBusLine(w, { busId: 'bus', line: 'title' })]
-  ])('%s keeps an input the user made or changed, and removes its wire', (_name, pull) => {
-    const own = [
-      { name: 'title', label: 'title', dataType: 'string', required: true },
-      { name: 'title', label: 'My title', dataType: 'string' },
-      { name: 'title', label: 'title', dataType: 'string', description: 'Mine' },
-      { name: 'title', dataType: 'string' }
-    ];
-    for (const port of own) {
-      const plugged = plug(withBus(), ['title']);
-      plugged.nodes[2].data.config.dynamicInputs = [port];
-      const next = pull(plugged);
-      expect(next.edges).toEqual([]);
-      expect(inputs(next, 'merge.1')).toEqual([port]);
-    }
+    { name: 'title', label: 'title', dataType: 'string', required: true },
+    { name: 'title', label: 'My title', dataType: 'string' },
+    { name: 'title', label: 'title', dataType: 'string', description: 'Mine' },
+    { name: 'title', dataType: 'string' }
+  ])('leaving a line out keeps an input the user made or changed: %j', (port) => {
+    const plugged = plug(withBus(), ['title']);
+    plugged.nodes[2].data.config.dynamicInputs = [port];
+    const next = leaveOutBusLines(plugged, { busId: 'bus', nodeId: 'merge.1', lines: ['title'] });
+    expect(next.edges).toEqual([]);
+    expect(inputs(next, 'merge.1')).toEqual([port]);
   });
 
-  it('removing a line removes the input it fed', () => {
-    const next = removeBusLine(plug(withBus()), { busId: 'bus', line: 'title' });
-    expect(inputs(next, 'merge.1')!.map((i) => i.name)).toEqual(['body', 'author']);
-    expect(next.edges).toHaveLength(2);
+  it('removing a line takes it out of the cable and keeps the wire and its input', () => {
+    const plugged = plug(withBus());
+    const next = removeBusLine(plugged, { busId: 'bus', line: 'title' });
+    expect(next.edges).toBe(plugged.edges);
+    expect(next.nodes).toBe(plugged.nodes);
+    expect(drawn(next)).toEqual([null, 'body (cable)', 'author (cable)']);
   });
 });
 
@@ -412,7 +428,8 @@ describe('plugging into a node that already has inputs for the lines', () => {
     expect(plugs(next)).toEqual(['merge.1']);
 
     const out = unplugBus(next, args);
-    expect(out.edges).toEqual([]);
+    expect(out.edges).toBe(start.edges);
+    expect(drawn(out)).toEqual([null]);
     expect(inputs(out, 'merge.1')).toEqual([port]);
   });
 
@@ -554,7 +571,8 @@ describe('names that mean something of their own', () => {
     expect(inputs(next, 'merge.1')).toEqual([
       { name: `line_${port}`, label: port, dataType: 'string' }
     ]);
-    expect(inputs(unplugBus(next, { busId: 'bus', nodeId: 'merge.1' }), 'merge.1')).toEqual([]);
+    const out = leaveOutBusLines(next, { busId: 'bus', nodeId: 'merge.1', lines: [port] });
+    expect(inputs(out, 'merge.1')).toEqual([]);
   });
 
   it('never starts an input name with the loopback port name', () => {
@@ -679,7 +697,7 @@ describe('what this version does not know', () => {
     stored.lines.title = { ...stored.lines.title, colour: 'red' };
     stored.plugs[0] = { ...stored.plugs[0], side: 'top' };
     let next = take(start, 'title');
-    next = unplugBus(next, { busId: 'bus', nodeId: 'merge.1', lines: ['body'] });
+    next = leaveOutBusLines(next, { busId: 'bus', nodeId: 'merge.1', lines: ['body'] });
     next = followBusSwap(next, swap);
     expect(next.metadata.buses!.bus.lines!.title).toEqual({
       from: 'fetch.1-output-title',
@@ -803,16 +821,17 @@ describe('wires that are there already', () => {
     });
 
     it('stays when the cable is unplugged', () => {
-      const out = unplugBus(both(), args);
-      expect(out.edges).toEqual([wire]);
-      expect(drawn(out)).toEqual(['title']);
-      expect(inputs(out, 'merge.1')).toEqual([mine]);
+      const start = both();
+      const out = unplugBus(start, args);
+      expect(out.edges).toBe(start.edges);
+      expect(drawn(out)).toEqual([null, 'title']);
+      expect(inputs(out, 'merge.1')).toContainEqual(mine);
       expect(kinds(out)).toEqual(['merge.1-input-mine']);
     });
 
     it('is not doubled or taken over by plugging in later', () => {
       const all = plugBus(unplugBus(both(), args), args);
-      expect(drawn(all)).toEqual(['title', 'body (cable)', 'author (cable)']);
+      expect(drawn(all)).toEqual(['body (cable)', 'title', 'author (cable)']);
       const alone = { ...unplugBus(both(), args) };
       expect(plugBus(alone, { ...args, lines: ['title'] })).toBe(alone);
     });

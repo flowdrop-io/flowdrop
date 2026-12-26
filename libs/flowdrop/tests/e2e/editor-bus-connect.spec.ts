@@ -220,7 +220,8 @@ test('lines a plugged node takes are added, left out and unplugged in its list',
   await item(page, 'Unplug').click();
   await expect(page.getByTestId('bus-cable')).toHaveCount(0);
   await expect(grip(page, 'merge.1')).toBeVisible();
-  expect((await save(page)).edges).toHaveLength(5);
+  // The connections stay, as plain wires.
+  expect((await save(page)).edges).toHaveLength(9);
   await undo(page);
   await expect(page.getByTestId('bus-count')).toHaveText('4 lines');
 });
@@ -234,6 +235,7 @@ test('the bus menu lists its lines with who takes each, and removes one', async 
   await expect(wire(page, 'read.1-output-title')).toHaveCount(0);
   await expect(wire(page, 'email.1-input-subject')).toHaveCount(0);
   await expect(page.getByTestId('bus-count')).toHaveText('3 lines');
+  expect((await save(page)).edges).toHaveLength(9);
   await undo(page);
   await expect(page.getByTestId('bus-count')).toHaveText('4 lines');
 });
@@ -283,7 +285,7 @@ test('a click on a wire or its point removes that wire', async ({ page }) => {
 test('an input of a plugged card put on the bus gets its own wire', async ({ page }) => {
   await gotoEditor(page, 'bus');
   await page.getByRole('button', { name: /^Merge takes/ }).click();
-  await item(page, 'Take off the bus').click();
+  await item(page, 'Unplug').click();
   await expect(page.getByTestId('bus-cable')).toHaveCount(0);
   await dropPort(page, 'merge.1-input-body', [420, 340]);
   await item(page, /^body /).click();

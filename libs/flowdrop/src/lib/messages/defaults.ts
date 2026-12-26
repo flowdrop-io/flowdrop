@@ -390,8 +390,6 @@ export const defaultMessages = {
     wiresStay: (p: { count: number; why: string }) =>
       `${p.count} ${p.count === 1 ? 'stays' : 'stay'}: ${p.why.charAt(0).toLowerCase()}${p.why.slice(1)}`,
     unpin: 'Unpin',
-    confirmRemoveLine: (p: { line: string }) =>
-      `Take “${p.line}” off the bus? Its wires go with it.`,
     confirmRemoveWire: (p: { line: string; node: string }) =>
       `Delete the wire that brings ${p.line} to ${p.node}?`,
     // Plugging a bus into a node.
@@ -410,7 +408,6 @@ export const defaultMessages = {
     add: 'Add',
     leaveOut: 'Leave out',
     unplug: 'Unplug',
-    confirmUnplug: (p: { node: string }) => `Unplug ${p.node}? Its wires from the bus go.`,
     // The port menu and the node menu. `name` is given when there is more than one bus.
     putOnBus: (p: { name?: string }) => (p.name ? `Put on bus ${p.name}` : 'Put on bus'),
     takeFromBus: (p: { name?: string }) =>
@@ -463,7 +460,7 @@ export const defaultMessages = {
     saidDeleted: 'Bus deleted. Its wires stay.',
     saidTaken: (p: { node: string; line: string }) => `${p.node} takes ${p.line}.`,
     saidLeftOut: (p: { node: string; line: string }) => `${p.node} no longer takes ${p.line}.`,
-    saidUnplugged: (p: { node: string }) => `${p.node} unplugged.`,
+    saidUnplugged: (p: { node: string }) => `${p.node} unplugged. Its wires stay.`,
     saidLineRemoved: (p: { line: string }) => `${p.line} taken off the bus.`,
     saidWireRemoved: 'Wire removed.',
     saidPutOn: (p: { count: number }) =>

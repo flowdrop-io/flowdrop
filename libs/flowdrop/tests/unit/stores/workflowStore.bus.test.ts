@@ -135,7 +135,7 @@ describe('WorkflowStore: drawn buses', () => {
         'removeBusLine',
         wired,
         () => actions().removeBusLine({ busId: 'bus', line: 'title' }),
-        'edge_remove'
+        'metadata'
       ],
       [
         'plugBus',
@@ -147,6 +147,12 @@ describe('WorkflowStore: drawn buses', () => {
         'unplugBus',
         wired,
         () => actions().unplugBus({ busId: 'bus', nodeId: 'merge.1' }),
+        'metadata'
+      ],
+      [
+        'leaveOutBusLines',
+        wired,
+        () => actions().leaveOutBusLines({ busId: 'bus', nodeId: 'merge.1', lines: ['title'] }),
         'edge_remove'
       ]
     ];

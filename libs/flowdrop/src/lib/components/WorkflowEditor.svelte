@@ -222,7 +222,7 @@
     showRunBar?: boolean;
     /**
      * Show the toolbox on the left edge of the canvas (Move view, Select area,
-     * Bus). It appears only for an editable canvas, and not in Test mode.
+     * Bus, Lanes). It appears only for an editable canvas, and not in Test mode.
      * @default true
      */
     showToolbox?: boolean;

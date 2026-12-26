@@ -335,16 +335,11 @@ function madeFor(port: DynamicPort, line: string): boolean {
 }
 
 /**
- * Remove edges, and the inputs {@link plugBus} made that only those cable edges
- * fed. `cables` holds the line of each cable edge.
+ * Remove cable edges, and the inputs {@link plugBus} made that only those fed.
+ * `cables` holds the line of each.
  */
-function dropCables(
-  workflow: Workflow,
-  removed: ReadonlySet<WorkflowEdge>,
-  cables: ReadonlyMap<WorkflowEdge, string>
-): Workflow {
-  if (removed.size === 0) return workflow;
-  const edges = workflow.edges.filter((edge) => !removed.has(edge));
+function dropCables(workflow: Workflow, cables: ReadonlyMap<WorkflowEdge, string>): Workflow {
+  const edges = workflow.edges.filter((edge) => !cables.has(edge));
   const stillFed = new Set(edges.map((edge) => edge.targetHandle));
   const nodes = workflow.nodes.map((node) => {
     const inputs = dynamicInputs(node);
@@ -369,20 +364,16 @@ function busWires(workflow: Workflow, busId: string): Array<{ edge: WorkflowEdge
   });
 }
 
-/** Take a line off the bus, along with its wires. */
+/** Take a line off the bus. Its edges stay, as plain wires. */
 export function removeBusLine(workflow: Workflow, args: { busId: string; line: string }): Workflow {
   const found = find(workflow, args.busId);
   if (!found || !Object.hasOwn(found.bus.lines, args.line)) return workflow;
   const own = busWires(workflow, args.busId).filter(({ line }) => line === args.line);
-  const cables = own.filter(({ edge }) => isCableEdge(edge, found.bus, workflow.nodes));
-  const lines = { ...storedLines(found.stored) };
+  const plain = takeWiresOffBus(workflow, { edgeIds: own.map(({ edge }) => edge.id) });
+  const { stored } = find(plain, args.busId)!;
+  const lines = { ...storedLines(stored) };
   delete lines[args.line];
-  const next = dropCables(
-    workflow,
-    new Set(own.map(({ edge }) => edge)),
-    new Map(cables.map(({ edge, line }) => [edge, line]))
-  );
-  return reconcileBuses(putBus(next, args.busId, patchBus(found.stored, { lines })));
+  return reconcileBuses(putBus(plain, args.busId, patchBus(stored, { lines })));
 }
 
 export function checkPlug(
@@ -501,28 +492,37 @@ export function plugBus(
   return reconcileBuses(putBus(next, args.busId, addPlugInputs(stored, node.id, cable)));
 }
 
+/** The edges of a node's cable, each with its line. */
+function cableWires(workflow: Workflow, busId: string, nodeId: string) {
+  const found = find(workflow, busId);
+  if (!found || !isPlugged(found.bus, nodeId)) return [];
+  return busWires(workflow, busId).filter(
+    ({ edge }) => edge.target === nodeId && isCableEdge(edge, found.bus, workflow.nodes)
+  );
+}
+
+/** Take a node's cable off the bus. Its edges stay, as plain wires, and so do its inputs. */
+export function unplugBus(workflow: Workflow, args: { busId: string; nodeId: string }): Workflow {
+  const own = cableWires(workflow, args.busId, args.nodeId);
+  return takeWiresOffBus(workflow, { edgeIds: own.map(({ edge }) => edge.id) });
+}
+
 /**
- * Pull lines out of a node's cable (all of them without `lines`): their edges
- * go, and the inputs made for them. The plug goes with the last line.
+ * Disconnect a plugged node from lines of its cable, as {@link plugBus} with
+ * `lines` connects it: their edges go, and the inputs made for them. The plug
+ * goes with the last line.
  */
-export function unplugBus(
+export function leaveOutBusLines(
   workflow: Workflow,
-  args: { busId: string; nodeId: string; lines?: string[] }
+  args: { busId: string; nodeId: string; lines: string[] }
 ): Workflow {
-  const found = find(workflow, args.busId);
-  if (!found || !isPlugged(found.bus, args.nodeId)) return workflow;
   const pulled = new Map(
-    busWires(workflow, args.busId)
-      .filter(
-        ({ edge, line }) =>
-          edge.target === args.nodeId &&
-          isCableEdge(edge, found.bus, workflow.nodes) &&
-          (!args.lines || args.lines.includes(line))
-      )
+    cableWires(workflow, args.busId, args.nodeId)
+      .filter(({ line }) => args.lines.includes(line))
       .map(({ edge, line }) => [edge, line])
   );
-  if (args.lines && pulled.size === 0) return workflow;
-  return reconcileBuses(dropCables(workflow, new Set(pulled.keys()), pulled));
+  if (pulled.size === 0) return workflow;
+  return reconcileBuses(dropCables(workflow, pulled));
 }
 
 /**

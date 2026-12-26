@@ -180,22 +180,16 @@ test('a wire into the plugged card goes to the bus, not to its cable', async ({ 
   expect(on.on).toEqual({ ...START, [BODY]: 'article.body' });
   expect(on.rest).toEqual(before.rest);
 
-  // Unplugging takes the cable's own wire and leaves this one on the bus.
-  page.on('dialog', (dialog) => void dialog.accept());
+  // Unplugging makes the cable's wire a plain one and leaves this one on the bus.
   await count(page).click();
   await item(page, 'Unplug').click();
   await expect(page.getByTestId('bus-cable')).toHaveCount(0);
   await expect(tap(page, 'merge.1-input-body')).toHaveCount(1);
   expect(wires(await save(page)).on).toEqual({ [BODY]: 'article.body' });
+  await expect(edge(page, 'read.1-title-merge.1-title')).toHaveCount(1);
+  await expect(count(page)).toHaveCount(0);
   await undo(page);
   await expect(page.getByTestId('bus-cable')).toHaveCount(1);
-
-  // The cable's wires can still come off as plain ones.
-  await count(page).click();
-  await item(page, 'Take off the bus').click();
-  await expect(edge(page, 'read.1-title-merge.1-title')).toHaveCount(1);
-  await expect(tap(page, 'merge.1-input-body')).toHaveCount(1);
-  await expect(count(page)).toHaveCount(0);
 });
 
 test('asks which bus when there are two', async ({ page }) => {

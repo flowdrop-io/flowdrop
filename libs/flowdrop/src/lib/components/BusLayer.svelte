@@ -351,9 +351,6 @@
   }
 
   function removeBusLine(busId: string, line: string): void {
-    const taken = !!lineTakers(workflow, busId).get(line)?.length;
-    const ask = taken && getBehaviorSettings().confirmDelete;
-    if (ask && !window.confirm(msg.confirmRemoveLine({ line }))) return;
     if (fd.workflow.removeBusLine({ busId, line })) say(msg.saidLineRemoved({ line }));
   }
 
@@ -424,9 +421,8 @@
         : [
             {
               id: 'remove-line',
-              icon: 'mdi:trash-can-outline',
+              icon: 'mdi:call-split',
               label: msg.removeFromBus,
-              danger: true,
               run: () => removeBusLine(busId, end.line)
             }
           ])
