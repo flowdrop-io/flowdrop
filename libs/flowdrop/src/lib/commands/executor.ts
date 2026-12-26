@@ -55,7 +55,6 @@ import {
 import {
   andThen,
   clearOfLanes,
-  describeLanes,
   executeLanesList,
   executeLanesRemove,
   executeLanesRename,
@@ -282,7 +281,6 @@ function executeAddNode(
 
   const shortId = toShortId(nodeId);
   let said = `Added ${metadata.name} as ${shortId}`;
-  let described: AddNodeResultData['lanes'];
   let placed = '';
   if (!lanes) {
     context.dispatch.addNode(node);
@@ -310,7 +308,6 @@ function executeAddNode(
         : settleCards(added, [nodeId], context);
     position = next.nodes.find((entry) => entry.id === nodeId)!.position;
     if (lane && command.position) placed = placedElsewhere(command.position, position, inside);
-    described = describeLanes(next);
     const changes = laneChanges(workflow, next);
     said = andThen(andThen(said, changes || 'It is in no lane.'), placed);
     // Lanes that did not change leave one new node, added as any other.
@@ -322,8 +319,7 @@ function executeAddNode(
     nodeId: shortId,
     type: command.nodeTypeId,
     label: metadata.name,
-    position,
-    ...(described && { lanes: described })
+    position
   };
 
   return { ok: true, message: said, data: resultData };
@@ -1248,7 +1244,7 @@ export const COMMAND_HELP: Array<{
   },
   {
     name: 'lanes',
-    syntax: 'lanes tidy <lane or set>',
+    syntax: 'lanes tidy <lane or set> [--dry-run]',
     description: 'Tidy up the nodes of a lane or a set, which shrinks to fit them'
   },
   {
@@ -1719,7 +1715,6 @@ function executeSwapNode(
   };
 
   const after = context.getWorkflow() ?? workflow;
-  if (hasLanes(workflow)) resultData.lanes = describeLanes(after);
 
   // Cap the inline list — a badly mismatched swap can drop dozens of edges,
   // and the full list is always available in resultData.droppedEdgeDetails
@@ -1777,11 +1772,9 @@ function executeMoveNode(
   const next = settleCards(moved, [node.id], context);
   const { x, y } = next.nodes.find((entry) => entry.id === node.id)!.position;
   writeLaneChange(context, workflow, next);
-  const described = describeLanes(next)!;
   return {
     ok: true,
-    message: andThen(`${to} (${x}, ${y})`, laneChanges(workflow, next)),
-    data: { lanes: described }
+    message: andThen(`${to} (${x}, ${y})`, laneChanges(workflow, next))
   };
 }
 
@@ -2407,7 +2400,14 @@ export function executeCommand(command: Command, context: CommandContext): Comma
       if (!workflow) return { ok: false, error: 'No workflow loaded', code: 'NO_WORKFLOW' };
       const target = tidyTarget(command, workflow);
       if (!target.ok) return target.result;
-      return executeBeautifyLayout({ type: 'beautify_layout', lanes: target.value }, context);
+      return executeBeautifyLayout(
+        {
+          type: 'beautify_layout',
+          lanes: target.value,
+          ...(command.dryRun && { dryRun: true })
+        },
+        context
+      );
     }
     case 'bus_list':
       return executeBusList(context);

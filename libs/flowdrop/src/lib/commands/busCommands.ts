@@ -376,6 +376,10 @@ export function executeBusRename(
   if (!bus.ok) return bus.result;
   const name = command.name.trim();
   if (!name) return fail('INVALID_ARGUMENT', 'A bus needs a name.');
+  const taken = [...readBuses(workflow)].some(
+    ([id, { label }]) => id !== bus.value.id && label.trim().toLowerCase() === name.toLowerCase()
+  );
+  if (taken) return fail('INVALID_ARGUMENT', `There is already a bus "${name}".`);
   const next = renameBus(workflow, { busId: bus.value.id, label: name });
   return done(
     context,

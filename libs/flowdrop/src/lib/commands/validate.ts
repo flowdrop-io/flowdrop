@@ -140,7 +140,7 @@ const RULES: Record<Command['type'], FieldRules> = {
   move_to_lane: { required: { nodeIds: 'strings', lane: 'stringOrNull' } },
   lanes_rename: { required: { target: 'string', name: 'string' } },
   lanes_remove: { required: { target: 'string' } },
-  lanes_tidy: { required: { target: 'string' } },
+  lanes_tidy: { required: { target: 'string' }, optional: { dryRun: 'boolean' } },
   bus_list: {},
   bus_create: { required: { wires: 'strings' }, optional: { name: 'string' } },
   bus_put: { required: { bus: 'string', wires: 'strings' } },

@@ -82,7 +82,7 @@ lanes put <nodeId>[, <nodeId>...] in <lane>         — Move nodes to a lane (na
 lanes take <nodeId>[, <nodeId>...] out              — Take nodes out of the lanes.
 lanes rename <lane or set> to <name>                — Rename a lane or a set.
 lanes remove <lane or set>                          — Remove a lane or a set. The nodes stay.
-lanes tidy <lane or set>                            — Tidy up the nodes of a lane or a set.
+lanes tidy <lane or set> [--dry-run]                — Tidy up the nodes of a lane or a set. --dry-run previews.
 bus                                                 — List the drawn buses and what is on them.
 bus create ["<name>"] with <wire>[, <wire>...]      — Draw a bus that carries these existing wires. The editor finds its path. <wire> is <nodeId>:<port> (an output, all its wires) or <nodeId>:<port>><nodeId>:<port> (one wire).
 bus put <wire>[, <wire>...] on <bus>                — Put existing wires on a bus (its id or name). One on another bus moves.

@@ -9,7 +9,9 @@
 import { defaultMessages } from '../messages/defaults.js';
 import type { Workflow, WorkflowNode, WorkflowSwimlanes } from '../types/index.js';
 import type { Box } from '../layout/arrange.js';
+import type { LayoutProposal } from '../layout/primitives.js';
 import { tidyWithLanes } from '../layout/swimlanes.js';
+import { applyProposalToNodes } from '../layout/toWorkflow.js';
 import type { LayoutOptions } from '../layout/types.js';
 import { unique } from '../utils/bus/names.js';
 import { dropCards, putInLane, takeOutOfLanes } from '../utils/swimlanes/cards.js';
@@ -432,14 +434,17 @@ function corner(draft: Draft, ids: readonly string[]): [number, number] {
   ];
 }
 
-/** Arrange the cards of one set as Tidy up does, and give its lanes their sizes. */
+/**
+ * Arrange the cards of one set as Tidy up does, and give its lanes their sizes. Returns the steps:
+ * the places suit the port orders in them, which a draft does not hold.
+ */
 function arrange(
   draft: Draft,
   setId: string,
   workflow: Workflow,
   context: CommandContext,
   options: LayoutOptions
-): void {
+): readonly LayoutProposal[] {
   const set = draft.sets.get(setId)!;
   const own = new Set(set.lanes.flatMap((lane) => lane.nodes));
   const graph = layoutGraphOf(workflow, context);
@@ -464,6 +469,22 @@ function arrange(
   set.length = laid.length;
   set.lanes.forEach((lane, i) => (lane.size = laid.lanes[i].size));
   for (const { id, x, y } of found.graph.cards) draft.positions.set(id, { x, y });
+  return found.steps;
+}
+
+/** The workflow with the port orders of a layout. */
+function withPortOrders(workflow: Workflow, steps: readonly LayoutProposal[]): Workflow {
+  const configs = new Map(
+    applyProposalToNodes(workflow.nodes, steps).flatMap(({ nodeId, config }) =>
+      config ? [[nodeId, config] as const] : []
+    )
+  );
+  if (configs.size === 0) return workflow;
+  const nodes = workflow.nodes.map((node) => {
+    const config = configs.get(node.id);
+    return config ? { ...node, data: { ...node.data, config } } : node;
+  });
+  return { ...workflow, nodes };
 }
 
 /** Move a new set, cards and all, below any set it lies on. */
@@ -548,10 +569,10 @@ export function executeSetLanes(
     length: old?.length ?? MIN_SET_LENGTH,
     lanes
   });
-  arrange(draft, setId, workflow, context, options);
+  const steps = arrange(draft, setId, workflow, context, options);
   if (!old) clearOtherSets(draft, setId);
   settle(draft, before, [setId], new Set(leaving));
-  const next = commit(workflow, draft);
+  const next = withPortOrders(commit(workflow, draft), steps);
 
   const title = setName(setId, draft.sets.get(setId)!);
   const count = `${listed.length} node${listed.length === 1 ? '' : 's'}`;

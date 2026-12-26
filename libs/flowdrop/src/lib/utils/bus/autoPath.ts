@@ -12,7 +12,7 @@
 
 import type { BusPoint } from '../../types/index.js';
 import { nearestOnPath, pathLength, samePoint, snap, tidyPath } from './path.js';
-import { busRoutes, type BusEndpoint, type BusObstacle } from './route.js';
+import { busRoutes, type BusBudget, type BusEndpoint, type BusObstacle } from './route.js';
 
 /** How far a bus stays from the cards it runs over, under or beside. */
 const CLEAR = 60;
@@ -24,6 +24,13 @@ const APART = 40;
 const SHORTLIST = 16;
 /** Fewer for a bus with many wires, so that finding a path never takes long. */
 const WIRES_TRIED = 320;
+/**
+ * What finding the paths of all buses may cost, about half a second. A workflow of ordinary size
+ * needs a small part of it; past it, a bus gets the best path found so far.
+ */
+export const BUS_BUDGET = 40_000_000;
+/** How many distances from a port to a shape a first look at the shapes may take. */
+const FIRST_LOOK = 3_000_000;
 /** What it costs to lie on a bus that is already there. */
 const TAKEN_COST = 2000;
 
@@ -56,12 +63,13 @@ function lanes([low, high]: Span): number[] {
   );
 }
 
+/** The middles of the lanes between the columns. */
+const middlesOf = (cards: readonly BusObstacle[]): Set<number> =>
+  new Set(free(cards.map((card): Span => [card.x, card.x + card.width])).map((s) => lanes(s)[0]));
+
 /** What a path costs for uprights that are not in the middle of a lane. */
-function aside(path: readonly BusPoint[], cards: readonly BusObstacle[], wires: number): number {
-  const middles = free(cards.map((card): Span => [card.x, card.x + card.width])).map(
-    (span) => lanes(span)[0]
-  );
-  const off = path.slice(1).some(([x], i) => x === path[i][0] && !middles.includes(x));
+function aside(path: readonly BusPoint[], middles: ReadonlySet<number>, wires: number): number {
+  const off = path.slice(1).some(([x], i) => x === path[i][0] && !middles.has(x));
   return off ? ASIDE_COST * wires : 0;
 }
 
@@ -87,11 +95,27 @@ function lieTogether(a: readonly BusPoint[], b: readonly BusPoint[]): boolean {
   );
 }
 
+/** At most `most` of the lanes, from the first to the last; the middles before those beside them. */
+function thinned(all: number[], middles: ReadonlySet<number>, most: number): number[] {
+  if (all.length <= most) return all;
+  const some = all.filter((at) => middles.has(at));
+  if (some.length <= most) return some;
+  return Array.from(
+    { length: most },
+    (_, i) => some[Math.round((i * (some.length - 1)) / (most - 1))]
+  );
+}
+
 /** Every shape worth a look, from left to right and longer than it needs to be. */
 function shapes(ends: readonly BusEndpoint[], cards: readonly BusObstacle[]): BusPoint[][] {
   const top = Math.min(...cards.map((card) => card.y));
   const bottom = Math.max(...cards.map((card) => card.y + card.height));
-  const uprights = free(cards.map((card): Span => [card.x, card.x + card.width])).flatMap(lanes);
+  // Six shapes for each pair of uprights, and each is held against every port.
+  const uprights = thinned(
+    free(cards.map((card): Span => [card.x, card.x + card.width])).flatMap(lanes),
+    middlesOf(cards),
+    Math.max(8, Math.floor(Math.sqrt(FIRST_LOOK / (3 * ends.length))))
+  );
   const levels = free(cards.map((card): Span => [card.y, card.y + card.height])).flatMap(lanes);
   const portX = ends.map((end) => end.port[0]);
   const portY = ends.map((end) => end.port[1]);
@@ -182,53 +206,71 @@ function trimmed(path: BusPoint[], joints: readonly BusPoint[]): BusPoint[] {
 
 /**
  * The best path for a bus with these ends around these cards, or null when it
- * has none. `taken` are the paths of other buses, to keep off.
+ * has none. `taken` are the paths of other buses, to keep off. When the budget
+ * runs out it is the best one found by then.
  */
 export function autoBusPath(
   ends: readonly BusEndpoint[],
   cards: readonly BusObstacle[],
-  taken: ReadonlyArray<readonly BusPoint[]> = []
+  taken: ReadonlyArray<readonly BusPoint[]> = [],
+  budget: BusBudget = { left: BUS_BUDGET }
 ): BusPoint[] | null {
   if (ends.length === 0 || cards.length === 0) return null;
   // A pin belongs to the path that goes.
   const loose = ends.map(({ pin: _pin, ...end }) => end);
-  const penalty = (path: BusPoint[]) =>
-    taken.filter((other) => lieTogether(path, other)).length * TAKEN_COST;
+  const middles = middlesOf(cards);
+  /** What a path costs without its wires. */
+  const own = (path: BusPoint[]) =>
+    pathLength(path) +
+    taken.filter((other) => lieTogether(path, other)).length * TAKEN_COST +
+    aside(path, middles, ends.length);
 
-  const seen = new Set<string>();
-  const shortlist = shapes(loose, cards)
-    .map((path) => {
-      const reach = loose.map((end) => nearestOnPath(path, end.port));
-      const short = trimmed(
-        path,
-        reach.map(({ at }) => at)
-      );
-      const wires = reach.reduce((sum, { distance }) => sum + distance, 0);
-      const guess = wires + pathLength(short) + penalty(short) + aside(short, cards, ends.length);
-      return { path, guess, short: String(short) };
-    })
-    .sort((a, b) => a.guess - b.guess)
+  const most = Math.max(4, Math.min(SHORTLIST, Math.round(WIRES_TRIED / ends.length)));
+  /** The best at first sight, best first. */
+  const shortlist: { path: BusPoint[]; short: BusPoint[]; wires: number; guess: number }[] = [];
+  for (const path of shapes(loose, cards)) {
+    const limit = shortlist.length < most ? Infinity : shortlist[most - 1].guess;
+    const spots: BusPoint[] = [];
+    let wires = 0;
+    for (const { port } of loose) {
+      const { at, distance } = nearestOnPath(path, port);
+      wires += distance;
+      // Its wires alone make it worse than the others.
+      if (wires >= limit) break;
+      spots.push(at);
+    }
+    if (wires >= limit) continue;
+    const short = trimmed(path, spots);
+    const guess = wires + own(short);
+    if (guess >= limit) continue;
     // Many shapes come down to the same one once they are cut.
-    .filter(({ short }) => !seen.has(short) && seen.add(short))
-    .slice(0, Math.max(4, Math.min(SHORTLIST, Math.round(WIRES_TRIED / ends.length))));
+    const twin = shortlist.findIndex((other) => String(other.short) === String(short));
+    if (twin >= 0) {
+      if (shortlist[twin].guess <= guess) continue;
+      shortlist.splice(twin, 1);
+    }
+    const after = shortlist.findIndex((other) => other.guess > guess);
+    shortlist.splice(after < 0 ? shortlist.length : after, 0, { path, short, wires, guess });
+    shortlist.length = Math.min(shortlist.length, most);
+  }
 
   let best: { path: BusPoint[]; cost: number } | undefined;
-  for (const { path } of shortlist) {
+  for (const { path, wires } of shortlist) {
+    // No wire is shorter than the way straight to the bus.
+    if (best && wires >= best.cost) continue;
     const joints = (on: BusPoint[]) => {
-      const { routes, cost } = busRoutes(on, loose, cards);
-      return { cost, at: [...routes.values()].map((route) => route.at) };
+      const found = busRoutes(on, loose, cards, budget);
+      return found && { cost: found.cost, at: [...found.routes.values()].map(({ at }) => at) };
     };
-    const short = trimmed(path, joints(path).at);
+    const whole = joints(path);
+    if (!whole) break;
+    const short = trimmed(path, whole.at);
     const wired = joints(short);
-    const cost =
-      wired.cost +
-      pathLength(short) +
-      penalty(short) +
-      aside(short, cards, ends.length) +
-      cramped(short, wired.at);
+    if (!wired) break;
+    const cost = wired.cost + own(short) + cramped(short, wired.at);
     if (!best || cost < best.cost) best = { path: short, cost };
   }
-  return best?.path ?? null;
+  return best?.path ?? shortlist[0]?.short ?? null;
 }
 
 /** The same shape moved under all cards and buses, for a bus with nothing on it. */

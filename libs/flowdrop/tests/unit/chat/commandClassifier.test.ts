@@ -119,9 +119,10 @@ describe('isLayoutCommand', () => {
 });
 
 describe('isDocumentChange', () => {
-  it('honours dryRun only for the two layout previews', () => {
+  it('honours dryRun only for the layout previews', () => {
     expect(isDocumentChange({ type: 'beautify_layout', dryRun: true })).toBe(false);
     expect(isDocumentChange({ type: 'beautify_node', dryRun: true })).toBe(false);
+    expect(isDocumentChange({ type: 'lanes_tidy', dryRun: true })).toBe(false);
     expect(isDocumentChange({ type: 'beautify_layout' })).toBe(true);
   });
 

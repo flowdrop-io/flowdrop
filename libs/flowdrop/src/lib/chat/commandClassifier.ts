@@ -108,7 +108,11 @@ export function isViewCommand(commandType: string): boolean {
 }
 
 /** Commands whose `dryRun` flag really is a preview: they report and change nothing. */
-const DRY_RUN_COMMANDS: ReadonlySet<string> = new Set(['beautify_layout', 'beautify_node']);
+const DRY_RUN_COMMANDS: ReadonlySet<string> = new Set([
+  'beautify_layout',
+  'beautify_node',
+  'lanes_tidy'
+]);
 
 /**
  * Whether running a command would change the user's workflow document: it is
@@ -116,7 +120,7 @@ const DRY_RUN_COMMANDS: ReadonlySet<string> = new Set(['beautify_layout', 'beaut
  * the layout opt-out all ask this one question.
  *
  * `dryRun` is honoured only where the command is a preview
- * (`beautify_layout`, `beautify_node`). On any other command the flag is
+ * (`beautify_layout`, `beautify_node`, `lanes_tidy`). On any other command the flag is
  * ignored, so a `delete_node` with `dryRun: true` is still a change and a
  * locked or read-only editor refuses it.
  *
