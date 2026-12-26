@@ -20,7 +20,7 @@
   import { toast as toastApi, type Toast } from 'svelte-5-french-toast';
   import Button from '../primitives/Button.svelte';
   import { m } from '../../messages/context.js';
-  import type { ToastAction, ToastKind } from '../../services/toastQueue.js';
+  import type { ToastAction, ToastDetail, ToastKind } from '../../services/toastQueue.js';
 
   interface Props {
     toast: Toast;
@@ -28,7 +28,7 @@
     text: string;
     /** Why it happened, one short paragraph. */
     body?: string;
-    details?: readonly string[];
+    details?: readonly ToastDetail[];
     /** Single action; kept for callers outside the library. */
     action?: ToastAction;
     /** Follow-up steps, shown after `action`. */
@@ -97,7 +97,21 @@
     {#if details.length}
       <ul class="flowdrop-toast-details">
         {#each details as detail, i (i)}
-          <li>{detail}</li>
+          <li>
+            {#if typeof detail === 'string'}
+              {detail}
+            {:else}
+              {detail.text}
+              {#if detail.link}
+                <a
+                  class="flowdrop-toast-link"
+                  href={detail.link.href}
+                  target="_blank"
+                  rel="noopener noreferrer">{detail.link.label}</a
+                >
+              {/if}
+            {/if}
+          </li>
         {/each}
       </ul>
     {/if}

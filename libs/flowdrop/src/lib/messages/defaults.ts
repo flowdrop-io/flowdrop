@@ -1471,6 +1471,13 @@ export const defaultMessages = {
     }
   },
 
+  // The notice after a save the backend accepted with warnings.
+  saveWarnings: {
+    title: 'Saved with warnings',
+    // The link beside a warning that has a page resolving it; opens in a new tab.
+    open: 'Open (new tab)'
+  },
+
   // The confirm dialog the editor shows before a save that breaks or changes what uses the workflow.
   impact: {
     title: 'Before you save',

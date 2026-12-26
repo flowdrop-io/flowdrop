@@ -326,6 +326,8 @@ export type { AuthProvider, StaticAuthConfig, CallbackAuthConfig } from '../type
 export type {
   FlowDropEventHandlers,
   FlowDropFeatures,
+  SaveResult,
+  SaveWarning,
   WorkflowChangeType
 } from '../types/events.js';
 

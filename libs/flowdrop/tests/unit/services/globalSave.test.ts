@@ -47,6 +47,7 @@ const {
   versionState,
   mockShowInfo,
   mockShowSuccess,
+  mockShowWarning,
   mockClientLoad,
   mockStoreInitialize
 } = vi.hoisted(() => ({
@@ -67,6 +68,7 @@ const {
   versionState: { editVersion: 0, locked: false },
   mockShowInfo: vi.fn(),
   mockShowSuccess: vi.fn(),
+  mockShowWarning: vi.fn(),
   mockClientLoad: vi.fn(),
   mockStoreInitialize: vi.fn()
 }));
@@ -110,6 +112,7 @@ vi.mock('$lib/stores/instanceContainer.svelte.js', () => {
     },
     messages: () => ({
       autoSave: { waiting: 'Autosave is waiting' },
+      saveWarnings: { title: 'Saved with warnings', open: 'Open' },
       lock: { saveRefused: 'The editor is locked, so nothing was saved.' },
       impact: {
         refused: {
@@ -147,6 +150,7 @@ vi.mock('$lib/services/toastService.js', () => ({
   apiToasts: { loading: vi.fn(() => 'toast-id'), error: vi.fn() },
   workflowToasts: { saved: vi.fn() },
   showError: vi.fn(),
+  showWarning: (...args: unknown[]) => mockShowWarning(...args),
   dismissToast: vi.fn()
 }));
 
@@ -739,6 +743,86 @@ describe('globalSaveWorkflow', () => {
       await globalSaveWorkflow({ eventHandlers: { onAfterSave } });
 
       expect(onAfterSave).toHaveBeenCalledWith(saved);
+    });
+  });
+
+  describe('save warnings', () => {
+    const warnings = [
+      {
+        code: 'needs_approval',
+        message: 'Step "Save" needs an approval.',
+        url: '/admin/approve/1'
+      },
+      { code: 'other', message: 'A second notice.', url: null }
+    ];
+
+    function answerWith(data: object) {
+      mockGetWorkflowStore.mockReturnValue(storeWorkflow('wf-1'));
+      mockClientUpdate.mockResolvedValue({ ...backendWorkflow('wf-1'), ...data });
+    }
+
+    it('shows a warning toast with each message and its link', async () => {
+      answerWith({ warnings });
+
+      expect(await globalSaveWorkflow({})).toBe(true);
+
+      expect(mockShowWarning).toHaveBeenCalledWith({
+        title: 'Saved with warnings',
+        details: [
+          {
+            text: 'Step "Save" needs an approval.',
+            link: { label: 'Open', href: '/admin/approve/1' }
+          },
+          'A second notice.'
+        ]
+      });
+    });
+
+    it('draws no link for an address that may not be followed', async () => {
+      answerWith({ warnings: [{ code: 'c', message: 'M', url: 'javascript:void(0)' }] });
+
+      await globalSaveWorkflow({});
+
+      expect(mockShowWarning).toHaveBeenCalledWith({
+        title: 'Saved with warnings',
+        details: ['M']
+      });
+    });
+
+    it('hands the warnings to onAfterSave, apart from the workflow', async () => {
+      answerWith({ warnings });
+      const onAfterSave = vi.fn().mockResolvedValue(undefined);
+      const onSaved = vi.fn();
+
+      await globalSaveWorkflow({ eventHandlers: { onAfterSave }, onSaved });
+
+      const [saved, result] = onAfterSave.mock.calls[0];
+      expect(saved).not.toHaveProperty('warnings');
+      expect(onSaved.mock.calls[0][0]).not.toHaveProperty('warnings');
+      expect(result.warnings.map((w: { message: string }) => w.message)).toEqual([
+        'Step "Save" needs an approval.',
+        'A second notice.'
+      ]);
+    });
+
+    it('shows no toast when toasts are off, and still tells the host', async () => {
+      answerWith({ warnings });
+      const onAfterSave = vi.fn().mockResolvedValue(undefined);
+
+      await globalSaveWorkflow({ features: { showToasts: false }, eventHandlers: { onAfterSave } });
+
+      expect(mockShowWarning).not.toHaveBeenCalled();
+      expect(onAfterSave.mock.calls[0][1].warnings).toHaveLength(2);
+    });
+
+    it.each([[{}], [{ warnings: [] }]])('shows nothing for %j', async (data) => {
+      answerWith(data);
+      const onAfterSave = vi.fn().mockResolvedValue(undefined);
+
+      await globalSaveWorkflow({ eventHandlers: { onAfterSave } });
+
+      expect(mockShowWarning).not.toHaveBeenCalled();
+      expect(onAfterSave.mock.calls[0]).toHaveLength(1);
     });
   });
 

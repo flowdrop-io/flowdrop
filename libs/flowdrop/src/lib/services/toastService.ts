@@ -19,10 +19,11 @@ import {
   planToastEviction,
   type ActiveToast,
   type ToastAction,
+  type ToastDetail,
   type ToastKind
 } from './toastQueue.js';
 
-export type { ToastAction } from './toastQueue.js';
+export type { ToastAction, ToastDetail } from './toastQueue.js';
 
 /**
  * TYPE DEBT — remove when svelte-5-french-toast types `Renderable` as
@@ -35,7 +36,7 @@ const asRenderable = <P extends Record<string, unknown>>(component: unknown) =>
 const toastBody = asRenderable<{
   text: string;
   body?: string;
-  details?: readonly string[];
+  details?: readonly ToastDetail[];
   actions?: readonly ToastAction[];
   kind: ToastKind;
   dismissible: boolean;
@@ -85,7 +86,7 @@ export type ToastType = 'success' | 'error' | 'warning' | 'info' | 'loading';
 export interface ToastContent {
   title: string;
   body?: string;
-  details?: readonly string[];
+  details?: readonly ToastDetail[];
   action?: ToastAction;
   /** Several follow-up steps; listed after `action`. */
   actions?: readonly ToastAction[];
@@ -104,7 +105,7 @@ export interface ToastOptions {
    * warnings only). Pass `ApiError.details` here. Same as `details` on a
    * `ToastContent`; the content's own list wins.
    */
-  details?: readonly string[];
+  details?: readonly ToastDetail[];
   /** Same as `action` on a `ToastContent`; the content's own action wins. */
   action?: ToastAction;
   /** Same as `actions` on a `ToastContent`; the content's own list wins. */
@@ -144,7 +145,10 @@ function actionList(content: ToastContent): ToastAction[] {
 
 /** Default id for a persistent toast: one per distinct text. */
 function dedupeId(kind: string, content: ToastContent): string {
-  return `${kind}:${[content.title, content.body ?? '', ...(content.details ?? [])].join('\n')}`;
+  const details = (content.details ?? []).map((detail) =>
+    typeof detail === 'string' ? detail : `${detail.text} ${detail.link?.href ?? ''}`
+  );
+  return `${kind}:${[content.title, content.body ?? '', ...details].join('\n')}`;
 }
 
 /** The toasts on screen now, for the queue rules. */

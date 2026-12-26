@@ -110,7 +110,9 @@ export type { AuthProvider, StaticAuthConfig, CallbackAuthConfig } from '../type
 export type {
   WorkflowChangeType,
   FlowDropEventHandlers,
-  FlowDropFeatures
+  FlowDropFeatures,
+  SaveResult,
+  SaveWarning
 } from '../types/events.js';
 
 // Form field types (no component dependencies)

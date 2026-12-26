@@ -18,7 +18,16 @@ import { stripExecutionInfo } from '$lib/utils/nodeStatus.js';
 import { playgroundForSave } from '$lib/utils/playgroundChat.js';
 import { buildSaveBody } from '$lib/utils/workflowDraft.js';
 import type { ApiError } from '$lib/api/enhanced-client.js';
-import { apiToasts, workflowToasts, dismissToast, showInfo, showSuccess } from './toastService.js';
+import {
+  apiToasts,
+  workflowToasts,
+  dismissToast,
+  showInfo,
+  showSuccess,
+  showWarning
+} from './toastService.js';
+import { splitSaveWarnings } from '../utils/saveWarnings.js';
+import { safeLinkUrl } from '../utils/links.js';
 import { logger } from '../utils/logger.js';
 import {
   checkImpact,
@@ -30,7 +39,7 @@ import {
 import { confirmImpact, impactPending } from './impactGate.js';
 import type { ImpactAnswer, ImpactReport, SavedCopy } from '$lib/types/impact.js';
 import { scopeSelector } from '$lib/themes/scopedSkinCss.js';
-import type { FlowDropEventHandlers, FlowDropFeatures } from '$lib/types/events.js';
+import type { FlowDropEventHandlers, FlowDropFeatures, SaveWarning } from '$lib/types/events.js';
 import { DEFAULT_FEATURES } from '$lib/types/events.js';
 
 // ---------------------------------------------------------------------------
@@ -179,6 +188,18 @@ function inUseRefusal(error: unknown, earlier: ImpactReport | undefined): Impact
 function isSaveConflict(error: unknown): ApiError | null {
   const e = error as Partial<ApiError> | null;
   return e?.status === 409 && e.errorData?.error_code === 'CONFLICT' ? (error as ApiError) : null;
+}
+
+/** The notice for a save the backend accepted with warnings; it stays until closed. */
+function showSaveWarnings(fd: FlowDropInstance, warnings: SaveWarning[]): void {
+  const copy = fd.messages().saveWarnings;
+  showWarning({
+    title: copy.title,
+    details: warnings.map((warning) => {
+      const href = safeLinkUrl(warning.url);
+      return href ? { text: warning.message, link: { label: copy.open, href } } : warning.message;
+    })
+  });
 }
 
 /**
@@ -410,11 +431,12 @@ async function runSave(fd: FlowDropInstance, options: GlobalSaveOptions): Promis
     // Persist via this instance's API client.
     // id-presence (computed above) decides update vs create — never UUID-regex.
     const apiClient = fd.api.client;
-    const savedWorkflow: Workflow = isExistingWorkflow
+    const response: Workflow = isExistingWorkflow
       ? followRenames === undefined
         ? await apiClient.updateWorkflow(finalWorkflow.id, finalWorkflow)
         : await apiClient.updateWorkflow(finalWorkflow.id, finalWorkflow, { followRenames })
       : await apiClient.saveWorkflow(finalWorkflow);
+    const { workflow: savedWorkflow, warnings } = splitSaveWarnings(response);
 
     // If the server assigned a new ID, sync the store
     if (savedWorkflow.id && savedWorkflow.id !== finalWorkflow.id) {
@@ -460,11 +482,16 @@ async function runSave(fd: FlowDropInstance, options: GlobalSaveOptions): Promis
     if (loadingToast) dismissToast(loadingToast);
     if (features.showToasts) {
       workflowToasts.saved(finalWorkflow.name);
+      if (warnings.length > 0) showSaveWarnings(fd, warnings);
     }
 
     // After-save hook
     if (eventHandlers?.onAfterSave) {
-      await eventHandlers.onAfterSave(savedWorkflow);
+      if (warnings.length > 0) {
+        await eventHandlers.onAfterSave(savedWorkflow, { warnings });
+      } else {
+        await eventHandlers.onAfterSave(savedWorkflow);
+      }
     }
     return true;
   } catch (error) {

@@ -34,6 +34,23 @@ export type WorkflowChangeType =
   | 'name'
   | 'description';
 
+/** One thing the backend reports about a workflow it has just saved. */
+export interface SaveWarning {
+  /** Stable code of the finding. */
+  code: string;
+  /** What to tell the person. */
+  message: string;
+  /** The setting concerned, when the backend names one. */
+  locator?: string;
+  /** A page that resolves the warning: a site path or an `http(s)` address. */
+  url?: string;
+}
+
+/** What a successful save reports beside the workflow itself. */
+export interface SaveResult {
+  warnings: SaveWarning[];
+}
+
 /**
  * High-level event handlers for enterprise integration
  *
@@ -116,8 +133,10 @@ export interface FlowDropEventHandlers {
    * Useful for showing success notifications or clearing draft storage.
    *
    * @param workflow - The saved workflow (may include server-assigned IDs)
+   * @param result - Present only when the backend saved the workflow with
+   *   warnings (`data.warnings`)
    */
-  onAfterSave?: (workflow: Workflow) => Promise<void>;
+  onAfterSave?: (workflow: Workflow, result?: SaveResult) => Promise<void>;
 
   /**
    * Called after the refused save was saved as a copy instead ("Save as a copy"

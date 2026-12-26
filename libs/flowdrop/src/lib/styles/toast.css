@@ -137,6 +137,12 @@
   margin-top: 2px;
 }
 
+.flowdrop-toaster.flowdrop-toaster .flowdrop-toast-link {
+  color: var(--fd-primary);
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
 .flowdrop-toaster.flowdrop-toaster .flowdrop-toast-close {
   flex: 0 0 auto;
   align-self: start;

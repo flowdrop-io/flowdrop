@@ -24,7 +24,7 @@ let instance: ReturnType<typeof mount> | null = null;
 function render(props: {
   text: string;
   body?: string;
-  details?: readonly string[];
+  details?: readonly (string | { text: string; link?: { label: string; href: string } })[];
   action?: { label: string; onClick: () => void; keepOpen?: boolean };
   actions?: { label: string; onClick: () => void; primary?: boolean; keepOpen?: boolean }[];
   kind?: 'success' | 'error' | 'warning' | 'info';
@@ -66,6 +66,18 @@ describe('DismissibleToast', () => {
       'Required input is not connected',
       'No model'
     ]);
+  });
+
+  it('draws the link of a reason as one that opens in a new tab', () => {
+    const el = render({
+      text: 'x',
+      details: [{ text: 'Needs approval', link: { label: 'Open', href: '/admin/1' } }, 'Plain']
+    });
+    const link = el.querySelector<HTMLAnchorElement>('.flowdrop-toast-details a');
+    expect(link?.getAttribute('href')).toBe('/admin/1');
+    expect(link?.target).toBe('_blank');
+    expect(link?.rel).toBe('noopener noreferrer');
+    expect(el.querySelectorAll('.flowdrop-toast-details a')).toHaveLength(1);
   });
 
   it('dismisses its own toast from the close button', () => {

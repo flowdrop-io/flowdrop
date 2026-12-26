@@ -25,6 +25,9 @@ export interface ToastAction {
   keepOpen?: boolean;
 }
 
+/** One reason listed under a toast, optionally with a link that opens in a new tab. */
+export type ToastDetail = string | { text: string; link?: { label: string; href: string } };
+
 export interface ActiveToast {
   id: string;
   kind: ToastKind;
