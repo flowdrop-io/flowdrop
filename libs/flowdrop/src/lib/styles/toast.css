@@ -131,6 +131,15 @@
   color: var(--fd-foreground, inherit);
   font-size: var(--fd-text-meta, var(--fd-text-xs, 0.85em));
   line-height: 18px;
+  /* A long list scrolls inside the notice instead of running off the screen. */
+  max-height: min(40vh, calc(var(--fd-space-7xl, 4rem) * 4));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.flowdrop-toaster.flowdrop-toaster .flowdrop-toast-details:focus-visible {
+  outline: var(--fd-ring-width, 2px) solid var(--fd-ring, var(--fd-primary));
+  outline-offset: calc(-1 * var(--fd-ring-width, 2px));
 }
 
 .flowdrop-toaster.flowdrop-toaster .flowdrop-toast-details li + li {

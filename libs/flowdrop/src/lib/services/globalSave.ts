@@ -26,6 +26,7 @@ import {
   showSuccess,
   showWarning
 } from './toastService.js';
+import { closedByPerson, forgetClosed } from './toastClosed.js';
 import {
   carrySaveWarnings,
   splitSaveWarnings,
@@ -200,16 +201,36 @@ function isSaveConflict(error: unknown): ApiError | null {
   return e?.status === 409 && e.errorData?.error_code === 'CONFLICT' ? (error as ApiError) : null;
 }
 
-/** The notice for a save the backend accepted with warnings; it stays until closed. */
-function showSaveWarnings(fd: FlowDropInstance, warnings: SaveWarning[]): void {
+/** The last warnings notice of each instance. */
+const warningNotices = new WeakMap<FlowDropInstance, { id: string; key: string }>();
+
+function clearSaveWarnings(fd: FlowDropInstance): void {
+  const notice = warningNotices.get(fd);
+  if (!notice) return;
+  warningNotices.delete(fd);
+  dismissToast(notice.id);
+}
+
+/**
+ * The notice for a save the backend accepted with warnings; it stays until
+ * closed. `repeatable` is false for autosave, which must not reopen a notice
+ * the person closed.
+ */
+function showSaveWarnings(fd: FlowDropInstance, warnings: SaveWarning[], repeatable = true): void {
+  const key = JSON.stringify([fd.workflow.current?.id, warnings]);
+  const last = warningNotices.get(fd);
+  if (last?.key === key && !repeatable && closedByPerson(last.id)) return;
+  if (last && last.key !== key) clearSaveWarnings(fd);
   const copy = fd.messages().saveWarnings;
-  showWarning({
+  const id = showWarning({
     title: copy.title,
     details: warnings.map((warning) => {
       const href = safeLinkUrl(warning.url);
       return href ? { text: warning.message, link: { label: copy.open, href } } : warning.message;
     })
   });
+  forgetClosed(id);
+  warningNotices.set(fd, { id, key });
 }
 
 /**
@@ -243,7 +264,7 @@ async function flushPendingFormChanges(): Promise<void> {
 /** The save running now, per instance: a second call joins it. */
 const inFlight = new WeakMap<
   FlowDropInstance,
-  { promise: Promise<boolean>; interactive: boolean }
+  { promise: Promise<boolean>; interactive: boolean; warnings: SaveWarning[] }
 >();
 
 /** The editVersion at which a non-interactive save was last refused for needing an answer. */
@@ -301,21 +322,34 @@ export function globalSaveWorkflow(options: GlobalSaveOptions = {}): Promise<boo
   const fd = options.instance ?? getDefaultInstance();
   const running = inFlight.get(fd);
   if (running) {
+    // Whoever takes the running save's outcome also takes what it was warned of.
+    const share = (saved: boolean): boolean => {
+      if (running.warnings.length > 0) options.onWarnings?.(running.warnings);
+      return saved;
+    };
     // A person's save that lands on an autosave waits for it, then asks itself
     // when the autosave did not write (it never asks the impact question).
-    if (options.interactive === false || running.interactive) return running.promise;
+    if (options.interactive === false || running.interactive) {
+      return options.onWarnings ? running.promise.then(share) : running.promise;
+    }
     return running.promise.then((saved) =>
-      saved && !fd.workflow.isDirty ? true : globalSaveWorkflow(options)
+      saved && !fd.workflow.isDirty ? share(true) : globalSaveWorkflow(options)
     );
   }
-  const promise = runSave(fd, options).finally(() => {
+  const warnings: SaveWarning[] = [];
+  const promise = runSave(fd, options, warnings).finally(() => {
     if (inFlight.get(fd)?.promise === promise) inFlight.delete(fd);
   });
-  inFlight.set(fd, { promise, interactive: options.interactive !== false });
+  inFlight.set(fd, { promise, interactive: options.interactive !== false, warnings });
   return promise;
 }
 
-async function runSave(fd: FlowDropInstance, options: GlobalSaveOptions): Promise<boolean> {
+async function runSave(
+  fd: FlowDropInstance,
+  options: GlobalSaveOptions,
+  /** Filled with the backend's warnings, for the calls that join this save. */
+  heard: SaveWarning[]
+): Promise<boolean> {
   const { eventHandlers, onMarkAsSaved, onSaved } = options;
   const features = { ...DEFAULT_FEATURES, ...options.features };
   const readWorkflow = () => fd.workflow.current;
@@ -428,6 +462,7 @@ async function runSave(fd: FlowDropInstance, options: GlobalSaveOptions): Promis
           options.onRefused?.(refusalOutcome(answer));
         }
         if (answer.action === 'copied') {
+          heard.push(...(answer.copy.warnings ?? []));
           await afterSavedAsCopy(answer.copy, finalWorkflow, fd, options, features.showToasts);
           return false;
         }
@@ -479,7 +514,9 @@ async function runSave(fd: FlowDropInstance, options: GlobalSaveOptions): Promis
     // stamp rather than the one this save just superseded.
     fd.workflow.acknowledgeServer({ revision: savedWorkflow.revision, can: savedWorkflow.can });
 
+    heard.push(...warnings);
     if (warnings.length > 0) options.onWarnings?.(warnings);
+    else clearSaveWarnings(fd);
 
     // Mark dirty state as clean
     if (onMarkAsSaved) {
@@ -503,7 +540,7 @@ async function runSave(fd: FlowDropInstance, options: GlobalSaveOptions): Promis
     if (loadingToast) dismissToast(loadingToast);
     if (features.showToasts) {
       workflowToasts.saved(finalWorkflow.name);
-      if (warnings.length > 0) showSaveWarnings(fd, warnings);
+      if (warnings.length > 0) showSaveWarnings(fd, warnings, interactive);
     }
 
     // After-save hook
@@ -547,6 +584,7 @@ async function runSave(fd: FlowDropInstance, options: GlobalSaveOptions): Promis
       });
       options.onRefused?.(refusalOutcome(answer));
       if (answer.action === 'copied') {
+        heard.push(...(answer.copy.warnings ?? []));
         await afterSavedAsCopy(answer.copy, draftForCopy, fd, options, features.showToasts);
       }
       return false;

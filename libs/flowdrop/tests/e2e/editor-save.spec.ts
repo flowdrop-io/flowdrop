@@ -354,3 +354,35 @@ test.describe('Save Workflow', () => {
     });
   });
 });
+
+test.describe('Save warnings', () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name === 'Mobile Chrome', 'Editor requires desktop-width viewport');
+  });
+
+  test('a very long list scrolls inside the notice, by keyboard too', async ({ page }) => {
+    const warnings = Array.from({ length: 80 }, (_, i) => ({ code: 'c', message: `Notice ${i}` }));
+    await page.route('**/api/flowdrop/workflows/**', async (route) => {
+      if (!['PUT', 'POST'].includes(route.request().method())) return route.fallback();
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          data: { ...route.request().postDataJSON(), warnings }
+        })
+      });
+    });
+    await gotoEditor(page, 'simple');
+    await page.locator('.flowdrop-navbar__primary-action', { hasText: 'Save' }).click();
+
+    const list = page.locator('.flowdrop-toast-details').first();
+    await expect(list).toHaveAttribute('tabindex', '0');
+    const box = (await list.boundingBox())!;
+    expect(box.y + box.height).toBeLessThan(page.viewportSize()!.height);
+
+    await list.focus();
+    await page.keyboard.press('End');
+    await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  });
+});

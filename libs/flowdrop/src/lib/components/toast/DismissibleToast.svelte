@@ -20,6 +20,7 @@
   import { toast as toastApi, type Toast } from 'svelte-5-french-toast';
   import Button from '../primitives/Button.svelte';
   import { m } from '../../messages/context.js';
+  import { noteClosedByPerson } from '../../services/toastClosed.js';
   import type { ToastAction, ToastDetail, ToastKind } from '../../services/toastQueue.js';
 
   interface Props {
@@ -57,6 +58,27 @@
     )
   );
 
+  const uid = $props.id();
+  const headlineId = `${uid}-headline`;
+
+  // A list too long for the screen scrolls, and then the keyboard must reach it.
+  let list = $state<HTMLUListElement>();
+  let scrolls = $state(false);
+  $effect(() => {
+    const element = list;
+    if (!element || details.length === 0) return;
+    const measure = () => (scrolls = element.scrollHeight > element.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  });
+
+  function close(): void {
+    noteClosedByPerson(toast.id);
+    toastApi.dismiss(toast.id);
+  }
+
   function run(item: ToastAction): void {
     item.onClick();
     if (!item.keepOpen) toastApi.dismiss(toast.id);
@@ -90,12 +112,18 @@
     </svg>
   </span>
   <div class="flowdrop-toast-text">
-    <p class="flowdrop-toast-headline">{text}</p>
+    <p class="flowdrop-toast-headline" id={headlineId}>{text}</p>
     {#if body}
       <p class="flowdrop-toast-body">{body}</p>
     {/if}
     {#if details.length}
-      <ul class="flowdrop-toast-details">
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <ul
+        class="flowdrop-toast-details"
+        bind:this={list}
+        tabindex={scrolls ? 0 : undefined}
+        aria-labelledby={scrolls ? headlineId : undefined}
+      >
         {#each details as detail, i (i)}
           <li>
             {#if typeof detail === 'string'}
@@ -132,7 +160,7 @@
       type="button"
       class="flowdrop-toast-close"
       aria-label={m().notice.dismiss}
-      onclick={() => toastApi.dismiss(toast.id)}
+      onclick={close}
     >
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
         <path

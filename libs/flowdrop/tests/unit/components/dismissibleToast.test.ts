@@ -9,6 +9,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import type { Toast } from 'svelte-5-french-toast';
+import { closedByPerson } from '$lib/services/toastClosed.js';
 import DismissibleToast from '$lib/components/toast/DismissibleToast.svelte';
 
 const dismiss = vi.fn();
@@ -29,6 +30,7 @@ function render(props: {
   actions?: { label: string; onClick: () => void; primary?: boolean; keepOpen?: boolean }[];
   kind?: 'success' | 'error' | 'warning' | 'info';
   dismissible?: boolean;
+  toast?: Toast;
 }) {
   target = document.createElement('div');
   document.body.appendChild(target);
@@ -174,5 +176,29 @@ describe('DismissibleToast', () => {
   it('has no close button when it is not dismissible (a success)', () => {
     const el = render({ text: 'Saved', kind: 'success', dismissible: false });
     expect(el.querySelector('.flowdrop-toast-close')).toBeNull();
+  });
+
+  it('notes a toast the person closed', () => {
+    const own = { ...toast, id: 'warning:closed' };
+    const el = render({ text: 'Saved with warnings', kind: 'warning', toast: own });
+    expect(closedByPerson(own.id)).toBe(false);
+    el.querySelector<HTMLButtonElement>('.flowdrop-toast-close')!.click();
+    expect(closedByPerson(own.id)).toBe(true);
+  });
+
+  it('puts a list that scrolls in the tab order, named by the headline', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900);
+    const el = render({ text: 'Saved with warnings', details: ['One', 'Two'] });
+    const list = el.querySelector('.flowdrop-toast-details')!;
+    expect(list.getAttribute('tabindex')).toBe('0');
+    expect(list.getAttribute('aria-labelledby')).toBe(
+      el.querySelector('.flowdrop-toast-headline')!.id
+    );
+    height.mockRestore();
+  });
+
+  it('leaves a short list out of the tab order', () => {
+    const el = render({ text: 'Saved with warnings', details: ['One'] });
+    expect(el.querySelector('.flowdrop-toast-details')!.hasAttribute('tabindex')).toBe(false);
   });
 });

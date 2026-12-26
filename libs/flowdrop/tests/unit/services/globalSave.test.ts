@@ -20,7 +20,8 @@ import { globalSaveWorkflow, globalExportWorkflow } from '$lib/services/globalSa
 import { ApiError } from '$lib/api/enhanced-client.js';
 import { SaveConflictStore } from '$lib/stores/saveConflictStore.svelte.js';
 import { defaultMessages } from '$lib/messages/defaults.js';
-import { apiToasts } from '$lib/services/toastService.js';
+import { apiToasts, dismissToast } from '$lib/services/toastService.js';
+import { noteClosedByPerson } from '$lib/services/toastClosed.js';
 import { createTestNode, createTestWorkflow } from '../../utils/index.js';
 
 // ---------------------------------------------------------------------------
@@ -928,6 +929,78 @@ describe('globalSaveWorkflow', () => {
       expect(mockShowWarning).not.toHaveBeenCalled();
       expect(onAfterSave.mock.calls[0]).toHaveLength(1);
     });
+  });
+
+  describe('the notice for save warnings over several saves', () => {
+    const warnings = [{ code: 'c', message: 'M' }];
+
+    function answerWith(data: object) {
+      mockGetWorkflowStore.mockReturnValue(storeWorkflow('wf-1'));
+      mockClientUpdate.mockResolvedValue({ ...backendWorkflow('wf-1'), ...data });
+    }
+
+    beforeEach(() => {
+      mockShowWarning.mockImplementation((content) => JSON.stringify(content));
+    });
+
+    async function closedNotice(): Promise<void> {
+      answerWith({ warnings });
+      await globalSaveWorkflow({});
+      noteClosedByPerson(mockShowWarning.mock.results.at(-1)!.value);
+      mockShowWarning.mockClear();
+    }
+
+    it('stays closed when autosave hears the same warnings again', async () => {
+      await closedNotice();
+      await globalSaveWorkflow({ interactive: false });
+      expect(mockShowWarning).not.toHaveBeenCalled();
+    });
+
+    it('comes back for different warnings', async () => {
+      await closedNotice();
+      answerWith({ warnings: [{ code: 'c', message: 'Another' }] });
+      await globalSaveWorkflow({ interactive: false });
+      expect(mockShowWarning).toHaveBeenCalledTimes(1);
+    });
+
+    it('comes back when the person saves', async () => {
+      await closedNotice();
+      await globalSaveWorkflow({});
+      expect(mockShowWarning).toHaveBeenCalledTimes(1);
+    });
+
+    it('is cleared by a save without warnings, and may then come back', async () => {
+      await closedNotice();
+      await globalSaveWorkflow({});
+      const shown = mockShowWarning.mock.results.at(-1)!.value;
+      answerWith({});
+      await globalSaveWorkflow({ interactive: false });
+      expect(dismissToast).toHaveBeenCalledWith(shown);
+      mockShowWarning.mockClear();
+      answerWith({ warnings });
+      await globalSaveWorkflow({ interactive: false });
+      expect(mockShowWarning).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([true, false])(
+      'reaches every caller of a joined save (the first interactive: %s)',
+      async (interactive) => {
+        answerWith({ warnings });
+        const first = vi.fn();
+        const second = vi.fn();
+        const third = vi.fn();
+        const results = await Promise.all([
+          globalSaveWorkflow({ interactive, onWarnings: first }),
+          globalSaveWorkflow({ interactive: false, onWarnings: second }),
+          globalSaveWorkflow({ interactive, onWarnings: third })
+        ]);
+        expect(results).toEqual([true, true, true]);
+        expect(mockClientUpdate).toHaveBeenCalledTimes(1);
+        for (const heard of [first, second, third]) {
+          expect(heard).toHaveBeenCalledExactlyOnceWith(warnings);
+        }
+      }
+    );
   });
 
   // -------------------------------------------------------------------------
