@@ -366,7 +366,6 @@ export const graphiteSkin: FlowDropSkin = {
     'swimlane-name-weight': '500',
     'swimlane-hover-bg': 'var(--fd-subtle)',
     'swimlane-held-bg': 'var(--fd-accent-muted)',
-    'swimlane-lit-bg': 'color-mix(in srgb, var(--fd-accent) 6%, transparent)',
     'swimlane-lit-border': 'var(--fd-accent)',
     'swimlane-from-color': 'var(--fd-edge-data)',
     'swimlane-from-width': '1px',
