@@ -294,12 +294,10 @@
   // For the same reason the corner control has no lock (`showLock`): it made
   // nodes undraggable behind our props.
 
-  /** How far down the toolbar over the canvas reaches, in px. */
-  const TOOLBAR_HEIGHT = 44;
-
   // The canvas tool. 'move' is the canvas as it is without a toolbox.
   let tool = $state<CanvasTool>('move');
   let toolboxRef: CanvasToolbox | undefined = $state();
+  let toolbarRef: CanvasToolbar | undefined = $state();
   let busLayer: BusLayer | undefined = $state();
   let laneLayer: SwimlaneLayer | undefined = $state();
   /**
@@ -2460,7 +2458,7 @@
                 bind:this={laneLayer}
                 workflow={fd.workflow.current}
                 leftInset={() => (toolboxShown ? (toolboxRef?.clearance() ?? 0) : 0)}
-                topInset={hostEditable ? TOOLBAR_HEIGHT : 0}
+                toolbar={() => toolbarRef?.reach()}
                 editable={canvasEditable &&
                   props.editorMode !== 'test' &&
                   tool !== 'bus' &&
@@ -2576,6 +2574,7 @@
       <!-- Edit | Test, Run and the run bar change nothing in the workflow: a lock keeps them. -->
       {#if hostEditable}
         <CanvasToolbar
+          bind:this={toolbarRef}
           editorMode={props.editorMode}
           onEditorModeChange={props.onEditorModeChange}
           onOpenTest={props.onOpenTest}

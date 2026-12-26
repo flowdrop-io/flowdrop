@@ -27,6 +27,8 @@ export interface TagInset {
   left: number;
   top: number;
   bottom: number;
+  /** How far the toolbar in the top left corner reaches, when there is one. */
+  toolbar?: { right: number; bottom: number };
 }
 
 export interface TagSpot {
@@ -52,21 +54,32 @@ export function swimlaneTags(set: WorkflowSwimlanes, view: TagView, inset: TagIn
     return result;
   }
 
-  // Out of view: where the name starts is past the left edge, or the bar above the top one.
-  const nameGone = left + (LANE_PADDING / 2) * view.zoom < inset.left;
-  const barGone = top + (LANE_TITLE / 2) * view.zoom < inset.top;
+  // Out of view: where the name starts is past the left edge, the bar above the
+  // top one, or the name behind the toolbar.
+  const start = left + (LANE_PADDING / 2) * view.zoom;
+  const middle = top + (LANE_TITLE / 2) * view.zoom;
+  const under = (x: number, y: number) =>
+    !!inset.toolbar && x < inset.toolbar.right && y < inset.toolbar.bottom;
+  /** The first row free at `x`. */
+  const ceiling = (x: number) =>
+    under(x, inset.top) ? inset.toolbar!.bottom + (inset.top || 0) : inset.top;
+  const nameGone = start < inset.left;
+  const barGone = middle < inset.top;
+  const hidden = under(Math.max(start, inset.left), middle);
   const spot = (x: number, y: number): TagSpot | null => {
     const maxWidth = Math.min(TAG_MAX_WIDTH, right - x);
     return maxWidth < TAG_MIN_WIDTH ? null : { x, y, maxWidth };
   };
 
-  if (nameGone || barGone) {
-    const y = barGone ? inset.top : top + (LANE_TITLE * view.zoom - TAG_HEIGHT) / 2;
-    if (y + TAG_HEIGHT <= bottom) result.title = spot(Math.max(inset.left, left), y);
+  if (nameGone || barGone || hidden) {
+    const x = Math.max(inset.left, left);
+    const centred = top + (LANE_TITLE * view.zoom - TAG_HEIGHT) / 2;
+    const y = barGone || hidden ? ceiling(x) : centred;
+    if (y + TAG_HEIGHT <= bottom) result.title = spot(x, y);
   }
   if (!nameGone) return result;
 
-  const below = result.title ? result.title.y + TAG_HEIGHT + 2 : inset.top;
+  const below = result.title ? result.title.y + TAG_HEIGHT + 2 : ceiling(inset.left);
   const boxes = laneBoxes(set);
   for (const lane of set.lanes) {
     if (!lane.label) continue;

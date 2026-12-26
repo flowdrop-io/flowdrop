@@ -141,3 +141,14 @@ test('fit view covers the lanes', async ({ page }) => {
     }
   }).toPass();
 });
+
+test('a title bar in view beside the toolbar keeps its own name', async ({ page }) => {
+  await open(page);
+  // Up to the top of the canvas, clear of the toolbar's right end.
+  const toolbar = await box(page.locator('.flowdrop-canvas-toolbar'));
+  const set = await box(page.locator('[data-set="order"]'));
+  expect(set.x).toBeGreaterThan(toolbar.x + toolbar.width);
+  await pan(page, 0, toolbar.y + 4 - set.y);
+  await expect.poll(async () => (await box(sets(page).first())).y).toBeLessThan(toolbar.y + 16);
+  await expect(tags(page)).toHaveCount(0);
+});

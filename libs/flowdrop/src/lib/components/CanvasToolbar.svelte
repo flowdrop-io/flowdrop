@@ -73,11 +73,26 @@
       pipelineId: fd.runs.activeRun?.runId ?? undefined
     })
   );
+  let root: HTMLDivElement | undefined = $state();
+  let width = $state(0);
+  let height = $state(0);
+
+  /** How far the toolbar reaches from the canvas's top-left corner, in px. */
+  export function reach(): { right: number; bottom: number } | null {
+    if (!root || !width) return null;
+    return { right: root.offsetLeft + width, bottom: root.offsetTop + height };
+  }
+
   const drawn = $derived(!!onEditorModeChange || !!onRun || (showRun && !!fd.runs.activeRun));
 </script>
 
 {#if drawn}
-  <div class="flowdrop-canvas-toolbar">
+  <div
+    class="flowdrop-canvas-toolbar"
+    bind:this={root}
+    bind:offsetWidth={width}
+    bind:offsetHeight={height}
+  >
     <Toolbar ariaLabel={nav.toolbarLabel}>
       {#if onEditorModeChange}
         <Segmented

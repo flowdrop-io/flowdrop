@@ -46,4 +46,20 @@ describe('swimlaneTags', () => {
     const box = set([{ ...lane('a', 200), label: '' }], [0, 0], 600);
     expect(swimlaneTags(box, view(-200, 100), inset).lanes.size).toBe(0);
   });
+
+  describe('beside a toolbar in the top left', () => {
+    const beside = { left: 60, top: 8, bottom: 50, toolbar: { right: 240, bottom: 44 } };
+
+    it('gives no tag while the name is clear of the toolbar', () => {
+      expect(swimlaneTags(lanes, view(300, 5), beside).title).toBeNull();
+    });
+
+    it('puts the name under the toolbar when it lies behind it', () => {
+      expect(swimlaneTags(lanes, view(100, 5), beside).title).toMatchObject({ x: 100, y: 52 });
+    });
+
+    it('pins it to the top beside the toolbar when the bar is above the view', () => {
+      expect(swimlaneTags(lanes, view(300, -100), beside).title).toMatchObject({ x: 300, y: 8 });
+    });
+  });
 });

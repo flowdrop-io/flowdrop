@@ -54,8 +54,8 @@
     workflow: Workflow;
     /** How far the toolbox reaches in from the canvas's left edge (px). */
     leftInset?: () => number;
-    /** How far the controls at the top of the canvas reach down (px). */
-    topInset?: number;
+    /** How far the toolbar in the top-left corner reaches (px), if it is there. */
+    toolbar?: () => { right: number; bottom: number } | null | undefined;
     /** Whether the lanes can be changed. */
     editable?: boolean;
     /** Whether the pointer has things to take hold of; the keys work without. */
@@ -64,14 +64,7 @@
     onshow?: (workflow: Workflow) => void;
   }
 
-  const {
-    workflow,
-    leftInset,
-    topInset = 0,
-    editable = false,
-    grips = true,
-    onshow
-  }: Props = $props();
+  const { workflow, leftInset, toolbar, editable = false, grips = true, onshow }: Props = $props();
 
   const fd = getInstance();
   const flow = useStore();
@@ -472,8 +465,9 @@
     const view = { x, y, zoom, width: flow.width, height: flow.height };
     const inset = {
       left: (leftInset?.() ?? 0) + GAP,
-      top: topInset + GAP,
-      bottom: BOTTOM_INSET
+      top: GAP,
+      bottom: BOTTOM_INSET,
+      toolbar: toolbar?.() ?? undefined
     };
     return new Map(sets.map(([setId, set]) => [setId, swimlaneTags(set, view, inset)]));
   });
