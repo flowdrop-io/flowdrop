@@ -286,7 +286,9 @@
     // One pass finds them all: the next card asked for is usually another one.
     cardElements.clear();
     for (const card of canvas?.querySelectorAll<HTMLElement>('.svelte-flow__node') ?? []) {
-      if (card.dataset.id !== undefined) cardElements.set(card.dataset.id, card);
+      const id = card.dataset.id;
+      // The first one: a card may hold a canvas of its own with the same ids.
+      if (id !== undefined && !cardElements.has(id)) cardElements.set(id, card);
     }
     return cardElements.get(nodeId);
   }

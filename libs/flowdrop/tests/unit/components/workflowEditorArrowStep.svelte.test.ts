@@ -1,6 +1,6 @@
 /**
  * What an arrow-key step costs: the nodes and wires it did not change stay the
- * objects they were, and without lanes no card of the canvas is looked up.
+ * objects they were, and without lanes no other card is measured.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { mount, unmount, flushSync, tick } from 'svelte';
@@ -67,7 +67,8 @@ describe('WorkflowEditor, one arrow step', () => {
     const before = [...fd.workflow.nodes];
     const data = before.map((n) => n.data);
     const edges = fd.workflow.edges[0];
-    const searched = vi.spyOn(Element.prototype, 'querySelector');
+    const measured = vi.fn(fd.measureNode!);
+    fd.measureNode = measured;
 
     await press();
 
@@ -77,7 +78,30 @@ describe('WorkflowEditor, one arrow step', () => {
       expect(fd.workflow.nodes[i].data).toBe(data[i]);
     }
     expect(fd.workflow.edges[0]).toBe(edges);
-    expect(searched.mock.calls.filter(([s]) => s.includes('data-id'))).toEqual([]);
+    expect(measured.mock.calls.flat().filter((id) => id !== 'a')).toEqual([]);
+    fd.destroy();
+  });
+
+  it('shows a position a host writes in place', async () => {
+    const fd = createFlowDropInstance({ id: 'arrow-step-in-place' });
+    fd.workflow.initialize(
+      workflow([{ ...node('a', 100, 100), selected: true }, node('b', 500, 100)])
+    );
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    app = mount(WorkflowEditor, { target, props: { instance: fd } });
+    await settle();
+    const card = (id: string) =>
+      document.querySelector<HTMLElement>(`.svelte-flow__node[data-id="${id}"]`)!;
+    card('a').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })
+    );
+    await settle();
+
+    fd.workflow.current!.nodes[1].position.y = 300;
+    await settle();
+
+    expect(card('b').style.transform).toContain('300px');
     fd.destroy();
   });
 });

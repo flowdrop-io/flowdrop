@@ -453,6 +453,8 @@
       : 'workflowNode';
     return {
       ...node,
+      // Its own object: sharing the store's would hide a position a host writes in place.
+      ...(node.position && { position: { ...node.position } }),
       ariaLabel: nodeAriaLabel(getMsgs().nodes.graph, componentName, title ?? node.id),
       data: {
         ...node.data,
