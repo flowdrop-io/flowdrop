@@ -27,7 +27,14 @@ import { arrangeGraph, boundsOf, boxOf, cardsOf, tidyGraph, wayOut, withLanes } 
 import type { Box } from './arrange.js';
 import { columnRanks, propose, type LayoutProposal } from './primitives.js';
 import { columnsOf, layoutCost, settle } from './settle.js';
-import { cardIndex, loopbackLanes, type WirePath } from './geometry.js';
+import {
+  boxOf as pathBox,
+  cardIndex,
+  firstSegmentAt,
+  isRising,
+  loopbackLanes,
+  type WirePath
+} from './geometry.js';
 import { measure } from './measure.js';
 import {
   cardSpanX,
@@ -342,18 +349,28 @@ function behindCost(graph: LayoutGraph, paths: readonly WirePath[]): number {
 
 /** Whether a path crosses a card, more than along its edge. */
 function runsBehind(points: ReadonlyArray<readonly [number, number]>, c: LayoutCard): boolean {
-  const [left, right, top, bottom] = [c.x + 4, c.x + c.width - 4, c.y + 4, c.y + c.height - 4];
-  return points.slice(1).some(([x, y], i) => {
+  const left = c.x + 4;
+  const right = c.x + c.width - 4;
+  const top = c.y + 4;
+  const bottom = c.y + c.height - 4;
+  // Most paths are nowhere near most cards.
+  const box = pathBox(points);
+  if (box[0] > right || box[2] < left || box[1] > bottom || box[3] < top) return false;
+  const rising = isRising(points);
+  for (let i = firstSegmentAt(points, left); i < points.length - 1; i++) {
     const [px, py] = points[i];
-    if (Math.max(x, px) < left || Math.min(x, px) > right) return false;
-    if (Math.max(y, py) < top || Math.min(y, py) > bottom) return false;
+    const [x, y] = points[i + 1];
+    if (rising && px > right) return false;
+    if (Math.max(x, px) < left || Math.min(x, px) > right) continue;
+    if (Math.max(y, py) < top || Math.min(y, py) > bottom) continue;
     if (x === px) return true;
     // The part of the piece between the sides of the card.
     const at = (t: number) => py + ((t - px) / (x - px)) * (y - py);
     const a = at(Math.max(left, Math.min(x, px)));
     const b = at(Math.min(right, Math.max(x, px)));
-    return Math.max(a, b) >= top && Math.min(a, b) <= bottom;
-  });
+    if (Math.max(a, b) >= top && Math.min(a, b) <= bottom) return true;
+  }
+  return false;
 }
 
 /** How far the lanes reach down, all sets together. */
