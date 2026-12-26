@@ -97,7 +97,31 @@ export interface LayoutGraph {
   bus?: Array<{ x: number; y: number; width: number; height: number }>;
 }
 
+/**
+ * The work a layout may still do, counted and never timed, so a workflow gets the same layout on
+ * every machine. A candidate move counts the cards it is checked against, and the wires once its
+ * paths are looked at; with return lanes also the square of their number, which is what working
+ * them out anew costs.
+ */
+export interface LayoutBudget {
+  left: number;
+}
+
+/**
+ * What `tidyGraph` may do over all groups of a canvas, about a second. Every card still goes into
+ * its column and off the others after it is spent, and the rounds go on while something is too
+ * close: that much is done whatever it costs.
+ */
+export const TIDY_BUDGET = 3_000_000;
+/** What `arrangeGraph` may spend on bettering its first arrangement, over all groups. */
+export const ARRANGE_BUDGET = 1_200_000;
+
+/** Whether the budget of a layout is used up. Without a budget there is no end. */
+export const spent = ({ budget }: LayoutOptions): boolean => !!budget && budget.left <= 0;
+
 export interface LayoutOptions {
+  /** Filled in by `tidyGraph` and `arrangeGraph`; a caller may bring its own. */
+  budget?: LayoutBudget;
   /** Gap between cards side by side. */
   gapX: number;
   /** Gap between stacked cards. */

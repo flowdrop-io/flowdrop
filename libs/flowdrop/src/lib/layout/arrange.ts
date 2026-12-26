@@ -19,10 +19,13 @@ import { columnGrid, columnRanks } from './primitives.js';
 import { columnsOf, layoutCost, settle } from './settle.js';
 import { sweep, type SweepResult } from './sweep.js';
 import {
+  ARRANGE_BUDGET,
   BUS_CLEARANCE,
   cardSpanX,
   LAYOUT_GRID,
   MAX_SWEEP_CARDS,
+  spent,
+  TIDY_BUDGET,
   type LayoutCard,
   type LayoutGraph,
   type LayoutOptions
@@ -214,7 +217,10 @@ function polished(
   ) => ({ graph, steps, phases, cost: layoutCost(graph, options) + effort(graph) });
   let current = layout(start);
   let best = current;
-  for (let round = 0; round < MAX_ROUNDS; round++) {
+  // The first round runs whatever is left, and so do the next while something is too close: they
+  // are what gets the cards off each other and off the return lanes.
+  const more = () => !spent(options) || crowded(best.graph, options);
+  for (let round = 0; round < MAX_ROUNDS && (round === 0 || more()); round++) {
     const swept = sweep(current.graph, options);
     if (!swept.accepted && round > 0) break;
     const steps = [...current.steps, ...swept.steps];
@@ -225,6 +231,12 @@ function polished(
     }
   }
   return best;
+}
+
+/** Whether a card is on or too close to another, or to a return lane. */
+function crowded(graph: LayoutGraph, options: LayoutOptions): boolean {
+  const { overlaps, spacing } = measure(graph, options);
+  return overlaps + spacing > 0;
 }
 
 /** What moving the cards of a group costs: a little for every pixel up or down, as a group free. */
@@ -267,7 +279,7 @@ function tidyGroup(start: LayoutGraph, options: LayoutOptions): Layout | null {
   const before = layoutCost(free, options);
   const effort = effortFrom(start);
   let found = polished(free, options, effort);
-  if (found.steps.length > 0) {
+  if (found.steps.length > 0 && !spent(options)) {
     // There is something to tidy. The same with the cards in the order they have in their columns:
     // often as good, and closer to what the person drew.
     const ordered = polished(inColumns(free, options), options, effort);
@@ -321,13 +333,16 @@ function lineUp(cards: readonly LayoutCard[]): LayoutCard[] {
  */
 export function tidyGraph(
   graph: LayoutGraph,
-  options: LayoutOptions,
+  given: LayoutOptions,
   only?: ReadonlySet<string>
 ): SweepResult {
+  // One budget for all groups and rounds.
+  const options = { ...given, budget: given.budget ?? { left: TIDY_BUDGET } };
   const before = measure(graph, options);
   let result = tidyOnce(graph, options, only);
   // A bus or a neighbour can push a card to where there is more to tidy.
-  for (let round = 1; round < MAX_ROUNDS; round++) {
+  const more = () => !spent(options) || crowded(result.graph, options);
+  for (let round = 1; round < MAX_ROUNDS && more(); round++) {
     const next = tidyOnce(result.graph, options, only);
     if (next.graph === result.graph) break;
     result = {
@@ -541,6 +556,11 @@ export function arrangeGraph(
     return cardsOf(graph).filter((c) => ids.has(c.id));
   });
 
+  const budget = options.budget ?? { left: ARRANGE_BUDGET };
+  const sweepable = (cards: LayoutCard[]) => cards.length > 1 && cards.length <= MAX_SWEEP_CARDS;
+  // Cards of the groups still to be swept: each group gets its part of what is left by them.
+  let waiting = groups.filter(sweepable).reduce((sum, cards) => sum + cards.length, 0);
+
   let y = origin.y;
   let width = MIN_ROW;
   const gap = GROUP_GAPS * options.gapY;
@@ -548,8 +568,17 @@ export function arrangeGraph(
     const ids = new Set(cards.map((c) => c.id));
     const wires = graph.wires.filter((w) => ids.has(w.source) && ids.has(w.target));
     const start = layered({ cards: cards.map((c) => ({ ...c, x: 0, y: 0 })), wires }, options);
-    const found =
-      cards.length > MAX_SWEEP_CARDS ? { graph: start, steps: [] } : polished(start, options);
+    let found: Pick<SweepResult, 'graph' | 'steps'> = { graph: start, steps: [] };
+    if (sweepable(cards)) {
+      // What a group does not use is left for those after it.
+      const part = Math.floor((Math.max(0, budget.left) * cards.length) / waiting);
+      const own = { left: part };
+      if (part > 0 || crowded(start, options)) {
+        found = polished(start, { ...options, budget: own });
+      }
+      budget.left -= part - own.left;
+      waiting -= cards.length;
+    }
     const box = boundsOf(found.graph.cards);
     for (const card of found.graph.cards) {
       placed.set(card.id, { ...card, x: card.x - box.left + origin.x, y: card.y - box.top + y });

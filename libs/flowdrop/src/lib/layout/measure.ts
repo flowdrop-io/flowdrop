@@ -425,7 +425,13 @@ function moveOf(
   cardId: string,
   card: LayoutCard | undefined,
   options: LayoutOptions
-): { changed: Set<string>; fresh: WirePath[]; kept: WirePath[] } {
+): {
+  changed: Set<string>;
+  fresh: WirePath[];
+  kept: WirePath[];
+  /** Every return lane of `next`, when there are any. */
+  lanes?: Map<string, LoopbackLane>;
+} {
   let known = bases.get(base);
   if (!known || known.cardId !== cardId) {
     // The cards of the graph the move starts from are those of `next`, but for the moved one,
@@ -454,7 +460,7 @@ function moveOf(
   const changed = new Set(moving.map((wire) => wire.id));
   const fresh = pathsOf(moving, cards, lanes);
   const kept = base.wires.filter((path) => !changed.has(path.wire.id));
-  return { changed, fresh, kept };
+  return { changed, fresh, kept, lanes };
 }
 
 /**
@@ -492,6 +498,8 @@ export function scoreMove(
     const rest = Array<number>(8 - counted.length).fill(Infinity);
     return [...counted, ...rest] as unknown as LayoutScore;
   };
+  const { budget } = options;
+  if (budget) budget.left -= next.cards.length;
   const card = next.cards.find((c) => c.id === cardId);
   // The card pairs first: they are cheap, they rank highest, and they are all the overlaps.
   let overlaps = 0;
@@ -511,7 +519,8 @@ export function scoreMove(
   }
   if (beaten([overlaps, spacing])) return dropped([overlaps, spacing]);
 
-  const { changed, fresh, kept } = moveOf(base, next, cardId, card, options);
+  const { changed, fresh, kept, lanes } = moveOf(base, next, cardId, card, options);
+  if (budget) budget.left -= next.wires.length + (lanes?.size ?? 0) ** 2;
   let straight = base.straight;
   let backward = base.backward;
   const basePaths = bases.get(base)!.paths;

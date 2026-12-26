@@ -31,7 +31,13 @@ import {
 } from './measure.js';
 import { clearOfBus } from './keepClear.js';
 import { columnGrid, columnRanks, propose, type LayoutProposal } from './primitives.js';
-import { LAYOUT_GRID, type LayoutCard, type LayoutGraph, type LayoutOptions } from './types.js';
+import {
+  LAYOUT_GRID,
+  spent,
+  type LayoutCard,
+  type LayoutGraph,
+  type LayoutOptions
+} from './types.js';
 
 /** `ports` + `align` passes at most; also the further sweeps around a drawn bus. */
 const MAX_PASSES = 4;
@@ -132,7 +138,8 @@ function followedBy(first: SweepResult, next: SweepResult): SweepResult {
  */
 export function sweep(graph: LayoutGraph, options: LayoutOptions): SweepResult {
   let result = sweepOnce(graph, options);
-  for (let pass = 0; graph.bus && result.accepted && pass < MAX_PASSES; pass++) {
+  const more = () => graph.bus && result.accepted && !spent(options);
+  for (let pass = 0; more() && pass < MAX_PASSES; pass++) {
     const next = sweepOnce(result.graph, options);
     if (!next.accepted) break;
     result = followedBy(result, next);
@@ -246,7 +253,7 @@ function sweepOnce(graph: LayoutGraph, options: LayoutOptions): SweepResult {
   }
 
   // Phase 2: soft rules. Forward by x, then backward; the score keeps phase 1 intact.
-  for (let pass = 0; pass < MAX_PASSES; pass++) {
+  for (let pass = 0; pass < MAX_PASSES && !spent(options); pass++) {
     const ids = current.cards
       .filter((c) => c.kind === 'card')
       .sort((a, b) => a.x - b.x || a.y - b.y)
@@ -254,6 +261,7 @@ function sweepOnce(graph: LayoutGraph, options: LayoutOptions): SweepResult {
     if (pass % 2) ids.reverse();
     let changed = false;
     for (const id of ids) {
+      if (spent(options)) break;
       for (const primitive of ['ports', 'align'] as const) {
         if (run(phases[2], id, primitive).accepted) changed = true;
       }
