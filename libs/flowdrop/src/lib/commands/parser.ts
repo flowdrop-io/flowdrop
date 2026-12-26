@@ -431,10 +431,14 @@ const rules: ParserRule[] = [
     pattern: /^lanes\s+remove\s+(\S.*)$/i,
     parse: (m) => ({ type: 'lanes_remove', target: laneRef(m[1]) })
   },
-  // lanes tidy <lane or set>
+  // lanes tidy <lane or set> [--dry-run]
   {
-    pattern: /^lanes\s+tidy\s+(\S.*)$/i,
-    parse: (m) => ({ type: 'lanes_tidy', target: laneRef(m[1]) })
+    pattern: /^lanes\s+tidy\s+(\S.*?)(\s+--dry-run)?$/i,
+    parse: (m) => ({
+      type: 'lanes_tidy',
+      target: laneRef(m[1]),
+      ...(m[2] ? { dryRun: true } : {})
+    })
   },
   // bus [list]
   {

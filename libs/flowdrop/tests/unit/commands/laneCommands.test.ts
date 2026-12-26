@@ -436,6 +436,29 @@ describe('the commands that move or add nodes', () => {
 });
 
 describe('the Console', () => {
+  it('previews a tidy of a lane with --dry-run', () => {
+    expect(parseCommand('lanes tidy "Order handling" / "Sales" --dry-run')).toMatchObject({
+      ok: true,
+      command: { type: 'lanes_tidy', target: 'Order handling / Sales', dryRun: true }
+    });
+    // Inside quotes it is part of the name.
+    expect(parseCommand('lanes tidy "A --dry-run"')).toMatchObject({
+      command: { type: 'lanes_tidy', target: 'A --dry-run' }
+    });
+    const view = open(chat());
+    const dry = view.say('lanes tidy "A" --dry-run');
+    expect(said(dry)).toContain('would change size');
+    expect(view.now()).toBe(view.start);
+    const real = view.say('lanes tidy "A"');
+    expect(dry.ok && dry.data).toEqual(real.ok && real.data);
+    expect(view.now()).not.toBe(view.start);
+
+    const command = { type: 'lanes_tidy', target: 'A', dryRun: true } as const;
+    expect(validateCommand(command)).toBeNull();
+    expect(isDocumentChange(command)).toBe(false);
+    expect(describeCommand(command)).toBe('Preview tidy of "A"');
+  });
+
   it('reads every lanes line', () => {
     const cases: [string, Command][] = [
       ['lanes', { type: 'lanes_list' }],

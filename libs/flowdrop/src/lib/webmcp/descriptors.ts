@@ -1270,7 +1270,7 @@ const OTHER_SUMMARIES: {
   lanes_list: () => 'List the lanes',
   lanes_rename: (c) => `Rename ${q(c.target)} to ${q(c.name)}`,
   lanes_remove: (c) => `Remove ${q(c.target)} from the lanes`,
-  lanes_tidy: (c) => `Tidy ${q(c.target)}`,
+  lanes_tidy: (c) => `${c.dryRun ? 'Preview tidy of' : 'Tidy'} ${q(c.target)}`,
   bus_list: () => 'List the buses',
   interface_list: () => 'List the interface',
   ports_list: (c) => `List ports of ${c.nodeId}`,

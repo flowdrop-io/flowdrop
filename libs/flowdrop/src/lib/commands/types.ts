@@ -371,6 +371,8 @@ export interface LanesRemoveCommand {
 export interface LanesTidyCommand {
   type: 'lanes_tidy';
   target: string;
+  /** Say what would change, and change nothing. */
+  dryRun?: boolean;
 }
 
 /** The drawn lanes as the lane commands report them. */

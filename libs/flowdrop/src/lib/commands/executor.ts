@@ -1244,7 +1244,7 @@ export const COMMAND_HELP: Array<{
   },
   {
     name: 'lanes',
-    syntax: 'lanes tidy <lane or set>',
+    syntax: 'lanes tidy <lane or set> [--dry-run]',
     description: 'Tidy up the nodes of a lane or a set, which shrinks to fit them'
   },
   {
@@ -2400,7 +2400,14 @@ export function executeCommand(command: Command, context: CommandContext): Comma
       if (!workflow) return { ok: false, error: 'No workflow loaded', code: 'NO_WORKFLOW' };
       const target = tidyTarget(command, workflow);
       if (!target.ok) return target.result;
-      return executeBeautifyLayout({ type: 'beautify_layout', lanes: target.value }, context);
+      return executeBeautifyLayout(
+        {
+          type: 'beautify_layout',
+          lanes: target.value,
+          ...(command.dryRun && { dryRun: true })
+        },
+        context
+      );
     }
     case 'bus_list':
       return executeBusList(context);
