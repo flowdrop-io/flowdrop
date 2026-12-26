@@ -102,6 +102,24 @@ function reconcileBus(
 }
 
 /**
+ * Whether nothing a bus is reconciled against changed since `before`. A new
+ * object stands for a change; a workflow that is `before` itself may have been
+ * edited in place, so it says nothing.
+ */
+function untouched(workflow: Workflow, before: Workflow): boolean {
+  return (
+    workflow !== before &&
+    workflow.edges === before.edges &&
+    workflow.metadata?.buses === before.metadata?.buses &&
+    workflow.nodes.length === before.nodes.length &&
+    workflow.nodes.every((node, i) => {
+      const was = before.nodes[i];
+      return node.id === was.id && node.data === was.data;
+    })
+  );
+}
+
+/**
  * Drop what the drawing says about things that are gone: lines whose source
  * node or port is gone, wires no edge answers to, the cable of a node that
  * takes nothing through a dynamic input any more, and pins of wires that are no
@@ -117,6 +135,8 @@ function reconcileBus(
 export function reconcileBuses(workflow: Workflow, before?: Workflow | null): Workflow {
   const entries = Object.entries(storedBuses(workflow));
   if (entries.length === 0) return workflow;
+  // Every store write comes here, moves and renames too.
+  if (before && untouched(workflow, before)) return workflow;
   const wires = new Set(workflow.edges.map(edgeKey));
   let result = workflow;
   for (const [id, stored] of entries) {
