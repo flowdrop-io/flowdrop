@@ -422,8 +422,17 @@
     }
   }
 
+  function letGoOfPointer(): void {
+    if (!press?.dragging || !flow.domNode) return;
+    flow.domNode.style.cursor = '';
+    if (flow.domNode.hasPointerCapture?.(press.pointerId)) {
+      flow.domNode.releasePointerCapture(press.pointerId);
+    }
+  }
+
   /** Forget the drag; lanes and cards are shown as they are saved. */
   function callOff(): void {
+    letGoOfPointer();
     const was = press;
     press = null;
     preview = null;
@@ -442,9 +451,15 @@
   function onpointermove(event: PointerEvent): void {
     hover(event);
     if (!press || event.pointerId !== press.pointerId) return;
+    // Released where no release was heard: over a frame, outside the window.
+    if (event.buttons === 0) return callOff();
     if (!press.dragging) {
       if (Math.hypot(event.clientX - press.x, event.clientY - press.y) <= DRAG_FROM) return;
       press = { ...press, dragging: true };
+      // Taken by the canvas, so that the release comes here from anywhere.
+      flow.domNode?.setPointerCapture?.(press.pointerId);
+      if (flow.domNode)
+        flow.domNode.style.cursor = getComputedStyle(event.target as Element).cursor;
     }
     const { base, grab, from, sizeOf } = press;
     const to = screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false });
@@ -459,6 +474,7 @@
     if (!press || event.pointerId !== press.pointerId) return;
     const { sizeOf } = press;
     const done = preview;
+    letGoOfPointer();
     press = null;
     preview = null;
     if (!done) return;
