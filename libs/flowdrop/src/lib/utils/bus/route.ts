@@ -371,24 +371,32 @@ export interface BusBudget {
   left: number;
 }
 
-/** A route for every endpoint, by its key. `path` has two points or more. */
+/** What drawing one bus may take: the canvas draws it again at every step of a card drag. */
+export const DRAW_BUDGET = 10_000_000;
+
+/**
+ * A route for every endpoint, by its key. `path` has two points or more. Wires that are left when
+ * the budget is spent take the straightest way.
+ */
 export function routeBus(
   path: readonly BusPoint[],
   endpoints: readonly BusEndpoint[],
-  obstacles: readonly BusObstacle[] = []
+  obstacles: readonly BusObstacle[] = [],
+  budget: BusBudget = { left: DRAW_BUDGET }
 ): Map<string, BusRoute> {
-  return busRoutes(path, endpoints, obstacles)!.routes;
+  return busRoutes(path, endpoints, obstacles, budget, true)!.routes;
 }
 
 /**
  * `routeBus`, with what the routes cost together: lower is shorter, straighter and clearer. Null
- * when the budget is spent before every endpoint has a route.
+ * when the budget is spent before every endpoint has a route, unless it has to `finish`.
  */
 export function busRoutes(
   path: readonly BusPoint[],
   endpoints: readonly BusEndpoint[],
   obstacles: readonly BusObstacle[] = [],
-  budget?: BusBudget
+  budget?: BusBudget,
+  finish = false
 ): { routes: Map<string, BusRoute>; cost: number } | null {
   const routes = new Map<string, BusRoute>();
   /** Of each route: all of it, and the part for running into other wires. */
@@ -401,7 +409,7 @@ export function busRoutes(
   const together = new Map<string, number>();
   let work = 0;
 
-  function place(me: number): void {
+  function place(me: number, straightOnly = false): void {
     const end = endpoints[me];
     const out = end.direction === 'output';
     const spot = String(end.port);
@@ -409,8 +417,8 @@ export function busRoutes(
     if (before) wires.remove(me);
     else together.set(spot, (together.get(spot) ?? 0) + 1);
     const placed = routes.size - (together.get(spot)! - (before ? 0 : 1));
-    const steps = SEARCH_STEPS + placed;
-    const columns = Math.min(MAX_COLUMNS, placed + 1);
+    const steps = straightOnly ? 0 : SEARCH_STEPS + placed;
+    const columns = straightOnly ? 1 : Math.min(MAX_COLUMNS, placed + 1);
     let best = Infinity;
     let bestClash = 0;
 
@@ -496,13 +504,14 @@ export function busRoutes(
     return !!budget && budget.left <= 0;
   };
   for (const { me } of order) {
-    place(me);
-    if (spent()) return null;
+    place(me, spent());
+    if (spent() && !finish) return null;
   }
   // A wire that clashes may have a better way now that all the others are known.
   for (const { end, me } of order) {
+    if (finish && spent()) break;
     if (costs.get(end.key)?.clash) place(me);
-    if (spent()) return null;
+    if (spent() && !finish) return null;
   }
   return { routes, cost: [...costs.values()].reduce((sum, { total }) => sum + total, 0) };
 }
