@@ -226,7 +226,9 @@ function newWorkflowId(fd: FlowDropInstance, workflow: Workflow): string {
   // A host may also bring another new workflow without a load.
   const created = workflow.metadata?.createdAt;
   const known = newIds.get(fd);
-  if (known && known.load === load && known.created === created) return known.id;
+  // An edit fills in a date that was missing.
+  const same = known?.created === created || known?.created === undefined;
+  if (known && known.load === load && same) return known.id;
   const id = uuidv4();
   newIds.set(fd, { load, created, id });
   return id;
@@ -607,6 +609,7 @@ async function runSave(
           // It has its id from here on, whatever becomes of the update.
           if (stillHere()) {
             fd.workflow.acknowledgeServer({ id: finalWorkflow.id });
+            newIds.delete(fd);
             stillHere = rememberWorkflow(fd.workflow);
           }
           return apiClient.updateWorkflow(finalWorkflow.id, finalWorkflow);

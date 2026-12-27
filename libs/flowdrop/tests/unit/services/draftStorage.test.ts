@@ -825,6 +825,19 @@ describe('Draft Storage Service', () => {
     });
 
     describe('holdDraft (an open offer)', () => {
+      it('ends when an edit is written over the held draft', () => {
+        getWorkflow.mockReturnValue(createTestWorkflow());
+        isDirty.mockReturnValue(true);
+        manager.holdDraft();
+        expect(manager.held).toBe(true);
+        expect(manager.saveIfDirty()).toBe(true);
+        expect(manager.held).toBe(false);
+        // Saved since: nothing outdated stays behind.
+        isDirty.mockReturnValue(false);
+        manager.saveIfDirty();
+        expect(hasDraft('test-autosave')).toBe(false);
+      });
+
       function storeDraftThenClean() {
         getWorkflow.mockReturnValue(createTestWorkflow());
         isDirty.mockReturnValue(true);

@@ -571,6 +571,8 @@ export class DraftAutoSaveManager {
 
     const saved = saveDraft(workflow, this.storageKey, this.storage);
     if (saved) {
+      // What was held is overwritten: from here on it is a draft like any other.
+      this.holds.clear();
       this.lastSavedHash = currentHash;
     }
 
@@ -596,6 +598,8 @@ export class DraftAutoSaveManager {
 
     const saved = saveDraft(workflow, this.storageKey, this.storage);
     if (saved) {
+      // What was held is overwritten: from here on it is a draft like any other.
+      this.holds.clear();
       this.lastSavedHash = draftFingerprint(workflow);
     }
 

@@ -308,10 +308,26 @@ describe('a create whose answer was lost', () => {
 
   it('has the id from the refusal on, also when the update after it fails', async () => {
     answer = ({ method }) =>
-      method === 'POST' ? refuse(409, 'WORKFLOW_ID_CONFLICT') : refuse(500, '');
+      method === 'POST' ? refuse(409, 'WORKFLOW_ID_CONFLICT') : refuse(422, '');
     await expect(save()).rejects.toThrow();
     expect(fd.workflow.current?.id).toBe(sent[0].body.id);
     expect(fd.workflow.isDirty).toBe(false);
+    // So a duplicate of it is not saved over it.
+    fd.workflow.updateWorkflow({ ...fd.workflow.current!, id: '' });
+    await expect(save()).rejects.toThrow();
+    expect(sent.at(-2)!.method).toBe('POST');
+    expect(sent.at(-2)!.body.id).not.toBe(sent[0].body.id);
+  });
+
+  it('uses the same id when an edit fills in the creation date', async () => {
+    const { createdAt: _createdAt, ...metadata } = flow('').metadata;
+    fd.workflow.initialize({ ...flow(''), metadata: metadata as Workflow['metadata'] });
+    answer = () => refuse(504, '');
+    await expect(save()).rejects.toThrow();
+    addNode('b');
+    fd.workflow.batchUpdate({ metadata: { createdAt: '2031-01-01T00:00:00Z' } });
+    await expect(save()).rejects.toThrow();
+    expect(sent[1].body.id).toBe(sent[0].body.id);
   });
 });
 
