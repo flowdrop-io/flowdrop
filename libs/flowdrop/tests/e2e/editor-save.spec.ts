@@ -385,4 +385,51 @@ test.describe('Save warnings', () => {
     await page.keyboard.press('End');
     await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   });
+
+  test('a new workflow is created once, however often it is saved', async ({ page }) => {
+    const stored = new Map<string, Record<string, unknown>>();
+    const calls: string[] = [];
+    let loseAnswer = true;
+    await page.route(/\/api\/flowdrop\/workflows(\/[^/]*)?$/, async (route) => {
+      const method = route.request().method();
+      if (method !== 'POST' && method !== 'PUT') return route.fallback();
+      const body = route.request().postDataJSON();
+      calls.push(method);
+      const answer = (status: number, json: unknown) =>
+        route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(json) });
+      if (method === 'POST' && stored.has(body.id)) {
+        return answer(409, {
+          success: false,
+          error: 'Exists',
+          error_code: 'WORKFLOW_ID_CONFLICT'
+        });
+      }
+      stored.set(body.id, body);
+      if (loseAnswer) {
+        // Written, but the editor never hears of it.
+        loseAnswer = false;
+        return answer(504, { success: false, error: 'Gateway timeout' });
+      }
+      return answer(200, { success: true, data: body });
+    });
+
+    await gotoEditor(page, 'unsaved');
+    const save = page.locator('.flowdrop-navbar__primary-action', { hasText: 'Save' });
+    const canvas = await page.locator('.svelte-flow').elementHandle();
+
+    await save.click();
+    await expect.poll(() => calls).toEqual(['POST']);
+    await expect(page.getByText('Gateway timeout').first()).toBeVisible();
+    await save.click();
+    await expect.poll(() => calls).toEqual(['POST', 'POST', 'PUT']);
+    // The canvas is the one it was, not drawn anew for the new id.
+    await expect(page.getByText(/saved/i).first()).toBeVisible();
+    expect(await canvas!.evaluate((element) => element.isConnected)).toBe(true);
+
+    await page.locator('.svelte-flow__node').first().click();
+    await page.keyboard.press('ArrowRight');
+    await save.click();
+    await expect.poll(() => calls).toEqual(['POST', 'POST', 'PUT', 'PUT']);
+    expect(stored.size).toBe(1);
+  });
 });

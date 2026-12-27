@@ -41,6 +41,7 @@ export async function gotoEditor(
     | 'complex'
     | 'disconnected'
     | 'uuid'
+    | 'unsaved'
     | 'inspector'
     | 'interface'
     | 'bus'

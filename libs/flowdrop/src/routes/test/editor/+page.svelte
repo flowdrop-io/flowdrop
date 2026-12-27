@@ -1968,6 +1968,8 @@
     empty: emptyWorkflow,
     complex: complexWorkflow,
     disconnected: disconnectedWorkflow,
+    // Not saved yet: the first save gives it its id.
+    unsaved: { ...uuidWorkflow, id: '' },
     uuid: uuidWorkflow
   };
 
