@@ -74,4 +74,36 @@ describe('WorkflowEditor when a save gives the workflow its id', () => {
     expect(canvas()).not.toBe(before);
     fd.destroy();
   });
+
+  it('is a new canvas for the next new workflow', async () => {
+    const fd = await open('next-new');
+    fd.workflow.acknowledgeServer({ id: 'server-1' });
+    await settle();
+    const before = canvas();
+    fd.workflow.initialize(flow(''));
+    await settle();
+    expect(canvas()).not.toBe(before);
+    // And that one keeps its canvas over its own first save.
+    const next = canvas();
+    fd.workflow.acknowledgeServer({ id: 'server-2' });
+    await settle();
+    expect(canvas()).toBe(next);
+    fd.destroy();
+  });
+
+  it('keeps the canvas of a workflow that came without an id at all', async () => {
+    const fd = createFlowDropInstance({ id: 'no-id' });
+    const { id: _id, ...bare } = flow('');
+    fd.workflow.initialize(bare as never);
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    app = mount(WorkflowEditor, { target, props: { instance: fd } as never });
+    await settle();
+    expect(document.querySelectorAll('.svelte-flow__node')).toHaveLength(2);
+    const before = canvas();
+    fd.workflow.acknowledgeServer({ id: 'server-1' });
+    await settle();
+    expect(canvas()).toBe(before);
+    fd.destroy();
+  });
 });

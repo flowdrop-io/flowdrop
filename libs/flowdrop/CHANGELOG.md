@@ -7,21 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.21.1] - 2026-12-27
+
 ### Fixed
 
-- **A new workflow keeps the id the server gave it.** The editor did not take the id after the first save, so the next
-  save could create the workflow a second time. Undo no longer takes the id away either.
-- **An edit made while a new workflow is saved for the first time is kept,** and the workflow stays marked as unsaved.
-  It was overwritten with what had been sent.
-- **Loading another workflow while a save runs leaves it alone.** It got the revision of the saved one, could be marked
-  as saved, and was overwritten when the save was a first one.
+- **Saving a new workflow twice no longer creates it twice.** The editor did not take the id the server gave on the
+  first save. Undo does not take the id away again.
+- **A new workflow whose first save got no answer is not created again.** The editor sends the same `id` with every
+  attempt. When the server refuses it as taken (409, `WORKFLOW_ID_CONFLICT`), the workflow is updated instead. A
+  request that creates a workflow is no longer repeated by itself after a server or network error.
+- **Edits made while a new workflow is saved for the first time are kept,** and stay marked as unsaved. They were
+  overwritten with what had been sent.
+- **A save leaves a workflow alone that was loaded while it ran.** That workflow could get the revision of the saved one,
+  count as saved or be overwritten, and a save asked for it could be answered by the old one.
+- **The choices after a conflict only act on the workflow they are about.** "Keep mine" and "Load saved version" went to
+  whichever workflow was open. The question now goes away with its workflow.
 - **Save, undo, save no longer reports a conflict with your own save.** Undo put the old revision back.
+- **The draft of a new workflow moves to its own key after the Save button too,** not only after `app.save()`, so it is
+  offered when that workflow opens again. Edits made during a save keep their draft.
 
 ### Changed
 
 - The first save of a new workflow is no undo step any more and does not call `onWorkflowChange`. `onAfterSave` gives
   the saved workflow with its id, as before.
 - `WorkflowStore.acknowledgeServer` also takes `id` and `metadata`.
+
+**Backends** that create a workflow under the `id` they are sent, and refuse one that exists with
+`WORKFLOW_ID_CONFLICT`, are safe against a repeated first save. One that picks its own ids still cannot tell a second
+attempt from a second workflow when its answer is lost.
 
 ## [2.21.0] - 2026-12-26
 

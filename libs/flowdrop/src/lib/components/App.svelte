@@ -274,6 +274,11 @@
      * to drop the stored draft.
      */
     onDiscardDraft?: () => void;
+    /**
+     * Called with the server's answer once a save was written. The mount API uses
+     * it to move the stored draft to the workflow's own key.
+     */
+    onSaved?: (saved: Workflow) => void;
     /** Called when a save fails. */
     onSaveError?: FlowDropEventHandlers['onSaveError'];
     /** Called on any API error — return true to suppress the default toast. */
@@ -359,6 +364,7 @@
     onAfterSave,
     onSavedAsCopy,
     onDiscardDraft,
+    onSaved,
     onSaveError,
     onApiError,
     onWorkflowLoad,
@@ -673,7 +679,10 @@
   // behind an editor that is gone.
   $effect(() => {
     void fd.workflow.current;
-    untrack(() => dismissStaleSaveWarnings(fd));
+    untrack(() => {
+      dismissStaleSaveWarnings(fd);
+      fd.saveConflict.dismissStale();
+    });
   });
   onDestroy(() => dismissSaveWarnings(fd));
   // Warnings of a "Save as a copy" that loaded this page: shown when the copy is here.
@@ -1451,6 +1460,7 @@
       instance: fd,
       interactive: options.interactive,
       onDiscardDraft,
+      onSaved,
       onMarkAsSaved: (version) => fd.workflow.markAsSaved(version)
     });
   }

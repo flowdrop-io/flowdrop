@@ -120,7 +120,9 @@ export function parseApiErrorBody(
  * is not JSON (`SyntaxError` from `response.json()`) is not retried either:
  * the same proxy will serve the same login page three times.
  */
-function isRetryable(error: Error): boolean {
+function isRetryable(error: Error, repeatable: boolean): boolean {
+  // Any other failure may come after the server did it: again would do it twice.
+  if (!repeatable) return error instanceof ApiError && error.status === 429;
   if (!(error instanceof ApiError)) return error instanceof TypeError;
   return error.status === 408 || error.status === 429 || error.status >= 500;
 }
@@ -198,7 +200,9 @@ export class EnhancedFlowDropApiClient {
     endpointPath: string,
     params?: Record<string, string>,
     options: RequestInit = {},
-    operation: string = 'API request'
+    operation: string = 'API request',
+    /** False when doing it twice makes two of something. */
+    repeatable = true
   ): Promise<T> {
     const url = buildEndpointUrl(this.config, endpointPath, params);
     const method = options.method ?? getEndpointMethod(this.config, endpointKey);
@@ -278,7 +282,7 @@ export class EnhancedFlowDropApiClient {
           lastError = error instanceof Error ? error : new Error(String(error));
         }
 
-        if (!isRetryable(lastError) || attempt === maxAttempts) {
+        if (!isRetryable(lastError, repeatable) || attempt === maxAttempts) {
           logger.error(`API request failed after ${attempt} attempts:`, lastError);
           throw lastError;
         }
@@ -396,7 +400,8 @@ export class EnhancedFlowDropApiClient {
         method: 'POST',
         body: JSON.stringify(workflow)
       },
-      'save workflow'
+      'save workflow',
+      false
     );
 
     if (!response.success || !response.data) {

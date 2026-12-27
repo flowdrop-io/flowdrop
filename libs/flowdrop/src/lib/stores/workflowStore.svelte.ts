@@ -387,13 +387,14 @@ export class WorkflowStore {
 
   /**
    * Stays the same when a save gives the workflow its id, and changes when
-   * another workflow comes: what the canvas keys itself on.
+   * another workflow comes: what the canvas keys itself on. Null without a workflow.
    *
    * @internal
    */
   get editingId(): string | null {
-    const id = this.id;
-    return this.#given && this.#given.id === id ? this.#given.before : id;
+    if (!this.#workflow) return null;
+    const id = this.#workflow.id ?? '';
+    return this.#alias?.id === id ? this.#alias.editingId : id;
   }
 
   /** The workflow name, or 'Untitled Workflow'. */
@@ -587,8 +588,9 @@ export class WorkflowStore {
   }): void {
     if (!this.#workflow) return;
     if (state.id && state.id !== this.#workflow.id) {
-      this.#given = { id: state.id, before: this.editingId ?? '' };
+      this.#alias = { id: state.id, editingId: this.editingId ?? '' };
     }
+    if (state.metadata) this.#fillInHistory(this.#workflow.metadata, state.metadata);
     this.#setWorkflow({
       ...this.#workflow,
       ...(state.id && { id: state.id }),
@@ -597,6 +599,21 @@ export class WorkflowStore {
       }),
       ...(state.revision !== undefined && { revision: state.revision }),
       ...(state.can !== undefined && { can: state.can })
+    });
+  }
+
+  /** What the server put in the metadata, also in the steps that had the same as now: undo keeps it. */
+  #fillInHistory(now: Workflow['metadata'], filled: Partial<Workflow['metadata']>): void {
+    const old = (now ?? {}) as unknown as Record<string, unknown>;
+    this.#history.amendBack((state) => {
+      const then = (state.metadata ?? {}) as unknown as Record<string, unknown>;
+      const same = Object.entries(filled).filter(
+        ([key]) => JSON.stringify(then[key]) === JSON.stringify(old[key])
+      );
+      return {
+        ...state,
+        metadata: { ...then, ...Object.fromEntries(same) } as unknown as Workflow['metadata']
+      };
     });
   }
 
@@ -625,8 +642,8 @@ export class WorkflowStore {
     };
   }
 
-  /** The id a save gave the workflow in the editor, and what {@link editingId} was before. */
-  #given: { id: string; before: string } | null = null;
+  /** What {@link editingId} is while the workflow has this id, when not the id itself. */
+  #alias: { id: string; editingId: string } | null = null;
 
   /** Node data that undo or redo put back. */
   readonly #restored = new WeakSet<object>();
@@ -759,7 +776,12 @@ export class WorkflowStore {
    */
   initialize(workflow: Workflow): void {
     this.#loadGeneration++;
-    this.#given = null;
+    // The next workflow may have the id this one was drawn under (both new).
+    const id = workflow.id ?? '';
+    this.#alias =
+      this.#alias && this.editingId === id
+        ? { id, editingId: `${id}#${this.#loadGeneration}` }
+        : null;
     this.#configEditKey = null;
     workflow = this.#setWorkflow(normalizeWorkflowMetadata(workflow), null);
     // Reset version counters — workflow is "clean" after initialization

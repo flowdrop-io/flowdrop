@@ -988,6 +988,7 @@ export async function mountFlowDropApp(
       onSaveError: eventHandlers?.onSaveError,
       onSavedAsCopy: eventHandlers?.onSavedAsCopy,
       onDiscardDraft: () => state.draftManager?.markAsSaved(),
+      onSaved: draftSaved,
       onApiError: eventHandlers?.onApiError,
       onWorkflowLoad: eventHandlers?.onWorkflowLoad,
       onExternalEdit: eventHandlers?.onExternalEdit
@@ -1143,6 +1144,25 @@ export async function mountFlowDropApp(
     unsubscribeDraftSettings
   };
 
+  /**
+   * A save was written, from the Save button, autosave or `app.save()`. The draft
+   * of a new workflow moves from '<prefix>:new', which every tab shares, to the
+   * workflow's own key, so that it is offered when that workflow opens again.
+   */
+  function draftSaved(saved: Workflow): void {
+    // Another workflow was loaded while the save ran: the draft is that one's.
+    if (!saved.id || String(fd.workflow.current?.id) !== String(saved.id)) return;
+    if (!customDraftKey) {
+      state.draftManager?.updateStorageKey(
+        getDraftStorageKey(saved.id, undefined, fd.storagePrefix)
+      );
+    }
+    // A saved workflow has no draft, but edits made while it was saved are one,
+    // written anew: the stored one may be from before the workflow had its id.
+    if (fd.workflow.isDirty) state.draftManager?.forceSave();
+    else state.draftManager?.markAsSaved();
+  }
+
   // WebMCP editor tools, opt-in. Attached below, once `mountedApp` exists —
   // its default `onSave` is `mountedApp.save()`.
   let webmcpHandle: WebMCPHandle | undefined;
@@ -1174,9 +1194,8 @@ export async function mountFlowDropApp(
    */
   const saveFromMount = (
     heard: Pick<GlobalSaveOptions, 'onRefused' | 'onWarnings'> = {}
-  ): Promise<boolean> => {
-    const loadGeneration = fd.workflow.loadGeneration;
-    return globalSaveWorkflow({
+  ): Promise<boolean> =>
+    globalSaveWorkflow({
       instance: fd,
       ...heard,
       features,
@@ -1191,22 +1210,8 @@ export async function mountFlowDropApp(
         onWorkflowLoad: eventHandlers?.onWorkflowLoad
       },
       onDiscardDraft: () => state.draftManager?.markAsSaved(),
-      onSaved: (saved) => {
-        // Another workflow was loaded while the save ran: the draft is that one's.
-        if (fd.workflow.loadGeneration !== loadGeneration) return;
-        // This migrates '<prefix>:new' to a unique per-workflow key
-        // immediately after the first save, preventing cross-tab collisions
-        // when multiple new workflows are open simultaneously.
-        if (state.draftManager && !customDraftKey && saved.id) {
-          state.draftManager.updateStorageKey(
-            getDraftStorageKey(saved.id, undefined, fd.storagePrefix)
-          );
-        }
-        // A saved workflow has no draft
-        state.draftManager?.markAsSaved();
-      }
+      onSaved: draftSaved
     });
-  };
 
   // Create the mounted app interface
   const mountedApp: MountedFlowDropApp = {

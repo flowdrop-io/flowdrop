@@ -34,6 +34,7 @@ import {
 } from '../utils/saveWarnings.js';
 import { safeLinkUrl } from '../utils/links.js';
 import { logger } from '../utils/logger.js';
+import { rememberWorkflow } from '../utils/sameWorkflow.js';
 import {
   checkImpact,
   impactSupported,
@@ -201,6 +202,28 @@ function isSaveConflict(error: unknown): ApiError | null {
   return e?.status === 409 && e.errorData?.error_code === 'CONFLICT' ? (error as ApiError) : null;
 }
 
+/** A create refused because the server has a workflow with this id. */
+function isIdTaken(error: unknown): boolean {
+  const e = error as Partial<ApiError> | null;
+  return e?.status === 409 && e.errorData?.error_code === 'WORKFLOW_ID_CONFLICT';
+}
+
+/** The id sent for the new workflow in an editor, until the server has given it one. */
+const newIds = new WeakMap<FlowDropInstance, { load: number; id: string }>();
+
+/**
+ * The id to create the editor's workflow under. It stays the same until that
+ * worked, so that a server can tell a second attempt from a second workflow.
+ */
+function newWorkflowId(fd: FlowDropInstance): string {
+  const load = fd.workflow.loadGeneration;
+  const known = newIds.get(fd);
+  if (known && known.load === load) return known.id;
+  const id = uuidv4();
+  newIds.set(fd, { load, id });
+  return id;
+}
+
 /** The last warnings notice of each instance, and which workflow it speaks of. */
 const warningNotices = new WeakMap<
   FlowDropInstance,
@@ -316,7 +339,8 @@ async function tellHost(name: string, call: () => unknown): Promise<void> {
 /** The save running now, per instance: a second call joins it. */
 const inFlight = new WeakMap<
   FlowDropInstance,
-  { promise: Promise<boolean>; interactive: boolean; warnings: SaveWarning[] }
+  /** `load` tells which loaded workflow it saves. */
+  { promise: Promise<boolean>; interactive: boolean; warnings: SaveWarning[]; load: number }
 >();
 
 /** The editVersion at which a non-interactive save was last refused for needing an answer. */
@@ -373,6 +397,10 @@ export function saveRefusal(fd: FlowDropInstance): string | null {
 export function globalSaveWorkflow(options: GlobalSaveOptions = {}): Promise<boolean> {
   const fd = options.instance ?? getDefaultInstance();
   const running = inFlight.get(fd);
+  if (running && running.load !== fd.workflow.loadGeneration) {
+    // It saves the workflow that was here before; this one goes after it.
+    return running.promise.catch(() => false).then(() => globalSaveWorkflow(options));
+  }
   if (running) {
     // Whoever takes the running save's outcome also takes what it was warned of.
     const share = (saved: boolean): boolean => {
@@ -398,7 +426,12 @@ export function globalSaveWorkflow(options: GlobalSaveOptions = {}): Promise<boo
   const promise = runSave(fd, options, warnings).finally(() => {
     if (inFlight.get(fd)?.promise === promise) inFlight.delete(fd);
   });
-  inFlight.set(fd, { promise, interactive: options.interactive !== false, warnings });
+  inFlight.set(fd, {
+    promise,
+    interactive: options.interactive !== false,
+    warnings,
+    load: fd.workflow.loadGeneration
+  });
   return promise;
 }
 
@@ -417,6 +450,9 @@ async function runSave(
   let draftForCopy: Workflow | undefined;
   // The edit version the snapshot was taken at (set once the body is built).
   let snapshotVersion: number | undefined;
+
+  /** Whether the editor still holds the workflow this saves. */
+  let stillHere: (given?: unknown) => boolean = () => true;
 
   // A save while the impact question is open is dropped, not queued: the open
   // dialog is the one answer. Checked before the flush, which would blur its
@@ -464,12 +500,13 @@ async function runSave(
     // has an id (any format — integer, UUID, slug), the workflow came from a backend
     // and must be updated. Only a missing id means "truly new".
     const isExistingWorkflow = !!currentWorkflow.id;
-    const workflowId = currentWorkflow.id || uuidv4();
+    const workflowId = currentWorkflow.id || newWorkflowId(fd);
 
     const finalWorkflow: Workflow = buildSaveBody(currentWorkflow, workflowId);
     // What this snapshot contains: only up to here may be marked saved.
     const savedVersion = fd.workflow.editVersion;
     const loadGeneration = fd.workflow.loadGeneration;
+    stillHere = rememberWorkflow(fd.workflow);
     draftForCopy = finalWorkflow;
     snapshotVersion = savedVersion;
 
@@ -537,6 +574,9 @@ async function runSave(
       if (shouldContinue === false) {
         return false;
       }
+      // A host may put the same workflow back in there, with something added.
+      const sameId = String(fd.workflow.current?.id ?? '') === String(currentWorkflow.id ?? '');
+      if (sameId) stillHere = rememberWorkflow(fd.workflow);
     }
 
     loadingToast = features.showToasts ? apiToasts.loading('Saving workflow') : null;
@@ -548,14 +588,20 @@ async function runSave(
       ? followRenames === undefined
         ? await apiClient.updateWorkflow(finalWorkflow.id, finalWorkflow)
         : await apiClient.updateWorkflow(finalWorkflow.id, finalWorkflow, { followRenames })
-      : await apiClient.saveWorkflow(finalWorkflow);
+      : await apiClient.saveWorkflow(finalWorkflow).catch((error: unknown) => {
+          // The id is this editor's own, so an earlier attempt got through and only
+          // its answer was lost: what is here now goes into that workflow.
+          if (!isIdTaken(error)) throw error;
+          return apiClient.updateWorkflow(finalWorkflow.id, finalWorkflow);
+        });
     const { workflow: savedWorkflow, warnings } = splitSaveWarnings(response);
 
     // The host may have loaded another workflow while the request ran; what the
     // server says about this one is then not for the store.
-    const inEditor =
-      fd.workflow.loadGeneration === loadGeneration ||
-      String(fd.workflow.current?.id) === String(savedWorkflow.id || finalWorkflow.id);
+    const inEditor = stillHere(savedWorkflow.id);
+    if (!isExistingWorkflow && !savedWorkflow.id) {
+      logger.warn('The server gave no id for the new workflow, so the next save creates it again.');
+    }
     if (inEditor) {
       const current = fd.workflow.current?.metadata as Record<string, unknown> | undefined;
       const before = currentWorkflow.metadata as Record<string, unknown> | undefined;
@@ -612,7 +658,7 @@ async function runSave(
     if (loadingToast) dismissToast(loadingToast);
     if (features.showToasts) {
       workflowToasts.saved(finalWorkflow.name);
-      if (warnings.length > 0) {
+      if (inEditor && warnings.length > 0) {
         const about = [currentWorkflow.id, savedWorkflow.id];
         showSaveWarnings(fd, warnings, interactive, about);
       }
@@ -633,7 +679,7 @@ async function runSave(
     // Things use the workflow and this change breaks them: say so, instead of
     // a failure toast. The refusal is decided before anything reports a failed
     // save, because it is an answer, not a failure, and is not rethrown.
-    const refusal = draftForCopy ? inUseRefusal(error, lastReport) : null;
+    const refusal = draftForCopy && stillHere() ? inUseRefusal(error, lastReport) : null;
     if (refusal && draftForCopy) {
       if (!interactive) {
         // Autosave never asks: say so once per version, then stay quiet until
@@ -664,7 +710,7 @@ async function runSave(
     }
 
     // onSaveError hook
-    const currentWorkflowForError = readWorkflow();
+    const currentWorkflowForError = stillHere() ? readWorkflow() : draftForCopy;
     if (eventHandlers?.onSaveError && currentWorkflowForError) {
       await eventHandlers.onSaveError(errorObj, currentWorkflowForError);
     }
@@ -678,7 +724,8 @@ async function runSave(
     // Someone else saved first: offer Keep mine / Load saved version / Compare
     // instead of the generic error. Other 409s (a taken id) keep the normal toast.
     // The choices are reported even when toasts are off, only the toast is not.
-    const conflict = isSaveConflict(error);
+    // Not for a workflow that is no longer here: every choice would go to the new one.
+    const conflict = stillHere() ? isSaveConflict(error) : null;
     if (conflict) {
       const details = conflict.errorData.details as { current?: unknown } | undefined;
       const current = details?.current;

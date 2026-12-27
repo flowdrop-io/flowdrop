@@ -536,6 +536,12 @@ paths:
       description: |
         Create a new workflow with the provided name, description, nodes, and edges.
         The workflow will be assigned a unique UUID and metadata will be automatically generated.
+
+        The editor sends an `id` with a new workflow, and the same `id` when it sends that
+        workflow again because an answer was lost. Create the workflow under that `id` and refuse
+        one that exists with 409 and error code `WORKFLOW_ID_CONFLICT`: the editor then updates
+        the workflow, so that a second attempt does not make a second workflow. A backend that
+        picks ids itself returns the one it picked.
       tags:
         - Workflows
       requestBody:
@@ -592,6 +598,13 @@ paths:
                 $ref: '#/components/schemas/SaveWorkflowResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '409':
+          description: |
+            A workflow with this `id` exists. `error_code` is `WORKFLOW_ID_CONFLICT`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           $ref: '#/components/responses/ValidationError'
         '500':

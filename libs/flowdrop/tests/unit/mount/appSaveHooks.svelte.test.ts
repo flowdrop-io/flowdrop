@@ -123,3 +123,42 @@ describe('app.save()', () => {
     app.destroy();
   });
 });
+
+describe('the draft of a new workflow', () => {
+  it('moves to the key of the workflow with the Save button, and keeps an edit made meanwhile', async () => {
+    const items = new Map<string, string>();
+    const app = await mountApp({
+      workflow: { ...makeWorkflow(), id: '' },
+      showNavbar: true,
+      features: { autoSaveDraft: true, autoSaveDraftInterval: 20 },
+      draftStorage: {
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => void items.set(key, value),
+        removeItem: (key: string) => void items.delete(key),
+        keys: () => [...items.keys()]
+      }
+    });
+    const store = app.instance.workflow;
+    await vi.waitFor(() => expect(store.nodes).toHaveLength(2));
+    store.addNode(node('c.1'));
+    await vi.waitFor(() => expect([...items.keys()]).toEqual([expect.stringMatching(/:new$/)]));
+    vi.spyOn(app.instance.api.client, 'saveWorkflow').mockImplementation(async (sent) => {
+      store.addNode(node('d.1'));
+      return { ...sent, id: 'server-1' };
+    });
+    // The editor's own save, as the Save button and autosave call it.
+    const button = [...document.querySelectorAll('button, a')].find(
+      (el) => el.textContent?.trim() === 'Save'
+    ) as HTMLElement;
+    button.click();
+    await vi.waitFor(() => expect(store.current?.id).toBe('server-1'));
+    expect(store.isDirty).toBe(true);
+    await vi.waitFor(() => {
+      expect([...items.keys()]).toEqual([expect.stringMatching(/:server-1$/)]);
+      const draft = JSON.parse([...items.values()][0]).workflow;
+      expect(draft.id).toBe('server-1');
+      expect(draft.nodes.map((n: WorkflowNode) => n.id)).toContain('d.1');
+    });
+    app.destroy();
+  });
+});
