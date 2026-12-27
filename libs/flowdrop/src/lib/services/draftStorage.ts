@@ -602,6 +602,11 @@ export class DraftAutoSaveManager {
     return saved;
   }
 
+  /** Whether something holds the stored draft, such as an offer to restore it. */
+  get held(): boolean {
+    return this.holds.size > 0;
+  }
+
   /**
    * Clear the draft from storage
    */

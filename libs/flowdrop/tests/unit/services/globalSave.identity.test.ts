@@ -305,4 +305,44 @@ describe('a create whose answer was lost', () => {
     expect(sent).toHaveLength(1);
     expect(fd.workflow.current?.id).toBe('');
   });
+
+  it('has the id from the refusal on, also when the update after it fails', async () => {
+    answer = ({ method }) =>
+      method === 'POST' ? refuse(409, 'WORKFLOW_ID_CONFLICT') : refuse(500, '');
+    await expect(save()).rejects.toThrow();
+    expect(fd.workflow.current?.id).toBe(sent[0].body.id);
+    expect(fd.workflow.isDirty).toBe(false);
+  });
+});
+
+describe('the next new workflow is another one', () => {
+  const blank = (createdAt: string, nodeId: string): Workflow => {
+    const workflow = flow('', nodeId);
+    return { ...workflow, metadata: { ...workflow.metadata, createdAt } };
+  };
+
+  it('when the host brings it without a load, after a save and after a failed one', async () => {
+    await save();
+    // A duplicate: the same creation date, without the id.
+    fd.workflow.updateWorkflow({ ...fd.workflow.current!, id: '' });
+    answer = () => refuse(504, '');
+    await expect(save()).rejects.toThrow();
+    fd.workflow.updateWorkflow(blank('2031-01-01T00:00:00Z', 'x'));
+    await expect(save()).rejects.toThrow();
+    expect(sent.map(({ method }) => method)).toEqual(['POST', 'POST', 'POST']);
+    expect(new Set(sent.map(({ body }) => body.id)).size).toBe(3);
+  });
+
+  it('when it is loaded while onBeforeSave waits', async () => {
+    fd.workflow.initialize(blank('2031-01-01T00:00:00Z', 'a'));
+    await globalSaveWorkflow({
+      instance: fd,
+      features: { showToasts: false },
+      eventHandlers: {
+        onBeforeSave: async () => fd.workflow.initialize(blank('2032-01-01T00:00:00Z', 'x'))
+      }
+    });
+    expect(fd.workflow.current?.id).toBe('');
+    expect(ids()).toEqual(['x']);
+  });
 });

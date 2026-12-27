@@ -161,4 +161,26 @@ describe('the draft of a new workflow', () => {
     });
     app.destroy();
   });
+
+  it('is gone after app.save(), also when the answer names no id', async () => {
+    const items = new Map<string, string>();
+    const app = await mountApp({
+      features: { autoSaveDraft: true, autoSaveDraftInterval: 60_000 },
+      draftStorage: {
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => void items.set(key, value),
+        removeItem: (key: string) => void items.delete(key),
+        keys: () => [...items.keys()]
+      }
+    });
+    const store = app.instance.workflow;
+    await vi.waitFor(() => expect(store.nodes).toHaveLength(2));
+    vi.mocked(fetch).mockResolvedValue(new Response('{}', { status: 404 }));
+    vi.spyOn(app.instance.api.client, 'updateWorkflow').mockResolvedValue({} as Workflow);
+    const key = `flowdrop:draft:app-save-${seq}:wf-app-save`;
+    items.set(key, JSON.stringify({ workflow: makeWorkflow(), metadata: { savedAt: '' } }));
+    expect(await app.save()).toBe(true);
+    expect([...items.keys()]).toEqual([]);
+    app.destroy();
+  });
 });

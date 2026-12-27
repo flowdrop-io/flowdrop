@@ -275,10 +275,10 @@
      */
     onDiscardDraft?: () => void;
     /**
-     * Called with the server's answer once a save was written. The mount API uses
-     * it to move the stored draft to the workflow's own key.
+     * Called once a save was written and its workflow is still the one in the
+     * editor. The mount API uses it to keep the stored draft in step.
      */
-    onSaved?: (saved: Workflow) => void;
+    onSavedHere?: () => void;
     /** Called when a save fails. */
     onSaveError?: FlowDropEventHandlers['onSaveError'];
     /** Called on any API error — return true to suppress the default toast. */
@@ -364,7 +364,7 @@
     onAfterSave,
     onSavedAsCopy,
     onDiscardDraft,
-    onSaved,
+    onSavedHere,
     onSaveError,
     onApiError,
     onWorkflowLoad,
@@ -1460,7 +1460,7 @@
       instance: fd,
       interactive: options.interactive,
       onDiscardDraft,
-      onSaved,
+      onSavedHere,
       onMarkAsSaved: (version) => fd.workflow.markAsSaved(version)
     });
   }

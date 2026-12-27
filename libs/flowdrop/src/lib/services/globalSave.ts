@@ -77,6 +77,12 @@ export interface GlobalSaveOptions {
    */
   onSaved?: (savedWorkflow: Workflow) => void;
   /**
+   * Called after `onSaved` when the editor still holds the workflow that was
+   * saved, which has its id by then. The mount API keeps the stored draft in step
+   * with it.
+   */
+  onSavedHere?: () => void;
+  /**
    * The FlowDrop instance whose workflow should be saved.
    * Defaults to the page-default instance when omitted.
    */
@@ -209,18 +215,20 @@ function isIdTaken(error: unknown): boolean {
 }
 
 /** The id sent for the new workflow in an editor, until the server has given it one. */
-const newIds = new WeakMap<FlowDropInstance, { load: number; id: string }>();
+const newIds = new WeakMap<FlowDropInstance, { load: number; created: unknown; id: string }>();
 
 /**
  * The id to create the editor's workflow under. It stays the same until that
  * worked, so that a server can tell a second attempt from a second workflow.
  */
-function newWorkflowId(fd: FlowDropInstance): string {
+function newWorkflowId(fd: FlowDropInstance, workflow: Workflow): string {
   const load = fd.workflow.loadGeneration;
+  // A host may also bring another new workflow without a load.
+  const created = workflow.metadata?.createdAt;
   const known = newIds.get(fd);
-  if (known && known.load === load) return known.id;
+  if (known && known.load === load && known.created === created) return known.id;
   const id = uuidv4();
-  newIds.set(fd, { load, id });
+  newIds.set(fd, { load, created, id });
   return id;
 }
 
@@ -500,7 +508,7 @@ async function runSave(
     // has an id (any format — integer, UUID, slug), the workflow came from a backend
     // and must be updated. Only a missing id means "truly new".
     const isExistingWorkflow = !!currentWorkflow.id;
-    const workflowId = currentWorkflow.id || newWorkflowId(fd);
+    const workflowId = currentWorkflow.id || newWorkflowId(fd, currentWorkflow);
 
     const finalWorkflow: Workflow = buildSaveBody(currentWorkflow, workflowId);
     // What this snapshot contains: only up to here may be marked saved.
@@ -575,8 +583,12 @@ async function runSave(
         return false;
       }
       // A host may put the same workflow back in there, with something added.
-      const sameId = String(fd.workflow.current?.id ?? '') === String(currentWorkflow.id ?? '');
-      if (sameId) stillHere = rememberWorkflow(fd.workflow);
+      // Two new ones have no id to tell them apart, but were not created at the same moment.
+      const now = fd.workflow.current;
+      const same =
+        String(now?.id ?? '') === String(currentWorkflow.id ?? '') &&
+        (isExistingWorkflow || now?.metadata?.createdAt === currentWorkflow.metadata?.createdAt);
+      if (same) stillHere = rememberWorkflow(fd.workflow);
     }
 
     loadingToast = features.showToasts ? apiToasts.loading('Saving workflow') : null;
@@ -592,6 +604,11 @@ async function runSave(
           // The id is this editor's own, so an earlier attempt got through and only
           // its answer was lost: what is here now goes into that workflow.
           if (!isIdTaken(error)) throw error;
+          // It has its id from here on, whatever becomes of the update.
+          if (stillHere()) {
+            fd.workflow.acknowledgeServer({ id: finalWorkflow.id });
+            stillHere = rememberWorkflow(fd.workflow);
+          }
           return apiClient.updateWorkflow(finalWorkflow.id, finalWorkflow);
         });
     const { workflow: savedWorkflow, warnings } = splitSaveWarnings(response);
@@ -599,6 +616,8 @@ async function runSave(
     // The host may have loaded another workflow while the request ran; what the
     // server says about this one is then not for the store.
     const inEditor = stillHere(savedWorkflow.id);
+    // The next new workflow in this editor is another one.
+    if (!isExistingWorkflow && savedWorkflow.id) newIds.delete(fd);
     if (!isExistingWorkflow && !savedWorkflow.id) {
       logger.warn('The server gave no id for the new workflow, so the next save creates it again.');
     }
@@ -653,6 +672,7 @@ async function runSave(
 
     // Notify caller with the definitive saved workflow (server-assigned ID)
     void tellHost('onSaved', () => onSaved?.(savedWorkflow));
+    if (inEditor) void tellHost('onSavedHere', () => options.onSavedHere?.());
 
     // Show success toast
     if (loadingToast) dismissToast(loadingToast);

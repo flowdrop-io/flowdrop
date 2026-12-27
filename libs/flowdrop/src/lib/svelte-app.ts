@@ -988,7 +988,7 @@ export async function mountFlowDropApp(
       onSaveError: eventHandlers?.onSaveError,
       onSavedAsCopy: eventHandlers?.onSavedAsCopy,
       onDiscardDraft: () => state.draftManager?.markAsSaved(),
-      onSaved: draftSaved,
+      onSavedHere: draftSaved,
       onApiError: eventHandlers?.onApiError,
       onWorkflowLoad: eventHandlers?.onWorkflowLoad,
       onExternalEdit: eventHandlers?.onExternalEdit
@@ -1149,18 +1149,19 @@ export async function mountFlowDropApp(
    * of a new workflow moves from '<prefix>:new', which every tab shares, to the
    * workflow's own key, so that it is offered when that workflow opens again.
    */
-  function draftSaved(saved: Workflow): void {
-    // Another workflow was loaded while the save ran: the draft is that one's.
-    if (!saved.id || String(fd.workflow.current?.id) !== String(saved.id)) return;
-    if (!customDraftKey) {
-      state.draftManager?.updateStorageKey(
-        getDraftStorageKey(saved.id, undefined, fd.storagePrefix)
-      );
+  function draftSaved(): void {
+    const manager = state.draftManager;
+    if (!manager) return;
+    const id = fd.workflow.current?.id;
+    if (!customDraftKey && id) {
+      manager.updateStorageKey(getDraftStorageKey(id, undefined, fd.storagePrefix));
     }
+    // An offer to restore the stored draft is still open: it stays until that is answered.
+    if (manager.held) return;
     // A saved workflow has no draft, but edits made while it was saved are one,
     // written anew: the stored one may be from before the workflow had its id.
-    if (fd.workflow.isDirty) state.draftManager?.forceSave();
-    else state.draftManager?.markAsSaved();
+    if (fd.workflow.isDirty) manager.forceSave();
+    else manager.markAsSaved();
   }
 
   // WebMCP editor tools, opt-in. Attached below, once `mountedApp` exists —
@@ -1210,7 +1211,7 @@ export async function mountFlowDropApp(
         onWorkflowLoad: eventHandlers?.onWorkflowLoad
       },
       onDiscardDraft: () => state.draftManager?.markAsSaved(),
-      onSaved: draftSaved
+      onSavedHere: draftSaved
     });
 
   // Create the mounted app interface
