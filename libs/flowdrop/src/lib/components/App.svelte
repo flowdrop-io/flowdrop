@@ -1397,7 +1397,16 @@
   function cancelSwap(): void {
     swapMode = 'idle';
     swapInteractiveState = null;
-    if (panelOnlyForSwap && selectedNodeId && !mayOpenConfig(selectedNodeId)) closeConfigSidebar();
+    // Opened for the swap alone: a host that has a say over the panel gets it closed again,
+    // unasked, since being asked may open a form of its own.
+    const node = selectedNodeForConfig;
+    if (
+      panelOnlyForSwap &&
+      node &&
+      (onBeforeConfigOpen || hidesPanel(node, fd.nodeTypes.current))
+    ) {
+      closeConfigSidebar();
+    }
     panelOnlyForSwap = false;
   }
 

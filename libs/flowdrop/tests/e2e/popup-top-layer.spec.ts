@@ -135,4 +135,20 @@ test.describe('Popups in the top layer', () => {
     expect(cut.needsScroll).toBe(true);
     expect(cut.below).toBeLessThanOrEqual(1);
   });
+
+  test('hangs at its control inside a part of the page with CSS zoom', async ({ page }) => {
+    await page.goto('/test/select');
+    const trigger = page.getByTestId('clip-box').locator('[aria-haspopup=menu]');
+    await page.evaluate(() => (document.body.style.zoom = '0.8'));
+    const menu = await openMenu(page, trigger);
+    const at = await menu.evaluate((el) => {
+      const button = document.querySelector('[data-testid=clip-box] [aria-haspopup=menu]')!;
+      const a = button.getBoundingClientRect();
+      const b = el.getBoundingClientRect();
+      const side = Math.min(Math.abs(b.left - a.left), Math.abs(b.right - a.right));
+      return { side, gap: Math.min(Math.abs(b.top - a.bottom), Math.abs(a.top - b.bottom)) };
+    });
+    expect(at.side).toBeLessThan(2);
+    expect(at.gap).toBeLessThan(10);
+  });
 });

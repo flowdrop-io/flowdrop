@@ -210,9 +210,10 @@ export interface FlowDropEventHandlers {
   /**
    * Called before a node's config panel opens, however that was asked for: the
    * gear, a click or double-click, the keyboard, the canvas menu, a link to the
-   * node, Test mode, or an agent's `open_config` (which is told of a refusal).
+   * node, Test mode, or the `config` and `select` commands of the console and
+   * agents (which are told that it stayed closed).
    * Return `false` to keep the panel closed, for example to open a form of your
-   * own. The node is still selected.
+   * own. A node the person clicked is still selected on the canvas.
    *
    * It is a question, so one press can ask more than once (a double-click in Test
    * mode is a click first); opening the same form twice must do no harm. It is not

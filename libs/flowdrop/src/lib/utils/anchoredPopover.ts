@@ -63,7 +63,17 @@ export function anchoredPopover(options: AnchoredPopoverOptions): Attachment<HTM
     if (!anchor) return;
 
     const place = () => {
-      const rect = anchor.getBoundingClientRect();
+      // A host may scale the page part it mounts in with CSS `zoom`. The browser gives window
+      // pixels and scales what is written to the style, so everything is counted in the latter.
+      const zoom = (el as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
+      const seen = anchor.getBoundingClientRect();
+      const rect = {
+        top: seen.top / zoom,
+        bottom: seen.bottom / zoom,
+        left: seen.left / zoom,
+        right: seen.right / zoom,
+        width: seen.width / zoom
+      };
       if (options.matchWidth) el.style.width = `${rect.width}px`;
       // Measure at its own height, up to the limit its CSS sets.
       el.style.maxHeight = '';
@@ -72,7 +82,7 @@ export function anchoredPopover(options: AnchoredPopoverOptions): Attachment<HTM
       const box = placeAnchored(
         rect,
         { width: el.offsetWidth, height: el.offsetHeight },
-        { width: document.documentElement.clientWidth, height: window.innerHeight },
+        { width: document.documentElement.clientWidth / zoom, height: window.innerHeight / zoom },
         { align: options.align?.(), gap: parseFloat(style.marginTop) || 0 }
       );
       el.style.left = `${box.left}px`;

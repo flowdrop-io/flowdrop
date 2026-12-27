@@ -1662,10 +1662,10 @@ function executeSelectNode(
 
   if (context.dispatch.emitUIAction) {
     if (context.dispatch.emitUIAction({ type: 'select_node', nodeId: node.id }) === false) {
+      // Not an error: it would undo the edits of a batch for a step that edits nothing.
       return {
-        ok: false,
-        error: `Not selected: the host keeps the panel of ${toShortId(node.id)} closed.`,
-        code: 'FORBIDDEN'
+        ok: true,
+        message: `The panel of ${toShortId(node.id)} stays closed on this page.`
       };
     }
     return {

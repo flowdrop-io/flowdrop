@@ -54,4 +54,17 @@ test.describe('Config panel kept closed by the host', () => {
     await node.dblclick();
     await expect(page.locator('.config-panel')).toHaveCount(0);
   });
+
+  test('leaving the swap picker closes the panel and does not ask', async ({ page }) => {
+    await page.goto('/test/editor?workflow=simple&configOpen=never');
+    const node = page.locator('.svelte-flow__node').first();
+    await expect(node).toBeVisible();
+    await node.click({ button: 'right', position: { x: 60, y: 20 } });
+    await page.getByRole('menuitem', { name: /Swap/ }).click();
+    const back = page.getByRole('button', { name: /back to config/i });
+    await back.click();
+    await expect(back).toHaveCount(0);
+    await expect(page.locator('.config-panel')).toHaveCount(0);
+    expect(await asked(page)).toEqual([]);
+  });
 });

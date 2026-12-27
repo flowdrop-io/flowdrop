@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   word. Nodes in a workflow keep working. `tags` stay search keywords. (#82)
 - **A host can keep a node's config panel closed: `onBeforeConfigOpen(node)`.** Return `false` and the panel stays
   closed, whether the gear, a double-click, the keyboard, the canvas menu, a click in Test mode or an agent asked for it.
-  The node is still selected, and the agent is told. (#57)
+  A node the person clicked is still selected, and the agent is told. (#57)
 - **`configEdit.hidePanel` for a node type that has no config panel:** its nodes have no gear and no Configure entry, and
   the panel does not open for them. (#57)
 - **A host can switch the workflow interface off: `features.workflowInterface: false`.** For a backend that has none:
@@ -36,8 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A node type with `can.add: false` is not offered any more,** its nodes have no Duplicate entry, and `add_node`,
   `swap_node` and `duplicate_node` answer `FORBIDDEN`. Before, the sidebar listed it and the server refused the save.
-- **An `onUIAction` handler that returns `false` says that it refused,** and the `config` and `select` commands then
-  answer `FORBIDDEN`. Any other answer means done, as before. (#57)
+- **An `onUIAction` handler that returns `false` says that it refused,** and the `config` command then answers
+  `FORBIDDEN`. Any other answer means done, as before. (#57)
 - **The runs list and the launch answer are read in the shape of the FlowDrop specification too.** `data` may be the
   array of runs (API-5, API-12) and a launch may answer `execution_id` (API-10). The shapes before, `data.pipelines`
   and `pipelineId`, are read as before. A run is said to wait for a queue worker only when the server sends `queued`.

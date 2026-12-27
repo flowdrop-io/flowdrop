@@ -129,7 +129,11 @@ describe('onBeforeConfigOpen', () => {
       flushSync();
       return result;
     };
-    expect(await select('text_input.2')).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    // Not an error: a batch would undo its edits for it.
+    expect(await select('text_input.2')).toMatchObject({
+      ok: true,
+      message: expect.stringContaining('stays closed')
+    });
     expect(panelId()).toBeNull();
     expect(await select('text_input.1')).toMatchObject({ ok: true });
     expect(panelId()).toBe('text_input.1');
