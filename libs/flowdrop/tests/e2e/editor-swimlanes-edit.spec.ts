@@ -388,6 +388,8 @@ test.describe('lanes', () => {
     await openLanes(page);
     await laneName(page, 'Sales').dblclick();
     await expect(nameInput(page)).toHaveValue('Sales');
+    // In the font of the name, not the one for code that an interface id has.
+    await expect(nameInput(page)).not.toHaveCSS('font-family', /mono/i);
     await page.keyboard.press('Delete');
     await page.keyboard.press('Enter');
     await expect(nameInput(page)).toHaveAttribute('aria-invalid', 'true');

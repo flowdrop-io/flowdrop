@@ -90,7 +90,6 @@
     position: absolute;
     top: calc(100% + var(--fd-space-3xs));
     left: 0;
-    font-family: var(--fd-font-sans);
     font-size: var(--fd-text-meta);
     pointer-events: none;
   }

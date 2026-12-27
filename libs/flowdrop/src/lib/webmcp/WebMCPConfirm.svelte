@@ -130,6 +130,11 @@
      element below states its margin, padding, font and list style rather than
      trusting the UA defaults. The shell follows SettingsModal: blurred
      backdrop, header / body / footer, an enter animation. */
+  /* On the host element, which has the editor's scope, so the font of a skin wins. */
+  :global(:where(.fd-webmcp-confirm-host)) {
+    font-family: var(--fd-portal-font, var(--fd-font-sans, system-ui, sans-serif));
+  }
+
   .fd-webmcp-confirm {
     position: fixed;
     inset: 0;
@@ -140,7 +145,7 @@
     padding: var(--fd-space-xl, 1rem);
     background: rgb(0 0 0 / 0.5);
     backdrop-filter: blur(4px);
-    font-family: var(--fd-font-sans, system-ui, sans-serif);
+    font-family: inherit;
     font-size: var(--fd-text-sm, 0.875rem);
     font-weight: 400;
     line-height: var(--fd-leading-normal, 1.5);

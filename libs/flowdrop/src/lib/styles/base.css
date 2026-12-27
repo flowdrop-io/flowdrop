@@ -24,6 +24,44 @@
   color: var(--fd-foreground);
 }
 
+/* The font is decided here and in the skin's own rule (FlowDropSkin.font), and nowhere else.
+   Without a skin font the library has the font of the page, so a component never names a text
+   font (tests/unit/styles/fontOwnership.test.ts): it inherits. Form controls do not inherit by
+   themselves. */
+:where(.flowdrop-root, .flowdrop-scope, .flowdrop-portal)
+  :where(button, input, select, textarea, optgroup) {
+  font-family: inherit;
+}
+
+/* What a host uses without an editor, on a page that may have no font (a bare Drupal page), has
+   the system font, or the one of a skin on :root. Inside an editor it inherits like the rest. */
+:where(
+  .playground,
+  .playground-studio,
+  .playground-modal-backdrop,
+  .fd-playground-app,
+  .config-modal-backdrop,
+  .fd-combobox__popup,
+  .flowdrop-ui-card,
+  .flowdrop-ui-composer,
+  .flowdrop-ui-empty,
+  .flowdrop-ui-field,
+  .flowdrop-ui-menu__popup,
+  .flowdrop-ui-notice,
+  .flowdrop-ui-panel-header,
+  .flowdrop-ui-status-pill,
+  .flowdrop-ui-tabs
+):not(:where(.flowdrop-root, .flowdrop-workflow-editor, .flowdrop-portal) *) {
+  font-family: var(--fd-font-sans);
+}
+
+/* An overlay moved to <body> has the font of the page around its editor (set by the portal
+   action), not the one of the body, which may have none. A skin's font wins over it: the
+   overlay carries the editor's scope, so it follows a theme switched while it is open. */
+:where(.flowdrop-portal) {
+  font-family: var(--fd-portal-font, var(--fd-font-sans));
+}
+
 /* Colour scheme: native form controls, their lists (a <select>'s popup) and the
    scrollbars follow the resolved theme instead of the OS setting. The theme is
    data-theme on the scope itself (or on any ancestor, e.g. the deprecated <html> mirror or a host-set one), so both
@@ -610,7 +648,7 @@
     background-color: var(--fd-background);
     color: var(--fd-foreground);
     box-shadow: var(--fd-menu-shadow);
-    font-family: var(--fd-font-sans);
+    font-family: inherit;
     font-size: var(--fd-text-sm);
     scrollbar-width: thin;
   }

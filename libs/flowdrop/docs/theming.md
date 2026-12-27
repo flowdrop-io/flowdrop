@@ -359,7 +359,7 @@ A skin can name a font family:
 const skin: FlowDropSkin = { font: "'Inter Variable', system-ui, sans-serif", tokens: {} };
 ```
 
-The editor then uses it: `--fd-font-sans` is set and `font-family` applied on the editor's scope element, so the whole editor subtree and its portalled overlays pick it up. A skin without `font` changes nothing: the editor inherits the host page's font. The skin only names the family; load the `@font-face` yourself (the host page or, in Drupal, the library). List a fallback (`system-ui`) in the value so the editor stays readable if the face is missing. Setting only `tokens['font-sans']` still just styles UI mounted outside the editor.
+The editor then uses it: `--fd-font-sans` is set and `font-family` applied on the editor's scope element, so the whole editor subtree and its portalled overlays pick it up. A skin without `font` changes nothing: the editor inherits the host page's font. The skin only names the family; load the `@font-face` yourself (the host page or, in Drupal, the library). List a fallback (`system-ui`) in the value so the editor stays readable if the face is missing. Setting only `tokens['font-sans']` still just styles UI mounted outside the editor. To give the editor a font without a skin, set `font-family` on the element around it.
 
 ## Best Practices
 

@@ -71,7 +71,6 @@
     border-radius: var(--fd-radius-lg);
     background-color: var(--fd-background);
     color: var(--fd-foreground);
-    font-family: var(--fd-font-sans);
   }
 
   .flowdrop-ui-card--sm {

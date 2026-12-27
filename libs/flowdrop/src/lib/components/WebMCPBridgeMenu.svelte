@@ -276,7 +276,6 @@
     border: 1px solid var(--fd-border);
     border-radius: var(--fd-menu-radius);
     box-shadow: var(--fd-menu-shadow);
-    font-family: var(--fd-font-sans);
     font-size: var(--fd-text-sm);
     color: var(--fd-foreground);
   }

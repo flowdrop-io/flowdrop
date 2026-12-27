@@ -55,7 +55,6 @@
     box-sizing: border-box;
     text-align: center;
     color: var(--fd-muted-foreground);
-    font-family: var(--fd-font-sans);
   }
 
   .flowdrop-ui-empty--sm {

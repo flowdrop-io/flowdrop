@@ -303,7 +303,6 @@
     align-items: center;
     justify-content: center;
     padding: var(--fd-space-xl);
-    font-family: var(--fd-font-sans);
     background-color: var(--fd-backdrop);
   }
 

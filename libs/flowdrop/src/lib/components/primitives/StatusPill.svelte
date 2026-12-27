@@ -132,7 +132,6 @@
     border: var(--fd-status-pill-border-width) solid color-mix(in srgb, var(--_fg) 30%, transparent);
     background: var(--_bg);
     color: var(--_fg);
-    font-family: var(--fd-font-sans);
     font-size: var(--fd-status-pill-size);
     font-weight: var(--fd-status-pill-weight);
     line-height: 1;

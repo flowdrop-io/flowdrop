@@ -83,7 +83,6 @@
       default (e.g. serif on a bare Drupal page). Re-establish the font here,
       mirroring the mount container's declaration.
     */
-    font-family: var(--fd-font-family, system-ui, -apple-system, sans-serif);
     background-color: var(--fd-backdrop, rgba(0, 0, 0, 0.5));
     display: flex;
     align-items: center;

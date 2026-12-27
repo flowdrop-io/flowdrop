@@ -88,7 +88,6 @@
     border-bottom: 1px solid var(--fd-border);
     background: var(--fd-panel-bg);
     color: var(--fd-foreground);
-    font-family: var(--fd-font-sans);
   }
 
   .flowdrop-ui-panel-header--borderless {

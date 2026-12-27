@@ -985,7 +985,7 @@
   /* The field takes the name's place and look. */
   .fd-bus__name--editing :global(.fd-iface-name) {
     height: 1lh;
-    font-family: var(--fd-font-sans);
+    font-family: inherit;
     font-size: inherit;
     font-weight: inherit;
     text-align: center;

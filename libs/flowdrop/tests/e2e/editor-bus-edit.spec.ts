@@ -302,6 +302,11 @@ test.describe('Editing a bus', () => {
     await item(page, 'Rename').click();
     await expect(menu(page)).toHaveCount(0);
     const field = page.getByRole('textbox', { name: 'Bus name' });
+    // In the font of the name, whichever the theme gives it.
+    const inNameFont = await field.evaluate(
+      (el) => getComputedStyle(el).fontFamily === getComputedStyle(el.parentElement!).fontFamily
+    );
+    expect(inNameFont).toBe(true);
     await expect(field).toBeFocused();
     await expect(field).toHaveValue('Article fields');
 

@@ -526,8 +526,6 @@
     height: 100%;
     overflow: clip; /* clip avoids the BFC that overflow:hidden creates, which breaks position:sticky inside */
     background-color: var(--fd-muted);
-    font-family:
-      -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   }
 
   .playground--embedded {

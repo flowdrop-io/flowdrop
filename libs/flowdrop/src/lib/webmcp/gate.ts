@@ -27,7 +27,7 @@ import type { Messages, MessagesOverride } from '../messages/index.js';
 import type { WebMCPApproval, WebMCPApprovalRequest } from './types.js';
 import { describeCommand, summarizeCommands } from './descriptors.js';
 import WebMCPConfirm from './WebMCPConfirm.svelte';
-import { SCOPE_ATTR } from '../utils/portal.js';
+import { SCOPE_ATTR, carryFont } from '../utils/portal.js';
 import { themeScope } from '../utils/themeScope.svelte.js';
 
 /** What the gate needs to know about the call it is asking approval for. */
@@ -163,7 +163,10 @@ export function createApprovalGate(
       const host = document.createElement('div');
       host.className = 'fd-webmcp-confirm-host';
       const scope = options.skinScope?.();
-      if (scope) host.setAttribute(SCOPE_ATTR, scope);
+      if (scope) {
+        carryFont(document.querySelector(`[${SCOPE_ATTR}="${CSS.escape(scope)}"]`), host);
+        host.setAttribute(SCOPE_ATTR, scope);
+      }
       // The colour scheme is data-theme on the editor scope, not on <html>.
       const theme = themeScope(host);
       target.appendChild(host);

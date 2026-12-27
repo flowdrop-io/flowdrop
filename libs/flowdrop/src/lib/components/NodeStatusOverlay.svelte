@@ -215,7 +215,6 @@
     border-radius: var(--fd-radius-full);
     background: var(--_status);
     color: var(--fd-background);
-    font-family: var(--fd-font-sans);
     font-size: var(--fd-text-xs);
     font-weight: 600;
     font-variant-numeric: tabular-nums;

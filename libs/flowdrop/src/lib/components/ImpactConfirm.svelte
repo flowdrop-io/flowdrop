@@ -329,6 +329,11 @@
      Everything else is set here, because the host page's own element
      rules (h2, h3, p, ul, li, a) reach a dialog on <body>: every element below
      states its margin, padding, font and list style. */
+  /* On the host element, which has the editor's scope, so the font of a skin wins. */
+  :global(:where(.fd-impact-confirm-host)) {
+    font-family: var(--fd-portal-font, var(--fd-font-sans, system-ui, sans-serif));
+  }
+
   .fd-impact-confirm {
     position: fixed;
     inset: 0;
@@ -346,7 +351,7 @@
     padding: var(--fd-space-xl, 1rem);
     background: color-mix(in srgb, var(--fd-foreground) 50%, transparent);
     backdrop-filter: blur(4px);
-    font-family: var(--fd-font-sans, system-ui, sans-serif);
+    font-family: inherit;
     font-size: var(--fd-text-sm, 0.875rem);
     font-weight: 400;
     line-height: var(--fd-leading-normal, 1.5);

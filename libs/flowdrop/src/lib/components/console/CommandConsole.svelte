@@ -338,7 +338,6 @@
     background-color: var(--fd-console-bg);
     color: var(--fd-console-fg);
     color-scheme: dark;
-    font-family: var(--fd-font-mono);
   }
 
   .command-console__examples {
@@ -347,20 +346,18 @@
     align-items: flex-start;
     gap: var(--fd-space-3xs);
     padding: var(--fd-space-xs) var(--fd-space-md) 0;
-    font-family: var(--fd-font-mono);
     font-size: var(--fd-text-sm);
     color: var(--fd-console-muted);
   }
 
   .command-console__examples-label {
-    font-family: var(--fd-font-sans);
     font-size: var(--fd-text-meta);
   }
 
   .command-console__examples :global(.command-console__example) {
     height: auto;
     padding: 0 var(--fd-space-3xs);
-    font-family: inherit;
+    font-family: var(--fd-font-mono);
     font-size: inherit;
     font-weight: normal;
     color: var(--fd-console-arg);

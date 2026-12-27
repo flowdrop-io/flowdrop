@@ -52,6 +52,35 @@ describe('portal', () => {
   });
 });
 
+describe('portal font', () => {
+  function mounted(attrs: { scope?: string; class?: string }) {
+    const page = document.createElement('div');
+    page.style.fontFamily = 'Georgia';
+    const editor = document.createElement('div');
+    if (attrs.scope) editor.setAttribute('data-fd-scope', attrs.scope);
+    if (attrs.class) editor.className = attrs.class;
+    editor.style.fontFamily = 'Inter';
+    const node = document.createElement('div');
+    editor.appendChild(node);
+    page.appendChild(editor);
+    document.body.appendChild(page);
+    const action = portal(node);
+    const font = node.style.getPropertyValue('--fd-portal-font');
+    action.destroy();
+    page.remove();
+    return font;
+  }
+
+  it('is the one of the page around the editor, not the skin font, which has its own rule', () => {
+    expect(mounted({ scope: 's3' })).toBe('Georgia');
+    expect(mounted({ class: 'flowdrop-scope flowdrop-workflow-editor' })).toBe('Georgia');
+  });
+
+  it('is left to the stylesheet without an editor', () => {
+    expect(mounted({ class: 'flowdrop-scope' })).toBe('');
+  });
+});
+
 describe('portal colour scheme', () => {
   it('gives the overlay its own data-theme, since <html> no longer carries it', () => {
     const node = document.createElement('div');

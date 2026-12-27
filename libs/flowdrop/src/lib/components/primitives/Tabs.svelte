@@ -152,7 +152,6 @@
     display: inline-flex;
     align-items: stretch;
     gap: var(--fd-space-xl);
-    font-family: var(--fd-font-sans);
   }
 
   .flowdrop-ui-tabs__tab {

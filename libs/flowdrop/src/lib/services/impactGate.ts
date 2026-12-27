@@ -13,7 +13,7 @@ import { mount, unmount } from 'svelte';
 import { defaultMessages, messagesContext, type Messages } from '../messages/index.js';
 import type { ImpactAnswer, ImpactReport, SavedCopy } from '../types/impact.js';
 import ImpactConfirm from '../components/ImpactConfirm.svelte';
-import { SCOPE_ATTR } from '../utils/portal.js';
+import { SCOPE_ATTR, carryFont } from '../utils/portal.js';
 import type { FlowDropInstance } from '../stores/instanceContainer.svelte.js';
 import { themeScope } from '../utils/themeScope.svelte.js';
 
@@ -61,6 +61,7 @@ export function confirmImpact(options: ConfirmImpactOptions): Promise<ImpactAnsw
     element.className = 'fd-impact-confirm-host';
     const scope = options.host?.closest(`[${SCOPE_ATTR}]`)?.getAttribute(SCOPE_ATTR);
     if (scope) element.setAttribute(SCOPE_ATTR, scope);
+    carryFont(options.host, element);
     const theme = options.theme ? null : themeScope(element);
     if (options.theme) element.setAttribute('data-theme', options.theme);
     document.body.appendChild(element);

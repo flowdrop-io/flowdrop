@@ -206,7 +206,6 @@
     gap: var(--fd-space-3xs);
     box-sizing: border-box;
     width: 100%;
-    font-family: var(--fd-font-sans);
   }
 
   .flowdrop-ui-composer--mono {

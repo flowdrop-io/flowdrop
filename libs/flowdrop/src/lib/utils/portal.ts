@@ -16,6 +16,8 @@
  * resolved colour scheme, via the `themeScope` action), since that no longer
  * sits on <html>.
  *
+ * It keeps the font of the page around the editor, in `--fd-portal-font` (read by the base stylesheet).
+ *
  * Outside an editor, inside a `.flowdrop-scope` element (a host page's wrapper
  * around the `ui` components, or a library component such as SettingsPanel),
  * the node gets the `flowdrop-scope` class, so skin rules keyed on that class
@@ -33,6 +35,18 @@ export const PORTAL_CLASS = 'flowdrop-portal';
 /** The wrapper a host page puts around `ui` components (carries the skin and `data-theme`). */
 const HOST_SCOPE_CLASS = 'flowdrop-scope';
 
+/**
+ * Give an overlay on <body> the font of the page around its editor. The skin's own font is not
+ * copied: its rule reaches the overlay by the scope and wins, also when the theme changes later.
+ * Without an editor nothing is set, and the overlay has the system font.
+ */
+export function carryFont(from: Element | null | undefined, overlay: HTMLElement): void {
+  const editor =
+    from?.closest(`[${SCOPE_ATTR}]`) ?? from?.closest('.flowdrop-workflow-editor') ?? null;
+  const font = editor?.parentElement ? getComputedStyle(editor.parentElement).fontFamily : '';
+  if (font) overlay.style.setProperty('--fd-portal-font', font);
+}
+
 export function portal(node: HTMLElement, target: HTMLElement | undefined = undefined) {
   // Read before the move, while the node still sits inside its ancestors.
   const editorScope = node.closest(`[${SCOPE_ATTR}]`);
@@ -44,6 +58,8 @@ export function portal(node: HTMLElement, target: HTMLElement | undefined = unde
   const hostScope = inHostScope
     ? node.closest<HTMLElement>(`.${HOST_SCOPE_CLASS}[data-theme]`)
     : null;
+
+  carryFont(node, node);
 
   // The colour scheme is `data-theme` on the editor scope, not on <html>, so
   // an overlay on <body> gets its own (kept in step with the store). In a host

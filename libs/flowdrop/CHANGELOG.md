@@ -36,8 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its own icons with `registerIcons()` (collections in Iconify's JSON format) and switch fetching off with
   `setIconFetching(false)`; both apply to the whole page. Fetching stays on for other icons unless switched off.
   (flowdrop_ui #3617761)
-- **A registered icon with the name of one of the library's replaces it for node types, categories and message tags,**
-  whichever loads first. FlowDrop's own controls keep their icons, so a check mark cannot become something else.
+- **A registered icon with the name of one of the library's replaces it wherever the host or backend names the icon:**
+  node types, categories, message tags, the host's own navbar actions, breadcrumbs and external edit links, whichever loads
+  first. FlowDrop's own controls keep their icons, so a check mark cannot become something else.
   (flowdrop_ui #3617761)
 - **An icon that is not available shows a placeholder,** a dashed tile with a dot, where it was blank. The browser's
   console names the icon. (flowdrop_ui #3617761)
@@ -58,6 +59,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The editor has one text font, in every theme.** Dialogs, panel titles, tabs, menus and form fields named a font of
+  their own, so with a theme that names none (Classic, Minimal, Drafter) they differed from the rest of the editor. A
+  component now names no text font: the theme does, or the page around the editor, and dialogs have the font of the
+  editor they were opened from. Components used without an editor have the system font, as before. A host that set
+  `--fd-font-sans` on `:root` to restyle those parts of the editor now sets `font-family` around the editor, or a skin's
+  `font`, and gets all of it.
 - **The default icons for "transform" and "logic" were blank:** `mdi:transform` and `mdi:git-branch` do not exist. They
   are now `mdi:swap-horizontal` and `mdi:source-branch`. (flowdrop_ui #3617761)
 - **The code, template and markdown editors no longer show a line across the text while they have the focus.** The frame

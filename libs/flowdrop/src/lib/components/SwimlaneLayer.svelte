@@ -773,7 +773,7 @@
 
   .fd-swimlane-rename :global(.fd-iface-name) {
     min-width: 12ch;
-    font-family: var(--fd-font-sans);
+    font-family: inherit;
     font-size: inherit;
     font-weight: inherit;
   }

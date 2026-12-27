@@ -114,7 +114,6 @@
     flex-direction: column;
     gap: var(--fd-space-2xs);
     min-width: 0;
-    font-family: var(--fd-font-sans);
   }
 
   .flowdrop-ui-field__head {

@@ -105,7 +105,6 @@
     border-radius: var(--fd-radius-lg);
     background: var(--_bg);
     color: var(--fd-foreground);
-    font-family: var(--fd-font-sans);
     font-size: var(--fd-text-xsm);
     line-height: 1.4;
   }
