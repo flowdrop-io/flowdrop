@@ -3,12 +3,12 @@
   The bar along the top of the editor: logo and breadcrumbs on the left, actions in the middle,
   status, workflow settings and the app settings on the right.
 
-  The first primary action is the main button; the others go in the menu beside it. A skin can instead
+  Save (the action with `role: 'save'`, else the first one) is the main button; the others go in the menu beside it. A skin can instead
   show every action as its own button (the "split" layout, set with `--fd-navbar-split-display`).
   The logo is FlowDrop's wordmark unless `branding` gives an image or a component.
   `onWorkflowSettings` adds the Workflow button, `status` adds the Problems indicator before the actions,
   and `end` adds your own controls before the settings gear.
-  `saveShortcut` binds Ctrl/Cmd+S to the first action.
+  `saveShortcut` binds Ctrl/Cmd+S to Save.
 
   **Use it for** the editor's top bar.
   **Not for** controls that act on the canvas (those live in `CanvasToolbar`).
@@ -70,13 +70,13 @@
     /** The workflow-settings panel is open: the Workflow button reads as pressed. */
     workflowSettingsOpen?: boolean;
     /**
-     * Binds Ctrl/Cmd+S to the first action (Save) and shows the shortcut beside
-     * it in the menu. Off by default: a host page may have its own Save shortcut.
+     * Binds Ctrl/Cmd+S to Save (the action with `role: 'save'`, else the first
+     * one) and shows the shortcut beside it in the menu. Off by default: a host page may have its own Save shortcut.
      */
     saveShortcut?: boolean;
     /**
-     * Called when Ctrl/Cmd+S is pressed (with `saveShortcut`) while the first
-     * action (Save) is `disabled`. The key is still taken, so the browser's own
+     * Called when Ctrl/Cmd+S is pressed (with `saveShortcut`) while Save is
+     * `disabled`. The key is still taken, so the browser's own
      * Save Page does not open; use this to say why nothing was saved.
      */
     onDisabledSave?: () => void;
@@ -85,7 +85,7 @@
      * Renders nothing of its own, so an empty snippet leaves no gap.
      */
     status?: Snippet;
-    /** The workflow has changes that are not saved: the first action (Save) shows a dot. */
+    /** The workflow has changes that are not saved: Save shows a dot. */
     dirty?: boolean;
   }
 
@@ -156,10 +156,14 @@
   );
   const taskActions = $derived(primaryActions.filter((a) => !navigationActions.includes(a)));
 
-  // Flyout structure: actions after the first split into ungrouped (rendered
+  // The action the shortcut runs, the unsaved mark is on, and the narrow mode keeps
+  // as its button: the one that says it is Save, else the first.
+  const saveAction = $derived(taskActions.find((a) => a.role === 'save') ?? taskActions[0]);
+
+  // Flyout structure: actions other than Save split into ungrouped (rendered
   // flat at the top) and groups (rendered as labeled sections). Group order
   // follows first occurrence in the source array.
-  const dropdownActions = $derived(taskActions.slice(1));
+  const dropdownActions = $derived(taskActions.filter((a) => a !== saveAction));
   const ungroupedActions = $derived(dropdownActions.filter((a) => !a.group));
   const groupedActions = $derived.by(() => {
     const groups = new Map<string, NavbarAction[]>();
@@ -189,7 +193,7 @@
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.key.toLowerCase() !== 's') {
         return;
       }
-      const save = taskActions[0];
+      const save = saveAction;
       if (!save?.onclick) return;
       // Disabled (for example locked): the key still belongs to the editor, so
       // the browser's Save Page does not open in its place.
@@ -414,18 +418,15 @@
     {#if taskActions.length > 0}
       <!-- Split mode: all actions as individual side-by-side buttons -->
       <div class="flowdrop-navbar__split-actions">
-        {#each taskActions as action, index (action.label)}
-          {@const unsaved = dirty && index === 0}
+        {#each taskActions as action (action.label)}
+          {@const unsaved = dirty && action === saveAction}
           {@render taskAction(action, 'flowdrop-navbar__action', unsaved)}
         {/each}
       </div>
 
-      <!-- Dropdown mode: first action + chevron menu for the rest -->
+      <!-- Dropdown mode: Save + chevron menu for the rest -->
       <div class="flowdrop-navbar__dropdown-mode">
-        {#if taskActions[0]}
-          {@const primaryAction = taskActions[0]}
-          {@render taskAction(primaryAction, 'flowdrop-navbar__primary-action', dirty)}
-        {/if}
+        {@render taskAction(saveAction, 'flowdrop-navbar__primary-action', dirty)}
 
         {#if taskActions.length > 1}
           <Menu
@@ -441,7 +442,7 @@
             {#snippet children({ close })}
               <!-- The main button's own action comes first, so the menu reads Save,
                    then the rest; rules, not boxes, between the groups. -->
-              {@render menuLink(taskActions[0], close, saveMenuIcons, saveHint)}
+              {@render menuLink(saveAction, close, saveMenuIcons, saveHint)}
               {#if ungroupedActions.length > 0}
                 <div class="flowdrop-navbar__dropdown-divider" role="separator"></div>
               {/if}

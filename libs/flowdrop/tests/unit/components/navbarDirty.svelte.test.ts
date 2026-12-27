@@ -1,6 +1,7 @@
 /**
- * Navbar dirty marker: the first task action (Save) shows a dot and an
- * "Unsaved changes" accessible name while the workflow has unsaved changes.
+ * Navbar Save: the action with `role: 'save'`, else the first task action, shows a
+ * dot and an "Unsaved changes" accessible name while the workflow has unsaved
+ * changes, is the main button, and is what Ctrl/Cmd+S runs.
  */
 
 import { describe, it, expect, afterEach, vi } from 'vitest';
@@ -119,5 +120,68 @@ describe('Navbar Save shortcut', () => {
     expect(press().defaultPrevented).toBe(true);
     expect(onclick).not.toHaveBeenCalled();
     expect(onRefused).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Navbar with a Save that is not the first action', () => {
+  function renderOrdered(withRole: boolean) {
+    const ran: string[] = [];
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    app = mount(Navbar, {
+      target,
+      props: {
+        dirty: true,
+        saveShortcut: true,
+        showSettings: false,
+        showStatus: false,
+        primaryActions: ['Describe', 'Run', 'Save'].map((label) => ({
+          label,
+          href: '#',
+          ...(withRole && label === 'Save' ? { role: 'save' as const } : {}),
+          onclick: (event: Event) => {
+            event.preventDefault();
+            ran.push(label);
+          }
+        }))
+      }
+    });
+    flushSync();
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true })
+    );
+    const split = [...target.querySelectorAll('.flowdrop-navbar__split-actions > *')];
+    return {
+      ran,
+      order: split.map((el) => el.textContent?.trim()),
+      marked: [...target.querySelectorAll('[data-dirty]')].map((el) => el.textContent?.trim()),
+      main: target.querySelector('.flowdrop-navbar__primary-action')?.textContent?.trim(),
+      target
+    };
+  }
+
+  it('gives the shortcut, the mark and the main button to the action that says it is Save', () => {
+    const { ran, order, marked, main } = renderOrdered(true);
+    expect(ran).toEqual(['Save']);
+    expect(marked).toEqual(['Save', 'Save']);
+    expect(main).toBe('Save');
+    expect(order).toEqual(['Describe', 'Run', 'Save']);
+  });
+
+  it('lists every action once in the narrow menu, Save first', () => {
+    const { target } = renderOrdered(true);
+    target.querySelector<HTMLElement>('.flowdrop-navbar__dropdown-trigger')!.click();
+    flushSync();
+    const items = [
+      ...target.querySelectorAll('[role="menuitem"] .flowdrop-navbar__dropdown-label')
+    ];
+    expect(items.map((el) => el.textContent?.trim())).toEqual(['Save', 'Describe', 'Run']);
+  });
+
+  it('takes the first action when none says so', () => {
+    const { ran, marked, main } = renderOrdered(false);
+    expect(ran).toEqual(['Describe']);
+    expect(marked).toEqual(['Describe', 'Describe']);
+    expect(main).toBe('Describe');
   });
 });

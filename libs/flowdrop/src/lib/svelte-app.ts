@@ -190,7 +190,11 @@ export interface FlowDropMountOptions {
   navbarTitle?: string;
   /** Heading level of the navbar title: 1 renders it as the page's H1 (default 2) */
   navbarTitleLevel?: 1 | 2;
-  /** Custom navbar actions */
+  /**
+   * Custom navbar actions, in place of the built-in ones and in your order. Give your
+   * Save `role: 'save'`, so Ctrl/Cmd+S and the unsaved mark follow it; without one,
+   * the first action is taken for Save.
+   */
   navbarActions?: NavbarAction[];
   /**
    * White-label logo for the navbar. Replaces the FlowDrop wordmark; `logo` is an

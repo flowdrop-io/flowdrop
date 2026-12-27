@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A navbar action can say that it is Save: `NavbarAction.role: 'save'`.** Ctrl/Cmd+S, the unsaved-changes mark and the
+  main button of the narrow navbar follow it, wherever it stands in `navbarActions`. Without one, the first action is
+  taken for Save, as before. (flowdrop_ui #3617762)
+
 ## [2.21.1] - 2026-12-27
 
 ### Fixed

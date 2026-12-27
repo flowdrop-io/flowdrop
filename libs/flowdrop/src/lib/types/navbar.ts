@@ -15,6 +15,13 @@ export interface NavbarAction {
   variant?: 'primary' | 'secondary' | 'outline';
   onclick?: (event: Event) => void;
   /**
+   * What the action means to the editor. `'save'` makes it the Save: Ctrl/Cmd+S
+   * runs it, it carries the unsaved-changes mark, and it is the main button when
+   * the others are folded into a menu. Its place in the array stays yours. When no
+   * action says so, the first one that is not a `navigation` action is the Save.
+   */
+  role?: 'save';
+  /**
    * The action is shown but cannot be used right now (Save on a locked
    * workflow): it is dimmed, announced as disabled, and ignores clicks and
    * the Save shortcut.

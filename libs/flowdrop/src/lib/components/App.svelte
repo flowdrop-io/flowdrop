@@ -583,6 +583,7 @@
       href: '#save',
       icon: 'mdi:file-download-outline',
       variant: 'primary' as const,
+      role: 'save' as const,
       disabled: fd.lock.isLocked,
       onclick: (e: Event) => {
         e.preventDefault();
