@@ -86,6 +86,7 @@ import { computeAutoPosition } from './positioner.js';
 import { buildHandleId, extractPortId } from '../utils/handleIds.js';
 import { applyConnectionStyling } from '../utils/edgeStyling.js';
 import { computeSwapPreview, executeSwap } from '../utils/nodeSwap.js';
+import { offeredTypes } from '../utils/nodeOffer.js';
 import { computeAutoLayout } from '../adapters/agentspec/autoLayout.js';
 import { interfaceTagReserve } from '../utils/interfaceTags.js';
 import { edgeBus, readBuses, storedBuses } from '../utils/bus/read.js';
@@ -150,6 +151,7 @@ function typeSummary(m: NodeMetadata): TypeSummary {
   };
   if (m.description) row.description = m.description;
   if (m.tags && m.tags.length > 0) row.tags = m.tags;
+  if (m.marker) row.marker = m.marker;
   return row;
 }
 
@@ -231,6 +233,7 @@ function describeType(m: NodeMetadata): DescribeTypeResultData {
     config: describeConfigSchema(m.configSchema)
   };
   if (m.confirmation) out.confirmation = m.confirmation;
+  if (m.palette) out.palette = m.palette;
   if (m.can) out.can = m.can;
   if (m.agent) out.agent = m.agent;
   return out;
@@ -239,6 +242,15 @@ function describeType(m: NodeMetadata): DescribeTypeResultData {
 // ============================================================================
 // Command Handlers
 // ============================================================================
+
+/** The host said no (`can.add: false`); the server would refuse it too. */
+function typeForbidden(type: NodeMetadata): CommandResult {
+  return {
+    ok: false,
+    error: `Not allowed: the user may not add nodes of type ${toShortTypeId(type.node_type_id)}.`,
+    code: 'FORBIDDEN'
+  };
+}
 
 function executeAddNode(
   command: Extract<Command, { type: 'add_node' }>,
@@ -257,6 +269,7 @@ function executeAddNode(
       code: 'NODE_TYPE_NOT_FOUND'
     };
   }
+  if (metadata.can?.add === false) return typeForbidden(metadata);
 
   const lanes = hasLanes(workflow);
   // The lane is looked up first, so a wrong name adds nothing.
@@ -1013,7 +1026,7 @@ function executeListEdges(context: CommandContext): CommandResult {
 }
 
 function executeListTypes(context: CommandContext): CommandResult {
-  const types = context.nodeTypes.map(typeSummary);
+  const types = offeredTypes(context.nodeTypes).map(typeSummary);
 
   const resultData: ListTypesResultData = { types };
 
@@ -1036,7 +1049,7 @@ function executeSearchTypes(
       code: 'EMPTY_QUERY'
     };
   }
-  const matches = context.nodeTypes.filter((m) => {
+  const matches = offeredTypes(context.nodeTypes).filter((m) => {
     const fields = [
       toShortTypeId(m.node_type_id),
       m.node_type_id,
@@ -1674,6 +1687,13 @@ function executeSwapNode(
       error: typeNotFoundMessage(command.newTypeId, context),
       code: 'NODE_TYPE_NOT_FOUND'
     };
+  }
+  // The same type again (a newer version of it) adds nothing new.
+  if (
+    newMetadata.can?.add === false &&
+    newMetadata.node_type_id !== node.data.metadata?.node_type_id
+  ) {
+    return typeForbidden(newMetadata);
   }
 
   const preview = computeSwapPreview(node, newMetadata, workflow.edges, workflow.nodes);

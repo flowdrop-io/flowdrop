@@ -14,6 +14,7 @@
   import type { Snippet } from 'svelte';
   import Icon from '@iconify/svelte';
   import ReadOnlyDetails from './ReadOnlyDetails.svelte';
+  import type { NodeTypeMarker } from '../types/index.js';
   import PanelHeader from './primitives/PanelHeader.svelte';
   import IconButton from './primitives/IconButton.svelte';
   import { getUiSettings } from '../stores/settingsStore.svelte.js';
@@ -42,6 +43,8 @@
     description?: string;
     /** Array of label-value pairs to display */
     details?: DetailItem[];
+    /** The host's word on the node's type, with its message */
+    marker?: NodeTypeMarker;
     /** Title for the configuration section */
     configTitle?: string;
     /** Callback function when the panel is closed. Without it the panel has no close control. */
@@ -63,6 +66,7 @@
     id,
     description,
     details = [],
+    marker,
     configTitle,
     onClose,
     onSwap,
@@ -113,7 +117,7 @@
   <div class="config-panel__scroll">
     {#if hasDetails && id}
       <div class="config-panel__details">
-        <ReadOnlyDetails {id} {description} {details} />
+        <ReadOnlyDetails {id} {description} {details} {marker} />
       </div>
     {/if}
 

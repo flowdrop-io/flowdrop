@@ -909,16 +909,41 @@ export interface NodeMetadata {
   confirmation?: NodeConfirmation;
   /**
    * What the current user may do with this type, computed by the host and
-   * passed through untouched. `add: false` means `add_node` will be refused
-   * server-side; the tools pre-empt with `FORBIDDEN`.
+   * passed through untouched. `add: false` means the server refuses a new node
+   * of this type: the type is not offered, and `add_node` and `swap_node`
+   * pre-empt with `FORBIDDEN`. Nodes already in a workflow keep working.
    */
   can?: Record<string, boolean>;
+  /**
+   * How the type is offered. `hidden: true` leaves it out of every list to add
+   * or swap from: the sidebar, the swap picker, `list_types` and `search_types`.
+   * It is not forbidden (that is `can.add`): nodes in a workflow keep working,
+   * `describe_type` still answers, and `add_node` still takes its id.
+   */
+  palette?: { hidden?: boolean };
+  /**
+   * A word the host puts on the type, such as "Deprecated", "Beta" or
+   * "Internal". Shown wherever the type is listed and in the panel of its nodes,
+   * and given to agents. It says something and does nothing: to hide the type as
+   * well, set `palette.hidden`.
+   */
+  marker?: NodeTypeMarker;
   /**
    * Guidance the host writes for agents reading this type — usage notes,
    * example configurations, types it is usually wired to. Surfaced verbatim by
    * `describe_type`; the library never interprets it.
    */
   agent?: NodeAgentGuidance;
+}
+
+/** The host's word on a node type (see `NodeMetadata.marker`). */
+export interface NodeTypeMarker {
+  /** The word shown, in the host's language. */
+  label: string;
+  /** @default 'neutral' */
+  tone?: 'neutral' | 'info' | 'warning';
+  /** One sentence that goes with it, e.g. "Use Run workflow instead". */
+  message?: string;
 }
 
 /**

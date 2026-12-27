@@ -477,7 +477,7 @@ const COMMANDS: { [K in ExposedType]: CommandRecord<K> } = {
   },
   list_types: {
     description:
-      'List every node type that can be added: `typeId`, name, category, description, tags. A type not in this list is unavailable in this editor. Use search_types to narrow, describe_type for ports and config.',
+      'List every node type offered: `typeId`, name, category, description, tags, and a `marker` (such as "Deprecated", with a hint). Add only types listed here. Use search_types to narrow, describe_type for ports and config.',
     inputSchema: EMPTY,
     build: () => ({ type: 'list_types' }),
     summarize: () => 'List node types'

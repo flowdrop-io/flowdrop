@@ -562,6 +562,8 @@ export type CommandErrorCode =
   | 'INVALID_CONNECTION'
   | 'CYCLE_DETECTED'
   | 'NO_WORKFLOW'
+  /** The host does not allow it (`NodeMetadata.can.add: false`). */
+  | 'FORBIDDEN'
   /** The editor is locked (read-only): a command that would change the workflow was refused. */
   | 'LOCKED'
   /** `runCommand({ baseline: true })` on a workflow with unsaved changes: nothing was run. */
@@ -631,6 +633,8 @@ export interface TypeSummary {
   category: string;
   description?: string;
   tags?: string[];
+  /** The host's word on the type ("Deprecated", "Beta"), with an optional sentence. */
+  marker?: NodeMetadata['marker'];
 }
 
 /** Result data for list_types — type IDs are short names usable with add command */
@@ -678,6 +682,8 @@ export interface DescribeTypeResultData extends TypeSummary {
   outputs: PortDescription[];
   config: ConfigKeyDescription[];
   confirmation?: NodeMetadata['confirmation'];
+  /** `hidden: true`: the type is not offered in lists; its id still works. */
+  palette?: NodeMetadata['palette'];
   can?: NodeMetadata['can'];
   agent?: NodeMetadata['agent'];
 }

@@ -16,6 +16,8 @@
   import { getVersionUpgrade } from '../utils/nodeSwap.js';
   import { nodeCanvasLabel } from '../utils/workflowInterface.js';
   import { searchNodeTypes } from '../utils/nodeSearch.js';
+  import { offeredTypes, typeTooltip } from '../utils/nodeOffer.js';
+  import NodeTypeMarker from './NodeTypeMarker.svelte';
 
   interface Props {
     /** The node being swapped */
@@ -36,7 +38,7 @@
 
   let searchInput = $state('');
 
-  /** Check version upgrade availability */
+  /** Check version upgrade availability. Of all types: the node already is of this one. */
   let versionUpgrade = $derived(getVersionUpgrade(currentNode.data.metadata, availableNodes));
 
   /** Filter nodes compatible with active format */
@@ -47,7 +49,9 @@
   }
 
   /** Nodes filtered by format compatibility */
-  let formatCompatibleNodes = $derived(availableNodes.filter((n) => isNodeCompatibleWithFormat(n)));
+  let formatCompatibleNodes = $derived(
+    offeredTypes(availableNodes).filter((n) => isNodeCompatibleWithFormat(n))
+  );
 
   /** Apply search filter */
   let filteredNodes = $derived(searchNodeTypes(formatCompatibleNodes, searchInput));
@@ -136,12 +140,17 @@
             </div>
             <div class="swap-picker__flat-list">
               {#each categoryNodes as nodeType (nodeType.node_type_id)}
-                <button class="swap-picker__flat-item" onclick={() => onSelect(nodeType)}>
+                <button
+                  class="swap-picker__flat-item"
+                  title={typeTooltip(nodeType)}
+                  onclick={() => onSelect(nodeType)}
+                >
                   <span
                     class="swap-picker__flat-dot"
                     style="background: {getCategoryColorToken(fd.categories, nodeType.category)}"
                   ></span>
                   <span class="swap-picker__flat-name">{nodeType.name}</span>
+                  <NodeTypeMarker type={nodeType} />
                 </button>
               {/each}
             </div>
@@ -165,7 +174,11 @@
             </div>
             <div class="swap-picker__category-items">
               {#each categoryNodes as nodeType (nodeType.node_type_id)}
-                <button class="swap-picker__item" onclick={() => onSelect(nodeType)}>
+                <button
+                  class="swap-picker__item"
+                  title={typeTooltip(nodeType)}
+                  onclick={() => onSelect(nodeType)}
+                >
                   <span
                     class="swap-picker__item-icon"
                     style="--_icon-color: {getCategoryColorToken(fd.categories, nodeType.category)}"
@@ -178,6 +191,7 @@
                       {nodeType.description}
                     </span>
                   </div>
+                  <NodeTypeMarker type={nodeType} />
                   <Icon icon="heroicons:chevron-right" class="swap-picker__item-arrow" />
                 </button>
               {/each}

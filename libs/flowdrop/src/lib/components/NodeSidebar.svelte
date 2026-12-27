@@ -21,6 +21,8 @@
   import { getUiSettings } from '../stores/settingsStore.svelte.js';
   import { extractConfigDefaults } from '../utils/nodeIds.js';
   import { searchNodeTypes } from '../utils/nodeSearch.js';
+  import { offeredTypes, typeTooltip, withMarker } from '../utils/nodeOffer.js';
+  import NodeTypeMarker from './NodeTypeMarker.svelte';
   import { m } from '$lib/messages/index.js';
 
   interface Props {
@@ -66,8 +68,11 @@
   /** Effective collapsed state — driven by persisted UI setting */
   let isCollapsed = $derived(!props.popover && getUiSettings().sidebarCollapsed);
 
+  /** What the host offers of its types (some are hidden, or not for this user) */
+  let offered = $derived(offeredTypes(props.nodes));
+
   /** Nodes filtered by format compatibility */
-  let formatCompatibleNodes = $derived((props.nodes || []).filter(isNodeCompatibleWithFormat));
+  let formatCompatibleNodes = $derived(offered.filter(isNodeCompatibleWithFormat));
 
   let filteredNodes = $derived(getFilteredNodes());
   let categories = $derived(getCategories());
@@ -209,7 +214,7 @@
 
   <!-- Node Types List -->
   <div class="flowdrop-sidebar__content">
-    {#if props.nodes?.length === 0}
+    {#if props.nodes && offered.length === 0}
       <!-- No node types available -->
       <div class="flowdrop-hero">
         <div class="flowdrop-hero__content">
@@ -288,8 +293,8 @@
                 onkeyup={(e) => handleItemKey(e, nodeType)}
                 role="button"
                 tabindex="0"
-                aria-label={m().layout.addNode({ name: nodeType.name })}
-                title={nodeType.description}
+                aria-label={withMarker(m().layout.addNode({ name: nodeType.name }), nodeType)}
+                title={typeTooltip(nodeType, nodeType.description)}
               >
                 <div class="flowdrop-card__body flowdrop-p--1 flowdrop-py--1">
                   <div class="flowdrop-flex flowdrop-gap--2 flowdrop-items--center">
@@ -310,6 +315,7 @@
                     >
                       {nodeType.name}
                     </h4>
+                    <NodeTypeMarker type={nodeType} />
                   </div>
                   <p
                     class="flowdrop-text--xs flowdrop-text--gray flowdrop-truncate flowdrop-mt--1 flowdrop-ml--0"
@@ -341,12 +347,13 @@
                       class="fd-sidebar-flat-item"
                       role="button"
                       tabindex="0"
-                      aria-label={m().layout.addNode({ name: nodeType.name })}
+                      aria-label={withMarker(m().layout.addNode({ name: nodeType.name }), nodeType)}
                       draggable="true"
                       ondragstart={(e) => handleNodeDragStart(e, nodeType)}
                       onclick={() => props.onadd?.(nodeType)}
                       onkeydown={(e) => handleItemKey(e, nodeType)}
                       onkeyup={(e) => handleItemKey(e, nodeType)}
+                      title={typeTooltip(nodeType)}
                     >
                       <span
                         class="fd-sidebar-flat-dot"
@@ -356,6 +363,7 @@
                         )}"
                       ></span>
                       <span class="fd-sidebar-flat-name">{nodeType.name}</span>
+                      <NodeTypeMarker type={nodeType} />
                     </div>
                   {/each}
                 </div>
@@ -391,13 +399,16 @@
                         class="flowdrop-card flowdrop-card--compact flowdrop-node-item"
                         role="button"
                         tabindex="0"
-                        aria-label={m().layout.addNode({ name: nodeType.name })}
+                        aria-label={withMarker(
+                          m().layout.addNode({ name: nodeType.name }),
+                          nodeType
+                        )}
                         draggable="true"
                         ondragstart={(e) => handleNodeDragStart(e, nodeType)}
                         onclick={() => props.onadd?.(nodeType)}
                         onkeydown={(e) => handleItemKey(e, nodeType)}
                         onkeyup={(e) => handleItemKey(e, nodeType)}
-                        title={nodeType.description}
+                        title={typeTooltip(nodeType, nodeType.description)}
                       >
                         <div class="flowdrop-card__body flowdrop-p--1 flowdrop-py--1">
                           <div class="flowdrop-flex flowdrop-gap--2 flowdrop-items--center">
@@ -420,6 +431,7 @@
                             >
                               {nodeType.name}
                             </h4>
+                            <NodeTypeMarker type={nodeType} />
                           </div>
                           <p
                             class="flowdrop-text--xs flowdrop-text--gray flowdrop-truncate flowdrop-mt--1 flowdrop-ml--0"
@@ -440,7 +452,7 @@
   </div>
 
   <!-- "N of M", only while a search filters -->
-  {#if searchInput.trim() && props.nodes?.length}
+  {#if searchInput.trim() && offered.length}
     <div class="flowdrop-sidebar__footer">
       <span class="flowdrop-text--xs flowdrop-text--gray"
         >{filteredNodes.length} of {formatCompatibleNodes.length}</span

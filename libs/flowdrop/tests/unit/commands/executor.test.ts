@@ -4798,3 +4798,63 @@ describe('executeCommand — branch ports and integer config', () => {
     expect(warn('anything', '2.5')).toBeUndefined();
   });
 });
+
+// ============================================================================
+// Hidden, forbidden and marked types
+// ============================================================================
+
+describe('executeCommand — types the host hides, forbids or marks', () => {
+  const plain = createMockMetadata('plain', 'Plain step');
+  const old = createMockMetadata('old', 'Old step', {
+    marker: { label: 'Deprecated', tone: 'warning', message: 'Use plain instead' }
+  });
+  const hidden = createMockMetadata('hidden', 'Hidden step', { palette: { hidden: true } });
+  const forbidden = createMockMetadata('forbidden', 'Forbidden step', { can: { add: false } });
+  const types = [plain, old, hidden, forbidden];
+  const context = (nodes: WorkflowNode[] = [], dispatch?: CommandDispatch) =>
+    createMockContext(createMockWorkflow(nodes), types, dispatch);
+
+  it('lists and finds only what is offered, and gives the marker', () => {
+    for (const command of [
+      { type: 'list_types' },
+      { type: 'search_types', query: 'step' }
+    ] as Command[]) {
+      const result = executeCommand(command, context());
+      if (!result.ok) throw new Error(result.error);
+      const rows = (result.data as ListTypesResultData).types;
+      expect(rows.map((t) => t.typeId)).toEqual(['plain', 'old']);
+      expect(rows[1].marker?.label).toBe('Deprecated');
+      expect(rows[0]).not.toHaveProperty('marker');
+    }
+  });
+
+  it('describes a hidden type and adds it by its id: hidden is not forbidden', () => {
+    const described = executeCommand({ type: 'describe_type', nodeTypeId: 'hidden' }, context());
+    expect(described).toMatchObject({ ok: true, data: { palette: { hidden: true } } });
+    const dispatch = createMockDispatch();
+    expect(
+      executeCommand({ type: 'add_node', nodeTypeId: 'hidden' }, context([], dispatch)).ok
+    ).toBe(true);
+    expect(dispatch.addNode).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses to add a forbidden type or swap to it, and changes nothing', () => {
+    const dispatch = createMockDispatch();
+    const ctx = context([createMockNode('plain.1', plain)], dispatch);
+    expect(executeCommand({ type: 'add_node', nodeTypeId: 'forbidden' }, ctx)).toMatchObject({
+      ok: false,
+      code: 'FORBIDDEN'
+    });
+    expect(
+      executeCommand({ type: 'swap_node', nodeId: 'plain.1', newTypeId: 'forbidden' }, ctx)
+    ).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    expect(dispatch.addNode).not.toHaveBeenCalled();
+    expect(dispatch.batchUpdate).not.toHaveBeenCalled();
+  });
+
+  it('does not name a hidden type as the near miss of a wrong id', () => {
+    const result = executeCommand({ type: 'add_node', nodeTypeId: 'hiden' }, context());
+    expect(result).toMatchObject({ ok: false, code: 'NODE_TYPE_NOT_FOUND' });
+    if (!result.ok) expect(result.error).not.toContain('hidden');
+  });
+});

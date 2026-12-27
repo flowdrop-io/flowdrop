@@ -4160,6 +4160,51 @@ components:
             Currently used by tool nodes. Can be overridden per-instance via `config.instanceBadge`.
             Defaults to "TOOL" for tool nodes if not specified.
           example: API
+        can:
+          type: object
+          additionalProperties:
+            type: boolean
+          description: |
+            What the current user may do with this type. `add: false` means a new node of
+            this type is refused: the type is not offered, and agents are told `FORBIDDEN`.
+            Nodes already in a workflow keep working.
+          example:
+            add: true
+        palette:
+          type: object
+          description: How the type is offered when adding a node or swapping to another type.
+          properties:
+            hidden:
+              type: boolean
+              default: false
+              description: |
+                Leave the type out of the sidebar, the swap picker and agents' type lists.
+                Hidden is not forbidden (see `can`): nodes in a workflow keep working and a
+                request for the type by its id is still answered.
+        marker:
+          type: object
+          description: |
+            A word the server puts on the type, such as "Deprecated", "Beta" or "Internal".
+            Shown wherever the type is listed, in the panel of its nodes, and to agents. It
+            does nothing by itself; set `palette.hidden` to hide the type as well.
+          required:
+            - label
+          properties:
+            label:
+              type: string
+              description: The word shown, in the user's language.
+              example: Deprecated
+            tone:
+              type: string
+              enum:
+                - neutral
+                - info
+                - warning
+              default: neutral
+            message:
+              type: string
+              description: One sentence that goes with it.
+              example: Use Run workflow instead.
         portDataType:
           type: string
           description: |

@@ -33,6 +33,7 @@ export type {
   DynamicPort,
   Branch,
   NodeMetadata,
+  NodeTypeMarker,
   NodeExtensions,
   NodeUIExtensions,
   PortsConfig,

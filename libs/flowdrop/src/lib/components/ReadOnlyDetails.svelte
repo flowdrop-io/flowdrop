@@ -11,6 +11,8 @@
   import Icon from '@iconify/svelte';
   import IconButton from './primitives/IconButton.svelte';
   import { m } from '$lib/messages/index.js';
+  import type { NodeTypeMarker as Marker } from '../types/index.js';
+  import NodeTypeMarker from './NodeTypeMarker.svelte';
 
   /**
    * A single detail item with label and value
@@ -34,9 +36,11 @@
     description?: string;
     /** Array of label-value pairs to display */
     details: DetailItem[];
+    /** The host's word on the node's type, with its message */
+    marker?: Marker;
   }
 
-  const { id, title, description, details }: Props = $props();
+  const { id, title, description, details, marker }: Props = $props();
 
   /** The details that read as a phrase in the meta line. */
   const facts = $derived(
@@ -76,6 +80,8 @@
       <Icon icon="heroicons:clipboard-document" />
     </IconButton>
   </div>
+
+  <NodeTypeMarker type={{ marker }} detailed />
 
   {#if description}
     <p class="readonly-details__description">{description}</p>

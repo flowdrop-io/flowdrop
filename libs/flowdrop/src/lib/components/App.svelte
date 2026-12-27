@@ -1830,7 +1830,8 @@
           { label: 'Nodes', value: String(fd.workflow.current?.nodes?.length ?? 0) },
           { label: 'Connections', value: String(fd.workflow.current?.edges?.length ?? 0) }
         ],
-        configTitle: mergedMessages.navigation.workflowSettingsPanelSubtitle
+        configTitle: mergedMessages.navigation.workflowSettingsPanelSubtitle,
+        marker: undefined
       };
     }
     const node = inspectorSurface === 'node' ? selectedNodeForConfig : null;
@@ -1849,7 +1850,12 @@
             value: fd.categories.getLabel(node.data.metadata?.category || 'general')
           }
         ],
-        configTitle: undefined as string | undefined
+        configTitle: undefined as string | undefined,
+        // The type list is newer than the copy saved with the node.
+        marker: (
+          nodes.find((t) => t.node_type_id === node.data.metadata?.node_type_id) ??
+          node.data.metadata
+        )?.marker
       };
     }
     return null;
@@ -2306,6 +2312,7 @@
             id={activeConfig.id}
             description={activeConfig.description}
             details={activeConfig.details}
+            marker={activeConfig.marker}
           />
         </div>
       {/if}
@@ -2401,6 +2408,7 @@
       id={activeConfig.id}
       description={activeConfig.description}
       details={activeConfig.details}
+      marker={activeConfig.marker}
       configTitle={activeConfig.configTitle}
       onClose={configClosable ? closeActiveConfig : undefined}
       onSwap={activeConfig.kind === 'node' && canvasEditable && !testMode && features.enableNodeSwap

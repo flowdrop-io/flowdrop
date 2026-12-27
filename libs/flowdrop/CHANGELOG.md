@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A navbar action can say that it is Save: `NavbarAction.role: 'save'`.** Ctrl/Cmd+S, the unsaved-changes mark and the
   main button of the narrow navbar follow it, wherever it stands in `navbarActions`. Without one, the first action is
   taken for Save, as before. (flowdrop_ui #3617762)
+- **A backend can hide a node type and put a word on it.** `palette: { hidden: true }` leaves the type out of the
+  sidebar, the swap picker, console suggestions and the `list_types` and `search_types` tools. `marker: { label, tone,
+message }` shows a word such as "Deprecated" or "Beta" wherever the type is listed and in the panel of its nodes, and
+  gives it to agents. The two are independent, and the library attaches no meaning to the word. Nodes in a workflow keep
+  working. `tags` stay search keywords. (#82)
+
+### Changed
+
+- **A node type with `can.add: false` is not offered any more,** and `add_node` and `swap_node` answer `FORBIDDEN` for
+  it, as its documentation already said. Before, the sidebar listed it and the server refused the save.
 
 ### Fixed
 

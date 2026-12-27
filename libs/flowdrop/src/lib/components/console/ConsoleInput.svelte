@@ -12,6 +12,7 @@
   import { getInstance } from '../../stores/getInstance.svelte.js';
   import { toShortId, resolveNode, CONSOLE_VERBS } from '../../commands/index.js';
   import { SUBCOMMAND_MAP } from './subcommands.js';
+  import { offeredTypes } from '../../utils/nodeOffer.js';
   import { matchMultilineCommand } from './multilinePrefix.js';
   import ConsoleAutocomplete, { type Suggestion } from './ConsoleAutocomplete.svelte';
 
@@ -336,7 +337,7 @@
     const nodeTypeContext = getNodeTypeContext(value);
     if (nodeTypeContext !== null) {
       const prefix = nodeTypeContext.toLowerCase();
-      return nodeTypes
+      return offeredTypes(nodeTypes)
         .filter((nt) => nt.node_type_id.toLowerCase().startsWith(prefix))
         .map((nt) => ({
           value: nt.node_type_id,

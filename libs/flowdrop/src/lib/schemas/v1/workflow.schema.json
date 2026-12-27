@@ -671,6 +671,50 @@
           "type": "string",
           "description": "Default badge label displayed in the node header (e.g., \"TOOL\", \"API\", \"LLM\").\nCurrently used by tool nodes. Can be overridden per-instance via `config.instanceBadge`.\nDefaults to \"TOOL\" for tool nodes if not specified.\n"
         },
+        "can": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "description": "What the current user may do with this type. `add: false` means a new node of\nthis type is refused: the type is not offered, and agents are told `FORBIDDEN`.\nNodes already in a workflow keep working.\n"
+        },
+        "palette": {
+          "type": "object",
+          "description": "How the type is offered when adding a node or swapping to another type.",
+          "properties": {
+            "hidden": {
+              "type": "boolean",
+              "default": false,
+              "description": "Leave the type out of the sidebar, the swap picker and agents' type lists.\nHidden is not forbidden (see `can`): nodes in a workflow keep working and a\nrequest for the type by its id is still answered.\n"
+            }
+          }
+        },
+        "marker": {
+          "type": "object",
+          "description": "A word the server puts on the type, such as \"Deprecated\", \"Beta\" or \"Internal\".\nShown wherever the type is listed, in the panel of its nodes, and to agents. It\ndoes nothing by itself; set `palette.hidden` to hide the type as well.\n",
+          "required": [
+            "label"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "description": "The word shown, in the user's language."
+            },
+            "tone": {
+              "type": "string",
+              "enum": [
+                "neutral",
+                "info",
+                "warning"
+              ],
+              "default": "neutral"
+            },
+            "message": {
+              "type": "string",
+              "description": "One sentence that goes with it."
+            }
+          }
+        },
         "portDataType": {
           "type": "string",
           "description": "Port dataType to expose on tool nodes. Defaults to \"tool\".\nSet to another type (e.g., \"trigger\") to show that port type instead.\nThis allows repurposing the tool node with a custom badge and matching port type.\n"

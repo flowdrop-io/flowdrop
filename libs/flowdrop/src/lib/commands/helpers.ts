@@ -7,6 +7,7 @@
 
 import type { Branch, DynamicPort, WorkflowNode } from '../types/index.js';
 import type { CommandContext, CommandErrorCode, CommandResultError } from './types.js';
+import { offeredTypes } from '../utils/nodeOffer.js';
 
 // ============================================================================
 // Internal Helpers
@@ -97,7 +98,7 @@ export function nodeNotFoundMessage(nodeId: string, nodes: WorkflowNode[]): stri
 }
 
 export function typeNotFoundMessage(typeId: string, context: CommandContext): string {
-  const ids = context.nodeTypes.map((m) => toShortTypeId(m.node_type_id));
+  const ids = offeredTypes(context.nodeTypes).map((m) => toShortTypeId(m.node_type_id));
   const near = nearMisses(typeId, ids);
   const hint =
     near.length > 0

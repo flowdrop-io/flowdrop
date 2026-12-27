@@ -305,6 +305,7 @@ export type {
   WorkflowNode,
   WorkflowEdge,
   NodeMetadata,
+  NodeTypeMarker,
   NodePort,
   DynamicPort,
   Branch,
