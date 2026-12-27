@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A new workflow keeps the id the server gave it.** The editor did not take the id after the first save, so the next
+  save could create the workflow a second time. Undo no longer takes the id away either.
+- **An edit made while a new workflow is saved for the first time is kept,** and the workflow stays marked as unsaved.
+  It was overwritten with what had been sent.
+- **Loading another workflow while a save runs leaves it alone.** It got the revision of the saved one, could be marked
+  as saved, and was overwritten when the save was a first one.
+- **Save, undo, save no longer reports a conflict with your own save.** Undo put the old revision back.
+
+### Changed
+
+- The first save of a new workflow is no undo step any more and does not call `onWorkflowChange`. `onAfterSave` gives
+  the saved workflow with its id, as before.
+- `WorkflowStore.acknowledgeServer` also takes `id` and `metadata`.
+
 ## [2.21.0] - 2026-12-26
 
 **Upgrading (hosts).** Nothing has to change. What you will notice:

@@ -1636,17 +1636,21 @@ describe('globalSaveWorkflow: versions, joining, ordering, autosave', () => {
     expect(onMarkAsSaved).toHaveBeenCalledWith(8);
   });
 
-  it('counts the new-id sync as saved when nothing else changed first', async () => {
+  it('takes the new id without an edit', async () => {
     mockGetWorkflowStore.mockReturnValue(storeWorkflow(''));
     mockClientSave.mockResolvedValue(backendWorkflow('server-1'));
     mockWorkflowActionsBatchUpdate.mockImplementation(() => {
       versionState.editVersion += 1;
     });
     await globalSaveWorkflow({});
-    expect(mockStoreMarkAsSaved).toHaveBeenCalledWith(6);
+    expect(mockWorkflowActionsBatchUpdate).not.toHaveBeenCalled();
+    expect(mockStoreAcknowledgeServer).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'server-1' })
+    );
+    expect(mockStoreMarkAsSaved).toHaveBeenCalledWith(5);
   });
 
-  it('does not count the sync when another edit came first', async () => {
+  it('leaves an edit made during a first save unsaved', async () => {
     mockGetWorkflowStore.mockReturnValue(storeWorkflow(''));
     mockClientSave.mockImplementation(async () => {
       versionState.editVersion = 6; // edit during the POST

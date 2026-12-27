@@ -416,10 +416,11 @@
   let cancelScheduledExecutionInfo: (() => void) | null = null;
 
   /**
-   * Key for SvelteFlow component — changes when workflow ID changes.
+   * Key for SvelteFlow component — changes when another workflow comes, not when
+   * a first save gives this one its id.
    * Forces SvelteFlow to remount with fresh state, allowing fitView to work correctly.
    */
-  let svelteFlowKey = $derived(fd.workflow.current?.id ?? 'default');
+  let svelteFlowKey = $derived(fd.workflow.editingId ?? 'default');
 
   /**
    * Derive snap grid configuration from editor settings
@@ -534,11 +535,12 @@
 
   $effect(() => {
     const storeValue = fd.workflow.current;
+    const editingId = fd.workflow.editingId;
 
     // Before the suppression: a drag must not keep the old workflow drawn.
     if (storeValue) {
       const load = fd.workflow.loadGeneration;
-      if (storeValue.id !== previousSyncedWorkflowId || load !== previousSyncedLoad) {
+      if (editingId !== previousSyncedWorkflowId || load !== previousSyncedLoad) {
         previousSyncedLoad = load;
         untrack(letGoOfGestures);
       }
@@ -557,7 +559,7 @@
       return;
     }
 
-    const isNewWorkflow = storeValue.id !== previousSyncedWorkflowId;
+    const isNewWorkflow = editingId !== previousSyncedWorkflowId;
 
     // A different workflow never inherits the previous one's run status.
     if (isNewWorkflow) untrack(() => fd.runs.clearNodeStatuses());
@@ -591,7 +593,7 @@
           ),
           untrack(() => flowEdges)
         );
-    previousSyncedWorkflowId = storeValue.id;
+    previousSyncedWorkflowId = editingId;
 
     // Trigger port coordinate rebuild after workflow load. Untracked: the
     // setting must not re-run this effect, or any settings change (even the

@@ -385,6 +385,17 @@ export class WorkflowStore {
     return this.#workflow?.id ?? null;
   }
 
+  /**
+   * Stays the same when a save gives the workflow its id, and changes when
+   * another workflow comes: what the canvas keys itself on.
+   *
+   * @internal
+   */
+  get editingId(): string | null {
+    const id = this.id;
+    return this.#given && this.#given.id === id ? this.#given.before : id;
+  }
+
   /** The workflow name, or 'Untitled Workflow'. */
   get name(): string {
     return this.#workflow?.name ?? 'Untitled Workflow';
@@ -562,15 +573,28 @@ export class WorkflowStore {
   }
 
   /**
-   * Take the server's word on the workflow's revision and permissions after a
-   * save (the load path sets them with the payload). Bookkeeping only: no history entry, no dirty flag, no
+   * Take the server's word on the workflow's id, revision and permissions after a
+   * save (the load path sets them with the payload), and on `metadata` keys it filled in.
+   * Bookkeeping only: no history entry, no dirty flag, no
    * change notification — the document the user edits is unchanged. Keys the
    * server did not send are left as they were.
    */
-  acknowledgeServer(state: { revision?: Workflow['revision']; can?: Workflow['can'] }): void {
+  acknowledgeServer(state: {
+    id?: Workflow['id'];
+    revision?: Workflow['revision'];
+    can?: Workflow['can'];
+    metadata?: Partial<Workflow['metadata']>;
+  }): void {
     if (!this.#workflow) return;
+    if (state.id && state.id !== this.#workflow.id) {
+      this.#given = { id: state.id, before: this.editingId ?? '' };
+    }
     this.#setWorkflow({
       ...this.#workflow,
+      ...(state.id && { id: state.id }),
+      ...(state.metadata && {
+        metadata: { ...this.#workflow.metadata, ...state.metadata } as Workflow['metadata']
+      }),
       ...(state.revision !== undefined && { revision: state.revision }),
       ...(state.can !== undefined && { can: state.can })
     });
@@ -600,6 +624,9 @@ export class WorkflowStore {
       if (dirty && this.#workflow !== workflowBefore) this.#notifyWorkflowChange('metadata');
     };
   }
+
+  /** The id a save gave the workflow in the editor, and what {@link editingId} was before. */
+  #given: { id: string; before: string } | null = null;
 
   /** Node data that undo or redo put back. */
   readonly #restored = new WeakSet<object>();
@@ -732,6 +759,7 @@ export class WorkflowStore {
    */
   initialize(workflow: Workflow): void {
     this.#loadGeneration++;
+    this.#given = null;
     this.#configEditKey = null;
     workflow = this.#setWorkflow(normalizeWorkflowMetadata(workflow), null);
     // Reset version counters — workflow is "clean" after initialization
@@ -767,6 +795,18 @@ export class WorkflowStore {
     // (the history service already closed the transaction).
     this.#configEditKey = null;
     this.#restoringFromHistory = true;
+    // What a save gave the workflow after the state was recorded is not undone:
+    // without the id the next save would make a second workflow, and with the
+    // old revision it would clash with the save before it.
+    const now = this.#workflow;
+    if (now && (!workflow.id || workflow.id === now.id)) {
+      workflow = {
+        ...workflow,
+        id: now.id,
+        ...(now.revision !== undefined && { revision: now.revision }),
+        ...(now.can !== undefined && { can: now.can })
+      };
+    }
     // A recorded state was already settled when it was recorded.
     workflow = this.#setWorkflow(normalizeWorkflowMetadata(workflow), null);
     // As the store holds them, so that they are the same objects later.

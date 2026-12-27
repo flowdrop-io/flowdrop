@@ -468,7 +468,8 @@ async function runSave(
 
     const finalWorkflow: Workflow = buildSaveBody(currentWorkflow, workflowId);
     // What this snapshot contains: only up to here may be marked saved.
-    let savedVersion = fd.workflow.editVersion;
+    const savedVersion = fd.workflow.editVersion;
+    const loadGeneration = fd.workflow.loadGeneration;
     draftForCopy = finalWorkflow;
     snapshotVersion = savedVersion;
 
@@ -550,33 +551,44 @@ async function runSave(
       : await apiClient.saveWorkflow(finalWorkflow);
     const { workflow: savedWorkflow, warnings } = splitSaveWarnings(response);
 
-    // If the server assigned a new ID, sync the store
-    if (savedWorkflow.id && savedWorkflow.id !== finalWorkflow.id) {
-      // The sync bumps editVersion itself; it counts as saved, but only when
-      // nothing else changed the workflow before it.
-      const cleanBeforeSync = fd.workflow.editVersion === savedVersion;
-      fd.workflow.batchUpdate({
-        nodes: finalWorkflow.nodes,
-        edges: finalWorkflow.edges,
-        name: finalWorkflow.name,
-        metadata: {
-          ...finalWorkflow.metadata,
-          ...savedWorkflow.metadata
-        }
+    // The host may have loaded another workflow while the request ran; what the
+    // server says about this one is then not for the store.
+    const inEditor =
+      fd.workflow.loadGeneration === loadGeneration ||
+      String(fd.workflow.current?.id) === String(savedWorkflow.id || finalWorkflow.id);
+    if (inEditor) {
+      const current = fd.workflow.current?.metadata as Record<string, unknown> | undefined;
+      const before = currentWorkflow.metadata as Record<string, unknown> | undefined;
+      const sentMetadata = finalWorkflow.metadata as unknown as Record<string, unknown>;
+      // The save minted a new revision (and may have refreshed what the user may
+      // do); take the server's word so the next save sends the current stamp
+      // rather than the one this save just superseded.
+      fd.workflow.acknowledgeServer({
+        revision: savedWorkflow.revision,
+        can: savedWorkflow.can,
+        // A new workflow has its id from here on: without it the next save would
+        // create it a second time. What the server changed in the metadata
+        // comes along, except where the workflow was edited meanwhile.
+        ...(!isExistingWorkflow && {
+          id: savedWorkflow.id,
+          metadata: Object.fromEntries(
+            Object.entries(savedWorkflow.metadata ?? {}).filter(
+              ([key, value]) =>
+                current?.[key] === before?.[key] &&
+                JSON.stringify(value) !== JSON.stringify(sentMetadata[key])
+            )
+          )
+        })
       });
-      if (cleanBeforeSync) savedVersion = fd.workflow.editVersion;
     }
 
-    // The save minted a new revision (and may have refreshed what the
-    // user may do); take the server's word so the next save sends the current
-    // stamp rather than the one this save just superseded.
-    fd.workflow.acknowledgeServer({ revision: savedWorkflow.revision, can: savedWorkflow.can });
-
     heard.push(...warnings);
-    if (warnings.length === 0) dismissSaveWarnings(fd);
+    if (inEditor && warnings.length === 0) dismissSaveWarnings(fd);
 
     // Mark dirty state as clean
-    if (onMarkAsSaved) {
+    if (fd.workflow.loadGeneration !== loadGeneration) {
+      // What was loaded meanwhile has a count of its own.
+    } else if (onMarkAsSaved) {
       onMarkAsSaved(savedVersion);
     } else {
       fd.workflow.markAsSaved(savedVersion);
@@ -586,7 +598,7 @@ async function runSave(
 
     // A conversation open in the editor's Playground marks the new version.
     // Not awaited: it asks the server which version this save made.
-    void fd.runs.noteWorkflowSaved();
+    if (inEditor) void fd.runs.noteWorkflowSaved();
 
     // After the workflow is clean, so that nothing a host does there leaves it dirty.
     if (warnings.length > 0) {

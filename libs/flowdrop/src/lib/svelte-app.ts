@@ -1174,8 +1174,9 @@ export async function mountFlowDropApp(
    */
   const saveFromMount = (
     heard: Pick<GlobalSaveOptions, 'onRefused' | 'onWarnings'> = {}
-  ): Promise<boolean> =>
-    globalSaveWorkflow({
+  ): Promise<boolean> => {
+    const loadGeneration = fd.workflow.loadGeneration;
+    return globalSaveWorkflow({
       instance: fd,
       ...heard,
       features,
@@ -1191,9 +1192,8 @@ export async function mountFlowDropApp(
       },
       onDiscardDraft: () => state.draftManager?.markAsSaved(),
       onSaved: (saved) => {
-        // globalSaveWorkflow does not write the server-assigned ID back to the
-        // workflow store, so we cannot read it from the store here.
-        // Instead we use the savedWorkflow returned by the API directly.
+        // Another workflow was loaded while the save ran: the draft is that one's.
+        if (fd.workflow.loadGeneration !== loadGeneration) return;
         // This migrates '<prefix>:new' to a unique per-workflow key
         // immediately after the first save, preventing cross-tab collisions
         // when multiple new workflows are open simultaneously.
@@ -1206,6 +1206,7 @@ export async function mountFlowDropApp(
         state.draftManager?.markAsSaved();
       }
     });
+  };
 
   // Create the mounted app interface
   const mountedApp: MountedFlowDropApp = {
