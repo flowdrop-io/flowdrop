@@ -13,9 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   main button of the narrow navbar follow it, wherever it stands in `navbarActions`. Without one, the first action is
   taken for Save, as before. (flowdrop_ui #3617762)
 - **A backend can hide a node type and put a word on it.** `palette: { hidden: true }` leaves the type out of the
-  sidebar, the swap picker, console suggestions and the `list_types` and `search_types` tools. `marker: { label, tone,
-message }` shows a word such as "Deprecated" or "Beta" wherever the type is listed and in the panel of its nodes, and
-  gives it to agents. The two are independent, and the library attaches no meaning to the word. Nodes in a workflow keep
+  sidebar, the swap picker, console suggestions and the `list_types` and `search_types` tools. `marker`, with a `label`
+  and optionally a `tone` and a `message`, shows a word such as "Deprecated" or "Beta" wherever the type is listed and in
+  the panel of its nodes, and gives it to agents. The two are independent, and the library attaches no meaning to the word. Nodes in a workflow keep
   working. `tags` stay search keywords. (#82)
 - **A host can keep a node's config panel closed: `onBeforeConfigOpen(node)`.** Return `false` and the panel stays
   closed, whether the gear, a double-click, the keyboard, the canvas menu, a click in Test mode or an agent asked for it.
@@ -32,9 +32,6 @@ message }` shows a word such as "Deprecated" or "Beta" wherever the type is list
 
 - **A node type with `can.add: false` is not offered any more,** and `add_node` and `swap_node` answer `FORBIDDEN` for
   it, as its documentation already said. Before, the sidebar listed it and the server refused the save.
-
-### Changed
-
 - **The runs list and the launch answer are read in the shape of the FlowDrop specification too.** `data` may be the
   array of runs (API-5, API-12) and a launch may answer `execution_id` (API-10). The shapes before, `data.pipelines`
   and `pipelineId`, are read as before. A run is said to wait for a queue worker only when the server sends `queued`.
