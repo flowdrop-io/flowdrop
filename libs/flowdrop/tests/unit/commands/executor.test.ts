@@ -4852,6 +4852,23 @@ describe('executeCommand — types the host hides, forbids or marks', () => {
     expect(dispatch.batchUpdate).not.toHaveBeenCalled();
   });
 
+  it('refuses to duplicate a node of a forbidden type, not of a hidden one', () => {
+    const dispatch = createMockDispatch();
+    // The node's saved copy of the type is older than the rule.
+    const { can: _can, ...saved } = forbidden;
+    const nodes = [
+      createMockNode('forbidden.1', saved as NodeMetadata),
+      createMockNode('hidden.1', hidden)
+    ];
+    const ctx = context(nodes, dispatch);
+    expect(executeCommand({ type: 'duplicate_node', nodeId: 'forbidden.1' }, ctx)).toMatchObject({
+      ok: false,
+      code: 'FORBIDDEN'
+    });
+    expect(dispatch.addNode).not.toHaveBeenCalled();
+    expect(executeCommand({ type: 'duplicate_node', nodeId: 'hidden.1' }, ctx).ok).toBe(true);
+  });
+
   it('does not name a hidden type as the near miss of a wrong id', () => {
     const result = executeCommand({ type: 'add_node', nodeTypeId: 'hiden' }, context());
     expect(result).toMatchObject({ ok: false, code: 'NODE_TYPE_NOT_FOUND' });

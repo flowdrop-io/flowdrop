@@ -2224,7 +2224,9 @@
       ...(offerCaption ? [captionNodeType] : []),
       ...(workflowVariant === 'inspector' ? inspectorNodeTypes : []),
       ...(workflowVariant === 'config' ? configNodeTypes : [])
-    ]}
+    ].map((type) =>
+      configOpen === 'hidden' ? { ...type, configEdit: { hidePanel: true } } : type
+    )}
     workflow={selectedWorkflow}
     theme={themeName}
     mode={editorMode}

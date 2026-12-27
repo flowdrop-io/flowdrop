@@ -14,6 +14,7 @@
 import type { PlaygroundChatBinding, Workflow } from '../types/index.js';
 import { DEFAULT_WORKFLOW_FORMAT } from '../types/index.js';
 import { buildDuplicateNode } from '../utils/duplicateNode.js';
+import { mayAdd } from '../utils/nodeOffer.js';
 import {
   editPlaygroundChat,
   isPlaygroundChatHalfSet,
@@ -57,6 +58,12 @@ export function executeDuplicateNode(
   if (!workflow) return noWorkflow();
   const source = resolveNode(command.nodeId, workflow.nodes);
   if (!source) return fail('NODE_NOT_FOUND', nodeNotFoundMessage(command.nodeId, workflow.nodes));
+  if (!mayAdd(source.data.metadata, context.nodeTypes)) {
+    return fail(
+      'FORBIDDEN',
+      `Not allowed: the user may not add nodes of the type of ${toShortId(source.id)}.`
+    );
+  }
   const node = buildDuplicateNode(source, workflow.nodes, context.layoutGaps?.gridSize ?? 20);
   if (!node) {
     return fail(

@@ -34,8 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **A node type with `can.add: false` is not offered any more,** and `add_node` and `swap_node` answer `FORBIDDEN` for
-  it, as its documentation already said. Before, the sidebar listed it and the server refused the save.
+- **A node type with `can.add: false` is not offered any more,** its nodes have no Duplicate entry, and `add_node`,
+  `swap_node` and `duplicate_node` answer `FORBIDDEN`. Before, the sidebar listed it and the server refused the save.
+- **An `onUIAction` handler that returns `false` says that it refused,** and the `config` and `select` commands then
+  answer `FORBIDDEN`. Any other answer means done, as before. (#57)
 - **The runs list and the launch answer are read in the shape of the FlowDrop specification too.** `data` may be the
   array of runs (API-5, API-12) and a launch may answer `execution_id` (API-10). The shapes before, `data.pipelines`
   and `pipelineId`, are read as before. A run is said to wait for a queue worker only when the server sends `queued`.

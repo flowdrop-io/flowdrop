@@ -263,7 +263,7 @@ export interface WebMCPOptions {
    * When omitted the `view` tool is not registered at all — there is nothing
    * it could do.
    */
-  onUIAction?: (action: UIAction) => boolean | void;
+  onUIAction?: (action: UIAction) => unknown;
   /**
    * Persist the workflow (the editor's Save). When supplied, a `save` tool
    * is registered; it is gated like a change because a save cannot be
@@ -379,7 +379,7 @@ export interface ToolRuntimeOptions {
   /** See {@link WebMCPOptions.nodeTypes}. Defaults to the instance's list. */
   nodeTypes?: NodeMetadata[] | (() => NodeMetadata[]);
   /** See {@link WebMCPOptions.onUIAction}. Without it there is no `view` tool. */
-  onUIAction?: (action: UIAction) => boolean | void;
+  onUIAction?: (action: UIAction) => unknown;
   /** Host hooks; each present hook adds its tool. */
   hooks?: HostHooks;
   /**

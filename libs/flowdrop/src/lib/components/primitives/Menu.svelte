@@ -129,7 +129,13 @@
     // The popup renders on the next tick.
     queueMicrotask(() => {
       const all = enabledItems();
-      (focus === 'last' ? all.at(-1) : all[0])?.focus({ preventScroll: true });
+      const item = focus === 'last' ? all.at(-1) : all[0];
+      item?.focus({ preventScroll: true });
+      // Only the menu scrolls, not the page: a long menu may not show its last item.
+      if (menuEl && item) {
+        const over = item.getBoundingClientRect().bottom - menuEl.getBoundingClientRect().bottom;
+        if (over > 0) menuEl.scrollTop += over;
+      }
     });
   }
 
@@ -340,6 +346,8 @@
      take back what the browser gives a popover. */
   .flowdrop-ui-menu__popup {
     position: fixed;
+    /* For browsers without popovers; the top layer ignores it. */
+    z-index: 50;
     inset: auto;
     margin: var(--fd-space-xs) 0;
     color: var(--fd-foreground);

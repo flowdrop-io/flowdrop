@@ -110,7 +110,7 @@
     initializeTheme
   } from '../stores/settingsStore.svelte.js';
   import { logger } from '../utils/logger.js';
-  import { getEffectiveConfigEditOptions } from '../services/dynamicSchemaService.js';
+  import { hidesPanel } from '../utils/nodeOffer.js';
   import { runExternalEdit } from '../utils/externalEdit.svelte.js';
   import { provideUIActionTarget } from '../commands/uiActionTarget.js';
   import { themeScope } from '../utils/themeScope.svelte.js';
@@ -288,9 +288,9 @@
     onWorkflowLoad?: FlowDropEventHandlers['onWorkflowLoad'];
     /** Called instead of opening a node's external edit link; resolve with the new config. */
     onExternalEdit?: FlowDropEventHandlers['onExternalEdit'];
-    /** Called before a node swap — return false to cancel. */
     /** Called before a node's config panel opens; `false` keeps it closed. */
     onBeforeConfigOpen?: FlowDropEventHandlers['onBeforeConfigOpen'];
+    /** Called before a node swap — return false to cancel. */
     onBeforeSwap?: FlowDropEventHandlers['onBeforeSwap'];
     /** Called after a node swap is applied. */
     onAfterSwap?: FlowDropEventHandlers['onAfterSwap'];
@@ -1129,7 +1129,7 @@
     } catch (err) {
       logger.error('onBeforeConfigOpen hook error:', err);
     }
-    return answer !== false && getEffectiveConfigEditOptions(node)?.hidePanel !== true;
+    return answer !== false && !hidesPanel(node, fd.nodeTypes.current);
   }
 
   /**
@@ -2021,13 +2021,18 @@
   }
 
   /** Returns false when the host kept the panel closed, so the command can say so. */
-  function handleConsoleUIAction(action: UIAction): boolean | void {
+  function handleConsoleUIAction(action: UIAction): unknown {
     if (action.type === 'open_config') {
       const wf = fd.workflow.current;
       if (!wf) return;
       const node = wf.nodes.find((n) => n.id === action.nodeId);
       if (node) return openConfigSidebar(node);
     } else if (action.type === 'select_node') {
+      // The panel shows the selected node, so this is a way to open it too.
+      if (selectedNodeId !== action.nodeId && !mayOpenConfig(action.nodeId)) {
+        closeConfigSidebar();
+        return false;
+      }
       selectedNodeId = action.nodeId;
     } else if (action.type === 'canvas_fit_view') {
       workflowEditorRef?.canvasFitView();

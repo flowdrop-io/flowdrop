@@ -715,6 +715,18 @@
             }
           }
         },
+        "configEdit": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "How nodes of this type are configured. `externalEditLink` and `dynamicSchema`\nname another form or another place for the schema.\n",
+          "properties": {
+            "hidePanel": {
+              "type": "boolean",
+              "default": false,
+              "description": "Nodes of this type are not configured in the editor's panel: they have no\ngear, and the panel does not open for them.\n"
+            }
+          }
+        },
         "portDataType": {
           "type": "string",
           "description": "Port dataType to expose on tool nodes. Defaults to \"tool\".\nSet to another type (e.g., \"trigger\") to show that port type instead.\nThis allows repurposing the tool node with a custom badge and matching port type.\n"

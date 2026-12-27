@@ -345,6 +345,8 @@
      take back what the browser gives a popover. */
   .fd-combobox__popup {
     position: fixed;
+    /* For browsers without popovers; the top layer ignores it. */
+    z-index: 50;
     inset: auto;
     margin: var(--fd-space-3xs) 0;
     padding: 0;

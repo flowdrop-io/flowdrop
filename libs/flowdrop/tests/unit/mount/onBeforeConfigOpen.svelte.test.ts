@@ -120,6 +120,23 @@ describe('onBeforeConfigOpen', () => {
     expect(ask).toHaveBeenCalledTimes(1);
   });
 
+  it('asks when a command selects a node, which shows its panel', async () => {
+    await mountApp({
+      eventHandlers: { onBeforeConfigOpen: (n) => n.id !== 'text_input.2' }
+    });
+    const select = async (nodeId: string) => {
+      const result = await app.runCommand({ type: 'select_node', nodeId });
+      flushSync();
+      return result;
+    };
+    expect(await select('text_input.2')).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    expect(panelId()).toBeNull();
+    expect(await select('text_input.1')).toMatchObject({ ok: true });
+    expect(panelId()).toBe('text_input.1');
+    await select('text_input.2');
+    expect(panelId()).toBeNull();
+  });
+
   it('opens when the handler throws: a bug in the host does not lock people out', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await mountApp({
@@ -141,6 +158,14 @@ describe('onBeforeConfigOpen', () => {
 });
 
 describe('configEdit.hidePanel', () => {
+  it('follows the type list, not the copy saved with the node', async () => {
+    await mountApp({
+      nodes: [{ ...textType, configEdit: { hidePanel: true } } as NodeMetadata, externalType]
+    });
+    expect(await open('text_input.1')).toBe(false);
+    expect(panelId()).toBeNull();
+  });
+
   it('keeps the panel closed for the type, after asking the host', async () => {
     const ask = vi.fn();
     await mountApp({ eventHandlers: { onBeforeConfigOpen: ask } });

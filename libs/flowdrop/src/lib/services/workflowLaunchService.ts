@@ -125,7 +125,7 @@ class WorkflowLaunchService {
       error?: string;
       message?: string;
       error_code?: string;
-      details?: LaunchInputError[];
+      details?: unknown;
     };
 
     if (response.ok) {
@@ -148,6 +148,9 @@ class WorkflowLaunchService {
 
     logger.warn(`Workflow launch refused for ${workflowId}:`, message);
 
+    // `details` is a list here, but the envelope allows an object: then only the message counts.
+    const details = Array.isArray(payload.details) ? (payload.details as LaunchInputError[]) : [];
+
     // Refused inputs are 400, or 422 with the code `INVALID_INPUTS`. Any other 422
     // is a structurally invalid stored definition, with per-error locators: a
     // different problem from the caller passing bad inputs.
@@ -157,12 +160,12 @@ class WorkflowLaunchService {
 
     if (inputsRefused) {
       // Per-input details, when the backend names them, are the useful message.
-      const detail = (payload.details ?? []).map((item) => item.message).filter(Boolean);
+      const detail = details.map((item) => item?.message).filter(Boolean);
       return { status: 'invalid-input', message: detail.length > 0 ? detail.join(' ') : message };
     }
 
     if (response.status === 422) {
-      return { status: 'invalid-workflow', message, errors: payload.details ?? [] };
+      return { status: 'invalid-workflow', message, errors: details };
     }
 
     return { status: 'failed', message };

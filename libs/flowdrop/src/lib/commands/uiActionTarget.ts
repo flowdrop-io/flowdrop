@@ -12,7 +12,7 @@
 import type { FlowDropInstance } from '../stores/instanceContainer.svelte.js';
 import type { UIAction } from './types.js';
 
-type UIActionHandler = (action: UIAction) => boolean | void;
+type UIActionHandler = (action: UIAction) => unknown;
 
 const targets = new WeakMap<FlowDropInstance, UIActionHandler>();
 
@@ -32,7 +32,7 @@ export function provideUIActionTarget(
 }
 
 /** Hand `action` to the instance's target; dropped when there is none. False: it was refused. */
-export function dispatchUIAction(instance: FlowDropInstance, action: UIAction): boolean | void {
+export function dispatchUIAction(instance: FlowDropInstance, action: UIAction): unknown {
   return targets.get(instance)?.(action);
 }
 

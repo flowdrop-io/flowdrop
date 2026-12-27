@@ -61,6 +61,28 @@ const captionMeta = meta({ node_type_id: 'caption', name: 'Caption', type: 'capt
 
 const ids = (entries: ContextMenuEntry[]): string[] => entries.map((e) => e.id);
 
+describe('a type that may not be added', () => {
+  const ids = (ctx: ContextMenuContext) =>
+    buildDefaultContextMenuEntries(ctx, defaultMessages.contextMenu).map((e) => e.id);
+
+  it('has no Duplicate, also when only the current type list says so', () => {
+    const n = node('n1');
+    n.data.metadata = meta({});
+    expect(ids(makeCtx('node', [n]))).toContain('duplicate');
+    const forbidden = { ...makeCtx('node', [n]), nodeTypes: [meta({ can: { add: false } })] };
+    expect(ids(forbidden)).not.toContain('duplicate');
+    // Hidden is not forbidden.
+    const hidden = { ...makeCtx('node', [n]), nodeTypes: [meta({ palette: { hidden: true } })] };
+    expect(ids(hidden)).toContain('duplicate');
+  });
+
+  it('is not offered as the caption of the canvas menu', () => {
+    const caption = { ...captionMeta, can: { add: false } };
+    expect(ids({ ...makeCtx('pane'), nodeTypes: [captionMeta] })).toContain('add-caption');
+    expect(ids({ ...makeCtx('pane'), nodeTypes: [caption] })).not.toContain('add-caption');
+  });
+});
+
 describe('a type without a config panel', () => {
   it('has no entry that opens one', () => {
     const external = node('n1');

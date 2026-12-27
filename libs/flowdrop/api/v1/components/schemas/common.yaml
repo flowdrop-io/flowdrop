@@ -161,5 +161,11 @@ ErrorResponse:
           description: Error code, as the FlowDrop specification names it (API-8)
           example: INVALID_INPUTS
         details:
-          type: object
-          description: Additional error details
+          description: |
+            Additional error details. A launch refused for its inputs or an invalid
+            workflow sends a list, with a `message` per problem.
+          oneOf:
+            - type: object
+            - type: array
+              items:
+                type: object

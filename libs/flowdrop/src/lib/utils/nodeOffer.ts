@@ -3,7 +3,12 @@
  * (`NodeMetadata.palette`, `can` and `marker`); every place that lists types to add
  * or swap to reads the answer here, so people and agents see the same list.
  */
-import type { NodeMetadata, NodeTypeMarker } from '../types/index.js';
+import type {
+  ConfigEditOptions,
+  NodeMetadata,
+  NodeTypeMarker,
+  WorkflowNode
+} from '../types/index.js';
 
 /** Whether a type is offered when adding a node or swapping to another type. */
 export function isOffered(type: Pick<NodeMetadata, 'palette' | 'can'>): boolean {
@@ -13,6 +18,32 @@ export function isOffered(type: Pick<NodeMetadata, 'palette' | 'can'>): boolean 
 /** The types to list when adding or swapping, in the order they came. */
 export function offeredTypes(types: NodeMetadata[] | undefined): NodeMetadata[] {
   return (types ?? []).filter(isOffered);
+}
+
+/** The type as the host lists it now; what a workflow saved with its node may be older. */
+function currentType(
+  saved: NodeMetadata | undefined,
+  types: NodeMetadata[] | undefined
+): NodeMetadata | undefined {
+  return types?.find((type) => type.node_type_id === saved?.node_type_id) ?? saved;
+}
+
+/** Whether another node of this node's type may be added. Hidden is not forbidden. */
+export function mayAdd(
+  saved: NodeMetadata | undefined,
+  types: NodeMetadata[] | undefined
+): boolean {
+  return currentType(saved, types)?.can?.add !== false;
+}
+
+/** Whether a node has no config panel (`configEdit.hidePanel`, on the node itself or its type). */
+export function hidesPanel(
+  node: Pick<WorkflowNode, 'data'>,
+  types: NodeMetadata[] | undefined
+): boolean {
+  const own = node.data.extensions?.configEdit as ConfigEditOptions | undefined;
+  const hidden = own?.hidePanel ?? currentType(node.data.metadata, types)?.configEdit?.hidePanel;
+  return hidden === true;
 }
 
 /** A type's marker with its tone settled, or undefined when it has none to show. */

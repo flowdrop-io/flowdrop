@@ -1661,7 +1661,13 @@ function executeSelectNode(
   }
 
   if (context.dispatch.emitUIAction) {
-    context.dispatch.emitUIAction({ type: 'select_node', nodeId: node.id });
+    if (context.dispatch.emitUIAction({ type: 'select_node', nodeId: node.id }) === false) {
+      return {
+        ok: false,
+        error: `Not selected: the host keeps the panel of ${toShortId(node.id)} closed.`,
+        code: 'FORBIDDEN'
+      };
+    }
     return {
       ok: true,
       message: `Selected ${toShortId(node.id)}`

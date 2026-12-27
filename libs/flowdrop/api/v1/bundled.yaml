@@ -3230,8 +3230,14 @@ components:
               description: Error code, as the FlowDrop specification names it (API-8)
               example: INVALID_INPUTS
             details:
-              type: object
-              description: Additional error details
+              description: |
+                Additional error details. A launch refused for its inputs or an invalid
+                workflow sends a list, with a `message` per problem.
+              oneOf:
+                - type: object
+                - type: array
+                  items:
+                    type: object
     CategoryDefinition:
       type: object
       description: |
@@ -4301,6 +4307,19 @@ components:
               type: string
               description: One sentence that goes with it.
               example: Use Run workflow instead.
+        configEdit:
+          type: object
+          additionalProperties: true
+          description: |
+            How nodes of this type are configured. `externalEditLink` and `dynamicSchema`
+            name another form or another place for the schema.
+          properties:
+            hidePanel:
+              type: boolean
+              default: false
+              description: |
+                Nodes of this type are not configured in the editor's panel: they have no
+                gear, and the panel does not open for them.
         portDataType:
           type: string
           description: |

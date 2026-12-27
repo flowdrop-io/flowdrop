@@ -27,7 +27,7 @@ import { resolveComponentName } from '../utils/nodeTypes.js';
  */
 export function createStoreCommandContext(
   nodeTypes: NodeMetadata[],
-  onUIAction?: (action: UIAction) => boolean | void,
+  onUIAction?: (action: UIAction) => unknown,
   instance?: FlowDropInstance,
   options?: { agent?: boolean }
 ): CommandContext | null {

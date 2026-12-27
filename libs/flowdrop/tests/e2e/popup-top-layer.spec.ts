@@ -115,4 +115,24 @@ test.describe('Popups in the top layer', () => {
     await expectWhole(menu);
     expect((await menu.boundingBox())!.y).toBeLessThan((await trigger.boundingBox())!.y);
   });
+
+  test('Arrow Up opens on the last item, scrolled into view when the menu is long', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 200 });
+    await page.goto('/test/select');
+    const trigger = page.getByTestId('clip-box').locator('[aria-haspopup=menu]');
+    const menu = await openMenu(page, trigger);
+    await page.keyboard.press('Escape');
+    await trigger.press('ArrowUp');
+    const last = menu.locator('[role^=menuitem]').last();
+    await expect(last).toBeFocused();
+    const cut = await menu.evaluate((el) => {
+      const item = document.activeElement!.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return { needsScroll: el.scrollHeight > el.clientHeight, below: item.bottom - box.bottom };
+    });
+    expect(cut.needsScroll).toBe(true);
+    expect(cut.below).toBeLessThanOrEqual(1);
+  });
 });

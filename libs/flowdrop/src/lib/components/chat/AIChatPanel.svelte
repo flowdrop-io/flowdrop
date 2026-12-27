@@ -77,7 +77,7 @@
   interface Props {
     nodeTypes: NodeMetadata[];
     workflowId?: string;
-    onUIAction?: (action: UIAction) => boolean | void;
+    onUIAction?: (action: UIAction) => unknown;
     endpointConfig?: EndpointConfig | null;
   }
 

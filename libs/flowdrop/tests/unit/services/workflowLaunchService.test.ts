@@ -87,6 +87,19 @@ describe('WorkflowLaunchService: a refused launch', () => {
     );
   });
 
+  it.each([
+    [400, 'INVALID_INPUTS', 'invalid-input'],
+    [422, 'INVALID_INPUTS', 'invalid-input'],
+    [422, 'VALIDATION_FAILED', 'invalid-workflow']
+  ])('shows the message of a %i %s whose details are an object', async (status, code, outcome) => {
+    const result = await refused(status, {
+      error: message,
+      error_code: code,
+      details: { topik: 'unknown' }
+    });
+    expect(result).toMatchObject({ status: outcome, message });
+  });
+
   it('reads a 400 without a code as refused inputs', async () => {
     expect(await refused(400, { error: message })).toEqual({ status: 'invalid-input', message });
   });

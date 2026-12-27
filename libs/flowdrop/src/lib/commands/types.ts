@@ -985,7 +985,7 @@ export interface CommandDispatch {
    * Optional callback for UI-side actions (open config panel, select node). `false`
    * means it was refused, and the command says so; anything else is done.
    */
-  emitUIAction?: (action: UIAction) => boolean | void;
+  emitUIAction?: (action: UIAction) => unknown;
   /** Optional swap operation for swap command */
   swapNode?: (updates: {
     nodes: WorkflowNode[];
