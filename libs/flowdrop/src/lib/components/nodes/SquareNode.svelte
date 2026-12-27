@@ -168,7 +168,7 @@
   <Handle
     type="target"
     position={Position.Left}
-    title={interfaceBoundTooltip(boundEntry)}
+    title={fd.workflowInterface ? interfaceBoundTooltip(boundEntry) : undefined}
     style="--fd-handle-fill: var(--fd-port-skin-color, {getPortColorToken(
       checker,
       port
@@ -247,7 +247,7 @@
   <Handle
     type="source"
     position={Position.Right}
-    title={interfaceBoundTooltip(boundEntry)}
+    title={fd.workflowInterface ? interfaceBoundTooltip(boundEntry) : undefined}
     style="--fd-handle-fill: var(--fd-port-skin-color, {getPortColorToken(
       checker,
       port

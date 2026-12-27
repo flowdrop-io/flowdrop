@@ -22,6 +22,11 @@ message }` shows a word such as "Deprecated" or "Beta" wherever the type is list
   The node is still selected, and the agent is told. (#57)
 - **`configEdit.hidePanel` for a node type that has no config panel:** its nodes have no gear and no Configure entry, and
   the panel does not open for them. (#57)
+- **A host can switch the workflow interface off: `features.workflowInterface: false`.** For a backend that has none:
+  no Interface tab in the workflow settings (and no tab bar when General is the only tab), no interface tags on the
+  canvas, no publish entries on ports, no `interface_*` agent tools, and `interface` commands are refused. The
+  workflow's `interface` data is kept and saved unchanged. `mountWorkflowEditor` takes the switch too. On by default.
+  (#56)
 
 ### Changed
 

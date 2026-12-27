@@ -45,7 +45,9 @@ export const defaultMessages = {
           : `Connected (${n}). Remove its connections on the canvas to hide it.`,
       published: ({ port }: { port: string }) =>
         `${port} is on the workflow interface and can't be hidden`,
-      publishedHint: 'On the workflow interface. Remove it from the interface to hide it.'
+      publishedHint: 'On the workflow interface. Remove it from the interface to hide it.',
+      // For a host that does not offer the interface, so there is nowhere to remove it.
+      publishedHintNoInterface: 'On the workflow interface, so it cannot be hidden.'
     },
     array: {
       // Item-level controls — `n` is the 1-based item position the user sees.
@@ -1517,6 +1519,7 @@ export const defaultMessages = {
       'The interface still carries deprecated "Chat turn" marks. They are ignored while these settings are set.',
     removeTurns: 'Remove them',
     noInputs: 'The workflow interface has no inputs yet. Add one on the Interface tab first.',
+    noInputsNoInterface: 'The workflow interface has no inputs to pick.',
     messageLabel: 'Message goes to',
     messageNone: 'Nothing (form only)',
     messageHint: 'The input that receives what the person types in the chat.',

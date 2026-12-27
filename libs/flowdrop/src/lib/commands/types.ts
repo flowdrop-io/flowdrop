@@ -1001,6 +1001,12 @@ export interface CommandDispatch {
 // ============================================================================
 
 export interface CommandContext {
+  /**
+   * `false` when the host has no workflow interface
+   * (`features.workflowInterface`): `interface_*` commands are refused and no
+   * room is kept for interface tags. Unset means on.
+   */
+  workflowInterface?: boolean;
   /** Returns the current workflow state (live, not snapshot) */
   getWorkflow(): Workflow | null;
   /** Available node type definitions */

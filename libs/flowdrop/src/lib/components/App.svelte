@@ -398,6 +398,9 @@
   // feature flags don't change at runtime
   // svelte-ignore state_referenced_locally
   const features = mergeFeatures(propFeatures);
+  // Canvas, Console and agent tools read it from the instance. Only an explicit
+  // `false` turns it off: a host may pass the key with `undefined`.
+  onDestroy(fd.provideWorkflowInterface(() => features.workflowInterface !== false));
 
   // Test mode: the `editorMode` prop seeds the instance's store (the source of
   // truth from then on); a later change of the prop sets it again. Setting the
@@ -2302,7 +2305,7 @@
     connectionCount={fd.workflow.current?.edges?.length ?? 0}
     {onClose}
     general={workflowConfigFormEl}
-    interfaceBody={workflowInterfaceEl}
+    interfaceBody={fd.workflowInterface ? workflowInterfaceEl : undefined}
     playground={fd.workflow.current?.playground !== undefined ? workflowPlaygroundEl : undefined}
   />
 {/snippet}

@@ -97,7 +97,7 @@
 
   function interfaceMenu(direction: Direction, port: NodePort): MenuEntry[] {
     const workflow = fd.workflow.current;
-    if (!workflow || !node || disabled) return [];
+    if (!workflow || !node || disabled || !fd.workflowInterface) return [];
     const dir = entryDirection(direction);
     const entry = entryAtPort(workflow, node.id, dir, port.id);
     if (entry) {
@@ -409,7 +409,7 @@
                       oncancel={() => (nameEdit = null)}
                     />
                   </InterfaceTag>
-                {:else if boundEntry}
+                {:else if boundEntry && fd.workflowInterface}
                   <InterfaceTag
                     id={boundEntry.id}
                     typeText={boundEntry.dataType !== port.dataType
@@ -461,7 +461,9 @@
                       ? 'heroicons:lock-closed-solid'
                       : block.kind === 'wired'
                         ? 'heroicons:link-solid'
-                        : 'heroicons:tag-solid'}
+                        : fd.workflowInterface
+                          ? 'heroicons:tag-solid'
+                          : 'heroicons:lock-closed-solid'}
                   />
                 </IconButton>
                 {#if reasonShown}
@@ -470,7 +472,9 @@
                       ? messages().form.ports.lockedHint
                       : block.kind === 'wired'
                         ? messages().form.ports.wiredHint({ n: block.count })
-                        : messages().form.ports.publishedHint}
+                        : fd.workflowInterface
+                          ? messages().form.ports.publishedHint
+                          : messages().form.ports.publishedHintNoInterface}
                   </span>
                 {/if}
               {:else}

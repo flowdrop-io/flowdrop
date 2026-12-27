@@ -105,6 +105,7 @@ export function createStoreCommandContext(
     getWorkflow: () => readWorkflow(),
     nodeTypes,
     typeMap: buildTypeMap(nodeTypes),
+    workflowInterface: fd.workflowInterface,
     dispatch,
     isLocked: () => fd.workflow.locked || (options?.agent === true && fd.readOnly),
     // The formats the host allows (the `workflowFormats` mount prop), not every registered one.

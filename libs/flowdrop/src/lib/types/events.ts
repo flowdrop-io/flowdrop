@@ -402,6 +402,18 @@ export interface FlowDropFeatures {
   testMode?: boolean;
 
   /**
+   * Offer the workflow interface (the public inputs and outputs). Turn this off
+   * for a backend that has none: no Interface tab in the workflow settings (and
+   * no tab bar when General is the only tab), no interface tags on the canvas,
+   * no publish entries on ports, no `interface_*` agent tools, and `interface`
+   * commands are refused. A workflow's `interface` data is kept and saved
+   * unchanged. Also read by `mountWorkflowEditor`.
+   *
+   * @default true
+   */
+  workflowInterface?: boolean;
+
+  /**
    * Offer a Run button in the canvas toolbar in Edit mode. It saves unsaved
    * changes, then starts the workflow through `host.onRun` or the
    * `workflows.run` endpoint and shows the run on the canvas. Drawn only for a
@@ -447,6 +459,7 @@ export const DEFAULT_FEATURES: Required<FlowDropFeatures> = {
   console: true,
   assistant: true,
   testMode: true,
+  workflowInterface: true,
   runButton: true,
   runsList: true,
   adminLinks: {}

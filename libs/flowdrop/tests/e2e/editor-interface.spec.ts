@@ -266,3 +266,23 @@ test.describe('Interface editor', () => {
     });
   });
 });
+
+test.describe('Host without a workflow interface', () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name === 'Mobile Chrome', 'Editor requires desktop-width viewport');
+  });
+
+  test('has no tags on the canvas and no tabs in the workflow settings', async ({ page }) => {
+    // The same workflow draws tags when the switch is left alone.
+    await gotoEditor(page, 'interface');
+    await expect(page.getByTestId('interface-tag').first()).toBeVisible();
+
+    await page.goto('/test/editor?workflow=interface&workflowInterface=0');
+    await expect(page.locator('.svelte-flow__node').first()).toBeVisible();
+    await page.getByTestId('navbar-workflow-button').click();
+    await expect(page.getByTestId('workflow-settings-meta')).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Interface' })).toHaveCount(0);
+    await expect(page.locator('.wf-settings__bar')).toHaveCount(0);
+    await expect(page.getByTestId('interface-tag')).toHaveCount(0);
+  });
+});

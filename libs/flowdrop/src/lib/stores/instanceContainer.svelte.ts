@@ -238,6 +238,17 @@ export interface FlowDropInstance {
    */
   provideReadOnly(read: () => boolean): () => void;
   /**
+   * Whether this editor offers the workflow interface
+   * (`features.workflowInterface`). True unless a mounted editor says otherwise.
+   * The canvas, the Console and the agent tools read it here.
+   */
+  readonly workflowInterface: boolean;
+  /**
+   * Provide {@link workflowInterface} for as long as the caller is mounted, as
+   * {@link provideReadOnly} does. Called by `App` and `mountWorkflowEditor`.
+   */
+  provideWorkflowInterface(read: () => boolean): () => void;
+  /**
    * How the mounted canvas measured a node (size and handle centres from its
    * top-left), registered by the editor while its canvas is mounted. Node
    * layout commands read it so they work from the geometry on screen; without
@@ -391,6 +402,7 @@ export function createFlowDropInstance(options: CreateInstanceOptions = {}): Flo
   // Providers, oldest first: the last one answers; withdrawing one restores the one before.
   let allowlistProviders = $state.raw<Array<() => readonly string[] | null>>([]);
   let readOnlyProviders = $state.raw<Array<() => boolean>>([]);
+  let workflowInterfaceProviders = $state.raw<Array<() => boolean>>([]);
 
   const cleanups: Array<() => void> = [
     () => historyBindings.cleanup(),
@@ -488,6 +500,15 @@ export function createFlowDropInstance(options: CreateInstanceOptions = {}): Flo
       readOnlyProviders = [...readOnlyProviders, read];
       return () => {
         readOnlyProviders = readOnlyProviders.filter((p) => p !== read);
+      };
+    },
+    get workflowInterface() {
+      return workflowInterfaceProviders.at(-1)?.() ?? true;
+    },
+    provideWorkflowInterface(read) {
+      workflowInterfaceProviders = [...workflowInterfaceProviders, read];
+      return () => {
+        workflowInterfaceProviders = workflowInterfaceProviders.filter((p) => p !== read);
       };
     },
     get measureNode() {

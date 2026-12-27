@@ -2175,7 +2175,9 @@
     const workflow = fd.workflow.current;
     const node = flowNodes.find((n) => n.id === target.nodeId);
     if (!workflow || !node || !canvasControllerRef) return false;
-    const entries = buildPortMenuEntries(workflow, target, portMenuActions, getMsgs().contextMenu);
+    const entries = buildPortMenuEntries(workflow, target, portMenuActions, getMsgs().contextMenu, {
+      workflowInterface: fd.workflowInterface
+    });
     if (busesDrawn && props.editorMode !== 'test') {
       const onBus = buildPortBusEntries(
         workflow,
@@ -2727,7 +2729,7 @@
               fitInset={props.fitInset}
               leftInset={() => toolboxRef?.clearance() ?? 0}
               tagReserve={() =>
-                fd.workflow.current
+                fd.workflow.current && fd.workflowInterface
                   ? interfaceTagReserve(fd.workflow.current)
                   : new Map<string, { left: number; right: number }>()}
               extraBounds={drawingBounds}
@@ -2781,26 +2783,28 @@
               {#if toolboxShown && tool === 'lanes'}
                 <LanePen ondone={finishLanes} say={(text) => laneLayer?.say(text)} />
               {/if}
-              <InterfaceTagLayer
-                workflow={fd.workflow.current}
-                editable={canvasEditable}
-                edit={tagEdit}
-                onedit={(value) => tagEdit && (tagEdit = { ...tagEdit, value })}
-                onsubmit={commitTagEdit}
-                oncancel={() => (tagEdit = null)}
-                onrename={(tag) =>
-                  interfaceMenuActions.rename({
-                    nodeId: tag.nodeId,
-                    direction: tag.direction,
-                    portId: tag.portId
-                  })}
-                onmenu={(tag, event) =>
-                  openPortMenuAt(
-                    { nodeId: tag.nodeId, direction: tag.direction, portId: tag.portId },
-                    event.clientX,
-                    event.clientY
-                  )}
-              />
+              {#if fd.workflowInterface}
+                <InterfaceTagLayer
+                  workflow={fd.workflow.current}
+                  editable={canvasEditable}
+                  edit={tagEdit}
+                  onedit={(value) => tagEdit && (tagEdit = { ...tagEdit, value })}
+                  onsubmit={commitTagEdit}
+                  oncancel={() => (tagEdit = null)}
+                  onrename={(tag) =>
+                    interfaceMenuActions.rename({
+                      nodeId: tag.nodeId,
+                      direction: tag.direction,
+                      portId: tag.portId
+                    })}
+                  onmenu={(tag, event) =>
+                    openPortMenuAt(
+                      { nodeId: tag.nodeId, direction: tag.direction, portId: tag.portId },
+                      event.clientX,
+                      event.clientY
+                    )}
+                />
+              {/if}
             {/if}
             <CanvasZoomControls
               nodeCount={flowNodes.length}

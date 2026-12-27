@@ -46,7 +46,8 @@ function blockText(
   workflow: Workflow,
   node: WorkflowNode,
   side: InterfaceSide,
-  port: NodePort
+  port: NodePort,
+  context: CommandContext
 ): string {
   switch (block.kind) {
     case 'locked':
@@ -54,6 +55,8 @@ function blockText(
     case 'wired':
       return `it has ${block.count} wire(s); disconnect them first`;
     case 'published': {
+      // Do not send the caller to `interface` commands that are switched off.
+      if (context.workflowInterface === false) return 'it is published on the workflow interface';
       const entry = entryAtPort(workflow, node.id, side, port.id);
       return `it is published on the interface${entry ? ` as '${entry.id}'` : ''}; remove or unbind that entry first`;
     }
@@ -182,7 +185,7 @@ export function executePortsExposure(
     if (block) {
       return fail(
         'INVALID_ARGUMENT',
-        `Cannot hide ${label}: ${blockText(block, workflow, node, side, port)}.`
+        `Cannot hide ${label}: ${blockText(block, workflow, node, side, port, context)}.`
       );
     }
   } else if (wasExposed) {

@@ -1168,6 +1168,54 @@ function buildBatchCommands(args: Args, viewEnabled: boolean): Command[] {
 export interface BuildDescriptorsOptions {
   /** Register the `view` tool. Default true. */
   view?: boolean;
+  /** Register the `interface_*` tools and `inspect`'s "interface". Default true. */
+  workflowInterface?: boolean;
+}
+
+/** The descriptors for a host without a workflow interface: nothing names one. */
+function withoutInterface(descriptors: ToolDescriptor[]): ToolDescriptor[] {
+  const isInterfaceVerb = (verb: unknown): boolean => String(verb).startsWith('interface_');
+  return descriptors
+    .filter((d) => !isInterfaceVerb(d.verb))
+    .map((d) => {
+      if (d.verb === 'inspect') {
+        const what = d.inputSchema.properties.what;
+        return {
+          ...d,
+          description: d.description.replace(' "interface" (entries, bindings),', ''),
+          inputSchema: {
+            ...d.inputSchema,
+            properties: {
+              ...d.inputSchema.properties,
+              what: { ...what, enum: what.enum?.filter((value) => value !== 'interface') }
+            }
+          }
+        };
+      }
+      if (d.verb === 'batch') {
+        const commands = d.inputSchema.properties.commands;
+        const items = commands.items!;
+        const type = items.properties!.type;
+        return {
+          ...d,
+          inputSchema: {
+            ...d.inputSchema,
+            properties: {
+              commands: {
+                ...commands,
+                items: {
+                  ...items,
+                  properties: {
+                    type: { ...type, enum: type.enum?.filter((verb) => !isInterfaceVerb(verb)) }
+                  }
+                }
+              }
+            }
+          }
+        };
+      }
+      return d;
+    });
 }
 
 /**
@@ -1224,7 +1272,8 @@ export function buildToolDescriptors(options: BuildDescriptorsOptions = {}): Too
     toCommands: (args) => buildBatchCommands(args, viewEnabled)
   };
 
-  return [...singles, ...composites, ...view, batch];
+  const all = [...singles, ...composites, ...view, batch];
+  return options.workflowInterface === false ? withoutInterface(all) : all;
 }
 
 // ============================================================================

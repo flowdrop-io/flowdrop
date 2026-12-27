@@ -30,6 +30,7 @@
   import Checkbox from '$lib/components/primitives/Checkbox.svelte';
   import Notice from '$lib/components/primitives/Notice.svelte';
   import { m } from '$lib/messages/index.js';
+  import { getInstance } from '$lib/stores/getInstance.svelte.js';
   import type {
     PlaygroundChatBinding,
     PlaygroundReplyPort,
@@ -68,6 +69,7 @@
   }
 
   let { workflow, onChange, onMoveTurns }: Props = $props();
+  const fd = getInstance();
   const readOnly = useFormReadOnly();
 
   const effective = $derived(playgroundBindingInEffect(workflow));
@@ -288,7 +290,11 @@
   {/if}
 
   {#if inputs.length === 0}
-    <p class="wf-playground__hint">{m().playgroundSettings.noInputs}</p>
+    <p class="wf-playground__hint">
+      {fd.workflowInterface
+        ? m().playgroundSettings.noInputs
+        : m().playgroundSettings.noInputsNoInterface}
+    </p>
   {/if}
 
   <label class="wf-playground__field">

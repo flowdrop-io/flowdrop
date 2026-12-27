@@ -356,7 +356,9 @@
     // Check if we're at verb position (no space in input yet)
     if (!value.includes(' ')) {
       const prefix = value.toLowerCase();
-      return COMMAND_VERBS.filter((v) => v.startsWith(prefix)).map((v) => ({
+      return COMMAND_VERBS.filter(
+        (v) => v.startsWith(prefix) && (v !== 'interface' || fd.workflowInterface)
+      ).map((v) => ({
         value: v,
         label: v
       }));
@@ -377,7 +379,8 @@
     if (!match) return null;
     const verb = match[1].toLowerCase();
     const partial = match[2];
-    const options = SUBCOMMAND_MAP[verb];
+    const options =
+      verb === 'interface' && !fd.workflowInterface ? undefined : SUBCOMMAND_MAP[verb];
     if (!options) return null;
     // Only suggest if the partial has no further spaces (still on sub-command)
     if (partial.includes(' ')) return null;

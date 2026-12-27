@@ -33,6 +33,7 @@
                            port (type mismatch tag), and an output `message`; the
                            Calculator's `result` output is left unpublished so the
                            expose flow can be driven from it
+    - ?workflowInterface=0 -> a host without a workflow interface (`features.workflowInterface`)
     - ?workflow=doctor   -> three nodes the stubbed Doctor (tests/e2e/helpers/doctor-stub.ts)
                            finds a problem on each: an unknown config key, a missing
                            required key and a node whose type is not installed
@@ -121,16 +122,17 @@
   );
 
   // --- Query param for the Runs list's admin links (?adminLinks=1) ---
-  let features = $derived(
-    $page.url.searchParams.get('adminLinks')
+  let features = $derived({
+    ...($page.url.searchParams.get('adminLinks')
       ? {
           adminLinks: {
             runs: '/admin/flowdrop/pipelines?workflow={workflowId}',
             run: '/admin/flowdrop/pipelines/{pipelineId}'
           }
         }
-      : undefined
-  );
+      : {}),
+    ...($page.url.searchParams.get('workflowInterface') === '0' ? { workflowInterface: false } : {})
+  });
 
   // --- Query param for editor mode (?mode=readonly|locked) ---
   let editorMode = $derived(

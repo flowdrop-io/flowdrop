@@ -1413,6 +1413,8 @@ export async function mountWorkflowEditor(
      * @default true
      */
     builtinEditors?: boolean;
+    /** Feature switches this mount honours — see {@link FlowDropFeatures.workflowInterface}. */
+    features?: Pick<FlowDropFeatures, 'workflowInterface'>;
     /** Customise the canvas context menu — see {@link FlowDropMountOptions.contextMenu}. */
     contextMenu?: ContextMenuOptions;
     /** Show the canvas toolbox — see {@link FlowDropMountOptions.showToolbox}. @default true */
@@ -1441,7 +1443,8 @@ export async function mountWorkflowEditor(
     contextMenu,
     showToolbox,
     lock,
-    onLockAction
+    onLockAction,
+    features
   } = options;
 
   // Per-instance state container (see mountFlowDropApp)
@@ -1465,6 +1468,10 @@ export async function mountWorkflowEditor(
   // A lock does not stop `initialize`, so the order of the two does not matter.
   if (lock !== undefined) fd.lock.set(lock);
   const unsubscribeLockAction = onLockAction ? fd.lock.onAction((id) => onLockAction(id)) : null;
+
+  const withdrawWorkflowInterface = fd.provideWorkflowInterface(
+    () => features?.workflowInterface !== false
+  );
 
   // Create the Svelte component
   const svelteApp = mount(WorkflowEditor, {
@@ -1491,6 +1498,7 @@ export async function mountWorkflowEditor(
       destroyed = true;
       for (const cancel of [...pendingRuns]) cancel();
       unsubscribeLockAction?.();
+      withdrawWorkflowInterface();
       releaseInstance(fd, isDefault);
       unmount(svelteApp);
       releaseLock(fd, isDefault);

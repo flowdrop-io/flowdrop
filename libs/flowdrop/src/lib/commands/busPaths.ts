@@ -23,7 +23,7 @@ export function layoutGraphOf(workflow: Workflow, context: CommandContext): Layo
     visualType: context.visualType,
     showDescriptions: context.showDescriptions,
     // Interface tags sit beside their ports: cards keep clear of them like of the card itself.
-    tagReserve: interfaceTagReserve(workflow),
+    tagReserve: context.workflowInterface === false ? undefined : interfaceTagReserve(workflow),
     onBus: (edge) => !!edgeBus(edge, buses)
   });
   const bus = [...buses.values()].flatMap(({ path }) =>

@@ -367,7 +367,7 @@
       <Handle
         type="target"
         position={Position.Left}
-        title={interfaceBoundTooltip(boundEntry)}
+        title={fd.workflowInterface ? interfaceBoundTooltip(boundEntry) : undefined}
         style="--fd-handle-fill: {getPortColorToken(
           checker,
           port
@@ -402,7 +402,7 @@
         position={Position.Right}
         id={`${props.id}-output-${port.id}`}
         class={wired.has(`${props.id}-output-${port.id}`) ? undefined : 'fd-handle--open'}
-        title={interfaceBoundTooltip(boundEntry)}
+        title={fd.workflowInterface ? interfaceBoundTooltip(boundEntry) : undefined}
         style="--fd-handle-fill: {getPortColorToken(
           checker,
           port

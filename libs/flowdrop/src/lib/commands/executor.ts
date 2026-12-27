@@ -1461,16 +1461,23 @@ export const COMMAND_HELP: Array<{
   }
 ];
 
-function executeHelp(command: Extract<Command, { type: 'help' }>): CommandResult {
+function executeHelp(
+  command: Extract<Command, { type: 'help' }>,
+  context: CommandContext
+): CommandResult {
   let commands: HelpResultData['commands'];
+  const rows =
+    context.workflowInterface === false
+      ? COMMAND_HELP.filter((h) => h.name !== 'interface')
+      : COMMAND_HELP;
 
   if (command.command) {
-    commands = COMMAND_HELP.filter((h) => h.name === command.command);
+    commands = rows.filter((h) => h.name === command.command);
     if (commands.length === 0) {
-      commands = COMMAND_HELP; // Unknown command name — show all
+      commands = rows; // Unknown command name — show all
     }
   } else {
-    commands = COMMAND_HELP;
+    commands = rows;
   }
 
   const resultData: HelpResultData = { commands };
@@ -1885,7 +1892,8 @@ function executeAutoLayout(
     }
   }
 
-  const tagReserve = isVertical ? undefined : interfaceTagReserve(workflow);
+  const tagReserve =
+    isVertical || context.workflowInterface === false ? undefined : interfaceTagReserve(workflow);
   const buses = readBuses(workflow).size;
   const positions = computeAutoLayout(
     flow,
@@ -2336,6 +2344,14 @@ function executeCanvasResetView(context: CommandContext): CommandResult {
  * Execute a parsed command against a workflow context.
  */
 export function executeCommand(command: Command, context: CommandContext): CommandResult {
+  if (context.workflowInterface === false && command.type.startsWith('interface_')) {
+    return {
+      ok: false,
+      code: 'UNKNOWN_COMMAND',
+      error:
+        'This editor has no workflow interface, so `interface` commands are not available. Nothing was changed.'
+    };
+  }
   // A locked editor refuses every change; say so instead of failing silently.
   if (context.isLocked?.() && isDocumentChange(command)) {
     return {
@@ -2374,7 +2390,7 @@ export function executeCommand(command: Command, context: CommandContext): Comma
     case 'search_types':
       return executeSearchTypes(command, context);
     case 'help':
-      return executeHelp(command);
+      return executeHelp(command, context);
     case 'undo':
       return executeUndo(context);
     case 'redo':

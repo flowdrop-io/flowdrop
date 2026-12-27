@@ -209,7 +209,9 @@
   ): void {
     clearTimeout(tipTimer);
     const anchor = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    const bound = boundHandles.get(buildHandleId(id, direction, port.id));
+    const bound = fd.workflowInterface
+      ? boundHandles.get(buildHandleId(id, direction, port.id))
+      : undefined;
     const typeName = getDataTypeConfig(checker, port.dataType)?.name ?? port.dataType;
     const body =
       port.description ||

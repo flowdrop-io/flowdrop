@@ -327,7 +327,10 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
   };
 
   const onUIAction: ((action: UIAction) => boolean | void) | undefined = options.onUIAction;
-  const descriptors = buildToolDescriptors({ view: Boolean(onUIAction) });
+  const descriptors = buildToolDescriptors({
+    view: Boolean(onUIAction),
+    workflowInterface: instance.workflowInterface
+  });
   const hostTools = [
     ...buildHostToolDescriptors(hooks),
     ...(options.editorModeTools === false ? [] : EDITOR_MODE_TOOLS)

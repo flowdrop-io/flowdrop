@@ -5,6 +5,9 @@
   same underline Tabs primitive as Nodes | AI Assistant, and one body per tab with
   the same padding on all three.
 
+  A host without a workflow interface passes no `interfaceBody`; with General
+  alone there is no tab bar.
+
   All bodies stay mounted (toggled via `display`), so a half-edited field or a
   scroll position survives a trip to another tab.
 
@@ -27,7 +30,7 @@
   import { portal } from '$lib/utils/portal.js';
 
   interface Props {
-    /** Selected tab. A `playground` pick without a `playground` body falls back to General. */
+    /** Selected tab. A pick without its body falls back to General. */
     tab: WorkflowSettingsTab;
     onTabChange: (tab: WorkflowSettingsTab) => void;
     /** The workflow's id, shown with a copy button. */
@@ -37,7 +40,8 @@
     /** Adds the close control to the header. */
     onClose?: () => void;
     general: Snippet;
-    interfaceBody: Snippet;
+    /** Absent when the host has no workflow interface. */
+    interfaceBody?: Snippet;
     /** Present only while the workflow carries Playground settings. */
     playground?: Snippet;
   }
@@ -59,14 +63,17 @@
   const idBase = `flowdrop-wf-settings-${uid}`;
 
   const active = $derived<WorkflowSettingsTab>(
-    tab === 'playground' && !playground ? 'settings' : tab
+    (tab === 'playground' && !playground) || (tab === 'interface' && !interfaceBody)
+      ? 'settings'
+      : tab
   );
 
   const tabs = $derived([
     { value: 'settings', label: nav.workflowSettingsGeneralTab },
-    { value: 'interface', label: nav.workflowSettingsInterfaceTab },
+    ...(interfaceBody ? [{ value: 'interface', label: nav.workflowSettingsInterfaceTab }] : []),
     ...(playground ? [{ value: 'playground', label: nav.workflowSettingsPlaygroundTab }] : [])
   ]);
+  const tabbed = $derived(tabs.length > 1);
 
   /** Popped out into a wide centred dialog (the rail then shows a placeholder), as the node inspector can. */
   let expanded = $state(false);
@@ -94,9 +101,9 @@
 {#snippet body(value: WorkflowSettingsTab, content: Snippet)}
   <div
     class="wf-settings__panel"
-    role="tabpanel"
+    role={tabbed ? 'tabpanel' : undefined}
     id={tabPanelId(idBase, value)}
-    aria-labelledby={tabId(idBase, value)}
+    aria-labelledby={tabbed ? tabId(idBase, value) : undefined}
     style:display={active === value ? 'block' : 'none'}
   >
     {@render content()}
@@ -110,7 +117,7 @@
       class="wf-settings__header"
       title={nav.workflowButton}
       titleId="{idBase}-title"
-      borderless
+      borderless={tabbed}
     >
       {#snippet actions()}
         {#if popped}
@@ -137,15 +144,17 @@
         {/if}
       {/snippet}
     </PanelHeader>
-    <div class="wf-settings__bar">
-      <Tabs
-        {idBase}
-        ariaLabel={nav.workflowSettingsPanelTitle}
-        {tabs}
-        value={active}
-        onchange={(v) => onTabChange(v as WorkflowSettingsTab)}
-      />
-    </div>
+    {#if tabbed}
+      <div class="wf-settings__bar">
+        <Tabs
+          {idBase}
+          ariaLabel={nav.workflowSettingsPanelTitle}
+          {tabs}
+          value={active}
+          onchange={(v) => onTabChange(v as WorkflowSettingsTab)}
+        />
+      </div>
+    {/if}
 
     <div class="wf-settings__scroll">
       {#snippet generalBody()}
@@ -168,7 +177,9 @@
         {@render general()}
       {/snippet}
       {@render body('settings', generalBody)}
-      {@render body('interface', interfaceBody)}
+      {#if interfaceBody}
+        {@render body('interface', interfaceBody)}
+      {/if}
       {#if playground}
         {@render body('playground', playground)}
       {/if}

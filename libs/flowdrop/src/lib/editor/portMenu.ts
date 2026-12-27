@@ -27,12 +27,14 @@ type ContextMenuMessages = typeof defaultMessages.contextMenu;
 /**
  * Entries for a port: "Connect to…" (not on a hidden port or a trigger's
  * event input), a separator, then the interface entries when it has any.
+ * `workflowInterface: false` (the host has none) leaves those out.
  */
 export function buildPortMenuEntries(
   workflow: Workflow,
   target: PortTarget,
   actions: PortMenuActions,
-  messages: ContextMenuMessages = defaultMessages.contextMenu
+  messages: ContextMenuMessages = defaultMessages.contextMenu,
+  options: { workflowInterface?: boolean } = {}
 ): ContextMenuEntry[] {
   const connect: ContextMenuEntry[] = canConnectFrom(workflow, target)
     ? [
@@ -44,7 +46,10 @@ export function buildPortMenuEntries(
         }
       ]
     : [];
-  const iface = buildPortInterfaceEntries(workflow, target, actions, messages);
+  const iface =
+    options.workflowInterface === false
+      ? []
+      : buildPortInterfaceEntries(workflow, target, actions, messages);
   return [
     ...connect,
     ...(connect.length > 0 && iface.length > 0
