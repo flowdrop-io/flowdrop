@@ -207,7 +207,7 @@
         style="--_icon-color: {nodeColor}"
         data-fd-glyph
       >
-        <Icon icon={nodeIcon} class="flowdrop-simple-node__icon" />
+        <Icon replaceable icon={nodeIcon} class="flowdrop-simple-node__icon" />
       </div>
       <!-- Node Icon (circle dot) — visibility controlled by --fd-node-circle-display -->
       <span

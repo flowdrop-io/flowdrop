@@ -286,7 +286,7 @@
     onmouseleave={hideTip}
   >
     <div class="flowdrop-workflow-node__tile" data-fd-glyph>
-      <Icon {icon} class="flowdrop-workflow-node__icon" />
+      <Icon replaceable {icon} class="flowdrop-workflow-node__icon" />
     </div>
     <h3 class="flowdrop-workflow-node__title" bind:this={titleEl} data-fd-title>{title}</h3>
     <span class="flowdrop-workflow-node__kind">{kindLine}</span>

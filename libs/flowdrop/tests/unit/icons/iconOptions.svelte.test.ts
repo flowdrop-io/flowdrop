@@ -1,5 +1,5 @@
 import { flushSync, mount, unmount } from 'svelte';
-import { _api } from '@iconify/svelte';
+import { _api, addCollection } from '@iconify/svelte';
 import Icon from '$lib/icons/Icon.svelte';
 import { registerIcons, setIconFetching } from '$lib/icons/registry.svelte.js';
 
@@ -7,7 +7,7 @@ import { registerIcons, setIconFetching } from '$lib/icons/registry.svelte.js';
 const requests: string[] = [];
 const mounted: Array<() => void> = [];
 
-function show(props: { icon: string; class?: string }): HTMLElement {
+function show(props: { icon: string; class?: string; replaceable?: boolean }): HTMLElement {
   const target = document.createElement('div');
   const component = mount(Icon, { target, props });
   mounted.push(() => unmount(component));
@@ -21,6 +21,8 @@ async function settle(): Promise<void> {
   flushSync();
 }
 
+const isPlaceholder = (target: HTMLElement) =>
+  target.querySelector('svg.fd-icon-placeholder') !== null;
 const requested = (name: string) => requests.some((url) => url.includes(name));
 
 beforeEach(() => {
@@ -57,9 +59,9 @@ describe('icon fetching', () => {
     const bundled = show({ icon: 'mdi:cog' });
     await settle();
     expect(requests).toEqual([]);
-    expect(unknown.querySelector('svg')).toBeNull();
-    expect(otherSet.querySelector('svg')).toBeNull();
-    expect(bundled.querySelector('svg')).not.toBeNull();
+    for (const target of [unknown, otherSet]) expect(isPlaceholder(target)).toBe(true);
+    expect(isPlaceholder(bundled)).toBe(false);
+    expect(bundled.querySelector('svg path')).not.toBeNull();
   });
 
   it('switched on again, loads what was held back', async () => {
@@ -81,11 +83,12 @@ describe('registerIcons', () => {
   it('shows registered icons without a request, also ones already on the page', async () => {
     setIconFetching(false);
     const earlier = show({ icon: 'acme:logo' });
-    expect(earlier.querySelector('svg')).toBeNull();
+    expect(isPlaceholder(earlier)).toBe(true);
 
     registerIcons({ prefix: 'acme', width: 24, height: 24, icons: { logo: { body } } });
     flushSync();
     await settle();
+    expect(isPlaceholder(earlier)).toBe(false);
     expect(earlier.querySelector('svg path')).not.toBeNull();
     expect(show({ icon: 'acme:logo' }).querySelector('svg path')).not.toBeNull();
     expect(requests).toEqual([]);
@@ -107,5 +110,50 @@ describe('registerIcons', () => {
     for (const icon of ['one:a', 'two:b', 'two:c']) {
       expect(show({ icon }).querySelector('svg')).not.toBeNull();
     }
+  });
+});
+
+describe('an icon with the name of one the library has', () => {
+  const body = '<path d="M1 1h2v2H1z"/>';
+  const isHosts = (target: HTMLElement) =>
+    target.querySelector('path')?.getAttribute('d') === 'M1 1h2v2H1z';
+
+  it('replaces it in host data only, never in a control of ours', () => {
+    const control = show({ icon: 'mdi:check' });
+    const node = show({ icon: 'mdi:check', replaceable: true });
+    expect(isHosts(node)).toBe(false);
+
+    registerIcons({ prefix: 'mdi', width: 24, height: 24, icons: { check: { body } } });
+    flushSync();
+    expect(isHosts(node)).toBe(true);
+    expect(isHosts(control)).toBe(false);
+    expect(isHosts(show({ icon: 'mdi:check' }))).toBe(false);
+    expect(isHosts(show({ icon: 'mdi:check', replaceable: true }))).toBe(true);
+  });
+
+  it('does so too when the host put it in a shared Iconify itself', () => {
+    addCollection({ prefix: 'mdi', width: 24, height: 24, icons: { close: { body } } });
+    expect(isHosts(show({ icon: 'mdi:close' }))).toBe(false);
+    expect(isHosts(show({ icon: 'mdi:close', replaceable: true }))).toBe(true);
+  });
+});
+
+describe('the placeholder', () => {
+  it('shows once the API has no answer, and names the icon', async () => {
+    const target = show({ icon: 'nowhere:to-be-found', class: 'mine' });
+    expect(target.querySelector('svg')).toBeNull();
+    await vi.waitFor(() => {
+      flushSync();
+      expect(isPlaceholder(target)).toBe(true);
+    });
+    const svg = target.querySelector('svg.mine')!;
+    expect(svg.getAttribute('data-icon-missing')).toBe('nowhere:to-be-found');
+    expect(svg.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('shows for a text that is no icon name', async () => {
+    const target = show({ icon: 'not an icon' });
+    await settle();
+    expect(isPlaceholder(target)).toBe(true);
   });
 });

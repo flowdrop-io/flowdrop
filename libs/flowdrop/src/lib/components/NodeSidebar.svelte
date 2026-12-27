@@ -306,7 +306,10 @@
                         nodeType.category
                       )}"
                     >
-                      <Icon icon={getNodeIcon(fd.categories, nodeType.icon, nodeType.category)} />
+                      <Icon
+                        replaceable
+                        icon={getNodeIcon(fd.categories, nodeType.icon, nodeType.category)}
+                      />
                     </span>
 
                     <!-- Node Type Info - Icon and Title only -->
@@ -382,7 +385,7 @@
                       class="flowdrop-node-icon"
                       style="--_icon-color: {getCategoryColorToken(fd.categories, category)}"
                     >
-                      <Icon icon={getCategoryIcon(fd.categories, category)} />
+                      <Icon replaceable icon={getCategoryIcon(fd.categories, category)} />
                     </span>
                     <span class="flowdrop-sidebar__category-name"
                       >{getCategoryDisplayName(category)}</span
@@ -421,6 +424,7 @@
                               )}"
                             >
                               <Icon
+                                replaceable
                                 icon={getNodeIcon(fd.categories, nodeType.icon, nodeType.category)}
                               />
                             </span>

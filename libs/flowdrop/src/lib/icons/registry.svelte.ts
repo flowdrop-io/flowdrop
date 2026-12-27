@@ -1,16 +1,23 @@
 /**
- * The library's icons: registers the bundled data and holds the two host options.
+ * Where an icon's drawing comes from, and the two host options.
  *
- * The package declares no side effects for its scripts, so a bundler drops a module of
- * which nothing is used. Every user of an icon therefore has to use a binding of this
- * module (Icon.svelte does), which keeps the registration below with it.
+ * The library's own drawings stay in this module. They are not put into Iconify's store,
+ * which a host on the same page may share: so neither side can overwrite the other,
+ * whichever loads first.
  */
 
-import { addCollection, iconLoaded } from '@iconify/svelte';
+import { addCollection, getIcon } from '@iconify/svelte';
 import { bundledIcons } from './bundledIcons.js';
-import type { IconCollection } from './types.js';
+import type { IconCollection, IconData } from './types.js';
 
-for (const collection of bundledIcons) addCollection(collection);
+const library = new Map<string, IconData>(
+  bundledIcons.flatMap(({ prefix, icons, width, height }) =>
+    Object.entries(icons).map(([name, icon]): [string, IconData] => [
+      `${prefix}:${name}`,
+      { width, height, ...icon }
+    ])
+  )
+);
 
 let fetching = $state(true);
 let revision = $state(0);
@@ -19,6 +26,10 @@ let registrations = 0;
 /**
  * Add icons, so that node types and other settings can name them without a request to the
  * Iconify API. Takes one collection in Iconify's JSON format, or several.
+ *
+ * An icon with the name of one the library has replaces it for node types, categories and
+ * message tags. FlowDrop's own controls keep their drawing: a check mark stays a check mark.
+ * Give an icon a prefix of your own to use it anywhere.
  *
  * Applies to the whole page, not to one editor, and may be called before or after mounting.
  */
@@ -31,8 +42,9 @@ export function registerIcons(collections: IconCollection | IconCollection[]): v
 }
 
 /**
- * Say whether icons that are neither bundled nor registered are fetched from the Iconify API.
- * On by default. Switched off, such an icon stays empty and nothing is requested.
+ * Say whether icons that are neither the library's nor registered are fetched from the
+ * Iconify API. On by default. Switched off, a placeholder stands in for such an icon and
+ * nothing is requested.
  *
  * Applies to the whole page, not to one editor. It covers the icons FlowDrop shows, not a
  * host's own use of Iconify.
@@ -41,15 +53,19 @@ export function setIconFetching(enabled: boolean): void {
   fetching = enabled;
 }
 
-/**
- * Whether an icon may be handed to Iconify, which fetches what it does not have. Deciding it
- * here, and not inside Iconify, leaves no name marked as missing: it loads once allowed.
- */
-export function canShowIcon(icon: string): boolean {
-  return fetching || iconLoaded(icon);
+export function iconFetching(): boolean {
+  return fetching;
 }
 
-/** Changes when icons are registered, so that shown icons look again. */
-export function iconRevision(): number {
-  return revision;
+/**
+ * The drawing for a name, or undefined when it is not on the page yet.
+ *
+ * @param replaceable - the name is the host's to give, so a registered icon goes before the
+ *   library's. Otherwise the library's own goes first.
+ */
+export function findIcon(name: string, replaceable = false): IconData | undefined {
+  // Read so that registering draws the icons on the page again.
+  void revision;
+  const registered = () => getIcon(name) ?? undefined;
+  return replaceable ? (registered() ?? library.get(name)) : (library.get(name) ?? registered());
 }

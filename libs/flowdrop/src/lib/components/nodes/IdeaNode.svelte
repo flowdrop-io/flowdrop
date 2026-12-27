@@ -185,7 +185,7 @@
       class:flowdrop-idea-node__header--problem={problem?.severity != null}
     >
       <div class="flowdrop-idea-node__icon-wrapper">
-        <Icon icon={ideaIcon} class="flowdrop-idea-node__icon" />
+        <Icon replaceable icon={ideaIcon} class="flowdrop-idea-node__icon" />
       </div>
       <h3 class="flowdrop-idea-node__title">{displayTitle}</h3>
       <NodeProblemMark />

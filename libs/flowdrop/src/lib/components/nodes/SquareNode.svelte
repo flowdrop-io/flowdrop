@@ -204,7 +204,7 @@
         style="--_icon-color: {squareColor}"
         data-fd-glyph
       >
-        <Icon icon={squareIcon} class="flowdrop-square-node__icon" />
+        <Icon replaceable icon={squareIcon} class="flowdrop-square-node__icon" />
       </div>
       <!-- Circle dot — visibility controlled by --fd-node-circle-display -->
       <span

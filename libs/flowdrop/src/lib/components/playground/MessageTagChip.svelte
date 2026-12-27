@@ -31,7 +31,7 @@
   aria-label={tag.type ? `${tag.type}: ${tag.label}` : undefined}
 >
   {#if tag.icon}
-    <Icon icon={tag.icon} class="message-tag-chip__icon" aria-hidden="true" />
+    <Icon replaceable icon={tag.icon} class="message-tag-chip__icon" aria-hidden="true" />
   {/if}
   <span class="message-tag-chip__label">{tag.label}</span>
 </span>

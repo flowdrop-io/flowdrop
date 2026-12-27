@@ -36,6 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its own icons with `registerIcons()` (collections in Iconify's JSON format) and switch fetching off with
   `setIconFetching(false)`; both apply to the whole page. Fetching stays on for other icons unless switched off.
   (flowdrop_ui #3617761)
+- **A registered icon with the name of one of the library's replaces it for node types, categories and message tags,**
+  whichever loads first. FlowDrop's own controls keep their icons, so a check mark cannot become something else.
+  (flowdrop_ui #3617761)
+- **An icon that is not available shows a placeholder,** a dashed tile with a dot, where it was blank. The browser's
+  console names the icon. (flowdrop_ui #3617761)
 
 ### Changed
 

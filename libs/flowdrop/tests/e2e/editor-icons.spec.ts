@@ -9,9 +9,7 @@ import { bundledIcons } from '../../src/lib/icons/bundledIcons';
 import { gotoEditor } from './helpers/editor-helpers';
 
 const bundled = new Set(
-  bundledIcons.flatMap(({ prefix, icons, aliases }) =>
-    [...Object.keys(icons), ...Object.keys(aliases ?? {})].map((name) => `${prefix}:${name}`)
-  )
+  bundledIcons.flatMap(({ prefix, icons }) => Object.keys(icons).map((name) => `${prefix}:${name}`))
 );
 
 test.describe('Editor icons with the Iconify API blocked', () => {
@@ -39,6 +37,11 @@ test.describe('Editor icons with the Iconify API blocked', () => {
     // The test page's own data names this one and the library does not, so it is fetched
     // like any host's icon.
     expect([...new Set(requested)]).toEqual(['mdi:text-box-check']);
+
+    // It cannot be had, so a placeholder stands in.
+    await expect(page.locator('[data-icon-missing="mdi:text-box-check"]').first()).toBeVisible({
+      timeout: 15_000
+    });
 
     // A blank icon draws no element, so an icon-only button would be left empty.
     const emptyButtons = await page

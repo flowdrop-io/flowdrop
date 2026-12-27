@@ -389,7 +389,7 @@
         style="--_icon-color: {terminalColor}"
         data-fd-glyph
       >
-        <Icon icon={terminalIcon} class="flowdrop-terminal-node__icon" />
+        <Icon replaceable icon={terminalIcon} class="flowdrop-terminal-node__icon" />
       </div>
     </div>
 

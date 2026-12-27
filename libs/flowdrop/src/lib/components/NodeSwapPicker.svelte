@@ -163,7 +163,7 @@
                 class="swap-picker__category-icon"
                 style="--_icon-color: {getCategoryColorToken(fd.categories, category)}"
               >
-                <Icon icon={getCategoryIcon(fd.categories, category)} />
+                <Icon replaceable icon={getCategoryIcon(fd.categories, category)} />
               </span>
               <span class="swap-picker__category-name">
                 {fd.categories.getLabel(category)}
@@ -183,7 +183,10 @@
                     class="swap-picker__item-icon"
                     style="--_icon-color: {getCategoryColorToken(fd.categories, nodeType.category)}"
                   >
-                    <Icon icon={getNodeIcon(fd.categories, nodeType.icon, nodeType.category)} />
+                    <Icon
+                      replaceable
+                      icon={getNodeIcon(fd.categories, nodeType.icon, nodeType.category)}
+                    />
                   </span>
                   <div class="swap-picker__item-info">
                     <span class="swap-picker__item-name">{nodeType.name}</span>

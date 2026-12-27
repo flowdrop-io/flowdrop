@@ -185,6 +185,7 @@
           )}"
         >
           <Icon
+            replaceable
             icon={getNodeIcon(
               fd.categories,
               localState.newMetadata.icon,
