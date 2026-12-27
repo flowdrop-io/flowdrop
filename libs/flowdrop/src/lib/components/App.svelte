@@ -2518,7 +2518,7 @@
         title={breadcrumbTitle}
         titleLevel={navbarTitleLevel}
         primaryActions={navbarActions.length > 0 ? navbarActions : defaultPrimaryActions}
-        hostActions={navbarActions.length > 0}
+        ownActions={navbarActions.length === 0}
         {showStatus}
         {showSettings}
         {branding}

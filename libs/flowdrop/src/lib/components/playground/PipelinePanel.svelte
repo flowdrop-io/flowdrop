@@ -165,7 +165,7 @@
             onclick={() => selectViewMode(view.key)}
             title={view.label}
           >
-            <Icon icon={view.icon} />
+            <Icon icon={view.icon} replaceable />
           </button>
         {/each}
       </div>

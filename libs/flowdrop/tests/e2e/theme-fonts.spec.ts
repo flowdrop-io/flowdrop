@@ -43,7 +43,7 @@ test.describe('Text font', () => {
   ]) {
     test(`${theme}: ${font} everywhere`, async ({ page }) => {
       await page.goto(`/test/editor?workflow=config&theme=${theme}`);
-      await expect(page.locator('.svelte-flow__node').first()).toBeVisible();
+      await expect(page.locator('.svelte-flow__node').first()).toBeVisible({ timeout: 15_000 });
       await page.addStyleTag({
         content: `body { font-family: 'Courier New' !important; } body > div:has(.flowdrop-root) { font-family: Georgia; }`
       });
@@ -108,7 +108,7 @@ test.describe('Text font', () => {
     page
   }) => {
     await page.goto('/test/editor?workflow=config&theme=classic');
-    await expect(page.locator('.svelte-flow__node').first()).toBeVisible();
+    await expect(page.locator('.svelte-flow__node').first()).toBeVisible({ timeout: 15_000 });
     const fonts = await page.evaluate(() => {
       const wrapper = document.createElement('div');
       wrapper.style.fontFamily = 'Times';

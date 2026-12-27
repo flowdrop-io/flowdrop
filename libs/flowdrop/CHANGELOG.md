@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.22.0] - 2026-12-27
 
-**Upgrading (hosts).** Nothing has to change. A host whose Save is not the first navbar action should give it
-`role: 'save'`.
+**Upgrading (hosts).** Nothing has to change in code. A host whose Save is not the first navbar action should give it
+`role: 'save'`. A host or skin that sets `--fd-font-sans` without a skin `font` should read the note on the text font under
+Fixed.
 
 ### Added
 
@@ -37,8 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `setIconFetching(false)`; both apply to the whole page. Fetching stays on for other icons unless switched off.
   (flowdrop_ui #3617761)
 - **A registered icon with the name of one of the library's replaces it wherever the host or backend names the icon:**
-  node types, categories, message tags, the host's own navbar actions, breadcrumbs and external edit links, whichever loads
-  first. FlowDrop's own controls keep their icons, so a check mark cannot become something else.
+  node types, categories, message tags, the host's own navbar actions, breadcrumbs, external edit links and pipeline
+  views, whichever loads first. FlowDrop's own controls keep their icons, so a check mark cannot become something else.
   (flowdrop_ui #3617761)
 - **An icon that is not available shows a placeholder,** a dashed tile with a dot, where it was blank. The browser's
   console names the icon. (flowdrop_ui #3617761)
@@ -62,9 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The editor has one text font, in every theme.** Dialogs, panel titles, tabs, menus and form fields named a font of
   their own, so with a theme that names none (Classic, Minimal, Drafter) they differed from the rest of the editor. A
   component now names no text font: the theme does, or the page around the editor, and dialogs have the font of the
-  editor they were opened from. Components used without an editor have the system font, as before. A host that set
-  `--fd-font-sans` on `:root` to restyle those parts of the editor now sets `font-family` around the editor, or a skin's
-  `font`, and gets all of it.
+  editor they were opened from. Components used without an editor look as before. A host that set `--fd-font-sans`
+  on `:root`, or a skin that set `font-sans` in its `tokens`, changed only those parts of the editor and no longer does: set
+  `font-family` on the element around the editor, or `font` in the skin, and the whole editor has it.
 - **The default icons for "transform" and "logic" were blank:** `mdi:transform` and `mdi:git-branch` do not exist. They
   are now `mdi:swap-horizontal` and `mdi:source-branch`. (flowdrop_ui #3617761)
 - **The code, template and markdown editors no longer show a line across the text while they have the focus.** The frame

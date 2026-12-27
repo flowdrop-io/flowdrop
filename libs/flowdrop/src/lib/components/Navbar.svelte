@@ -42,8 +42,8 @@
   interface Props {
     /** Primary action buttons */
     primaryActions?: NavbarAction[];
-    /** The actions are the host's, not the library's own, so their icons are the host's to replace. */
-    hostActions?: boolean;
+    /** The actions are the library's own, so a host's registered icons do not replace theirs. */
+    ownActions?: boolean;
     /** Show connection status indicator */
     showStatus?: boolean;
     /** Page title */
@@ -93,7 +93,7 @@
 
   let {
     primaryActions = [],
-    hostActions = false,
+    ownActions = false,
     showStatus = true,
     title,
     titleLevel = 2,
@@ -265,7 +265,7 @@
   >
     {#if action.icon}
       <span class="flowdrop-navbar__action-icon">
-        <Icon icon={action.icon} replaceable={hostActions} class="w-4 h-4" />
+        <Icon icon={action.icon} replaceable={!ownActions} class="w-4 h-4" />
       </span>
     {/if}
     <span class="flowdrop-navbar__action-label">{action.label}</span>
@@ -288,7 +288,7 @@
     {#if icons && action.icon}
       <Icon
         icon={action.icon}
-        replaceable={hostActions}
+        replaceable={!ownActions}
         class="flowdrop-navbar__dropdown-icon"
         aria-hidden="true"
       />

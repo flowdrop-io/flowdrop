@@ -41,9 +41,15 @@ const HOST_SCOPE_CLASS = 'flowdrop-scope';
  * Without an editor nothing is set, and the overlay has the system font.
  */
 export function carryFont(from: Element | null | undefined, overlay: HTMLElement): void {
+  // Opened from an overlay, which is on <body> already: it has the font to pass on.
+  const parent = from?.parentElement?.closest<HTMLElement>(`.${PORTAL_CLASS}`);
   const editor =
     from?.closest(`[${SCOPE_ATTR}]`) ?? from?.closest('.flowdrop-workflow-editor') ?? null;
-  const font = editor?.parentElement ? getComputedStyle(editor.parentElement).fontFamily : '';
+  const font = parent
+    ? parent.style.getPropertyValue('--fd-portal-font')
+    : editor?.parentElement
+      ? getComputedStyle(editor.parentElement).fontFamily
+      : '';
   if (font) overlay.style.setProperty('--fd-portal-font', font);
 }
 

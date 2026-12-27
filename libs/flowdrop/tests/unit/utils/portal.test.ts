@@ -76,6 +76,22 @@ describe('portal font', () => {
     expect(mounted({ class: 'flowdrop-scope flowdrop-workflow-editor' })).toBe('Georgia');
   });
 
+  it('is passed on to an overlay opened from an overlay', () => {
+    const page = document.createElement('div');
+    page.style.fontFamily = 'Georgia';
+    page.innerHTML = '<div data-fd-scope="s4"><div><div></div></div></div>';
+    document.body.appendChild(page);
+    const outer = page.querySelector<HTMLElement>('[data-fd-scope] > div')!;
+    const inner = outer.querySelector<HTMLElement>('div')!;
+    const outerAction = portal(outer);
+    const innerAction = portal(inner);
+    expect(inner.parentElement).toBe(document.body);
+    expect(inner.style.getPropertyValue('--fd-portal-font')).toBe('Georgia');
+    innerAction.destroy();
+    outerAction.destroy();
+    page.remove();
+  });
+
   it('is left to the stylesheet without an editor', () => {
     expect(mounted({ class: 'flowdrop-scope' })).toBe('');
   });
