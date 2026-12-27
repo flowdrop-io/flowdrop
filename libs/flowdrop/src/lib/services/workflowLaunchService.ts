@@ -71,6 +71,9 @@ export interface LaunchOptions {
   origin?: 'editor';
 }
 
+/** The `error_code` of a launch refused for its inputs, when the status is 422 (MAN-15). */
+const INVALID_INPUTS_CODE = 'INVALID_INPUTS';
+
 class WorkflowLaunchService {
   /** True when this configuration exposes an explicit launch verb. */
   isSupported(config: EndpointConfig | null): boolean {
@@ -121,6 +124,7 @@ class WorkflowLaunchService {
       data?: { execution_id?: string; pipelineId?: string; status?: string; queued?: boolean };
       error?: string;
       message?: string;
+      error_code?: string;
       details?: LaunchInputError[];
     };
 
@@ -144,16 +148,21 @@ class WorkflowLaunchService {
 
     logger.warn(`Workflow launch refused for ${workflowId}:`, message);
 
-    // 422 carries per-error locators for a structurally invalid stored
-    // definition — a different problem from the caller passing bad inputs.
-    if (response.status === 422) {
-      return { status: 'invalid-workflow', message, errors: payload.details ?? [] };
-    }
+    // Refused inputs are 400, or 422 with the code `INVALID_INPUTS`. Any other 422
+    // is a structurally invalid stored definition, with per-error locators: a
+    // different problem from the caller passing bad inputs.
+    const inputsRefused =
+      response.status === 400 ||
+      (response.status === 422 && payload.error_code === INVALID_INPUTS_CODE);
 
-    if (response.status === 400) {
+    if (inputsRefused) {
       // Per-input details, when the backend names them, are the useful message.
       const detail = (payload.details ?? []).map((item) => item.message).filter(Boolean);
       return { status: 'invalid-input', message: detail.length > 0 ? detail.join(' ') : message };
+    }
+
+    if (response.status === 422) {
+      return { status: 'invalid-workflow', message, errors: payload.details ?? [] };
     }
 
     return { status: 'failed', message };

@@ -33,6 +33,16 @@ message }` shows a word such as "Deprecated" or "Beta" wherever the type is list
 - **A node type with `can.add: false` is not offered any more,** and `add_node` and `swap_node` answer `FORBIDDEN` for
   it, as its documentation already said. Before, the sidebar listed it and the server refused the save.
 
+### Changed
+
+- **The runs list and the launch answer are read in the shape of the FlowDrop specification too.** `data` may be the
+  array of runs (API-5, API-12) and a launch may answer `execution_id` (API-10). The shapes before, `data.pipelines`
+  and `pipelineId`, are read as before. A run is said to wait for a queue worker only when the server sends `queued`.
+  (#81)
+- **The OpenAPI file describes both shapes** of the runs list and of the launch answer, the older one marked as such,
+  and refused launch and turn inputs as 422 next to the older 400. It adds the launch's `Idempotency-Key` header
+  (API-11) and `error_code` on a refusal. (#81)
+
 ### Fixed
 
 - **The code, template and markdown editors no longer show a line across the text while they have the focus.** The frame
@@ -40,6 +50,10 @@ message }` shows a word such as "Deprecated" or "Beta" wherever the type is list
 - **A menu is no longer cut off by the list or panel it is in,** such as the menu of the last row of an array field. Menus
   and searchable selects are drawn above everything, also in a `<dialog>`, and open upwards when there is no room
   below. (#84)
+- **The Runs menu and the console `runs` command use the server's `pagination.has_more`** when it sends one. A full last
+  page no longer offers more runs. (#81)
+- **A launch refused for its inputs with 422 is not reported as a workflow with errors.** A 422 with the code
+  `INVALID_INPUTS` reads like the 400 for refused inputs and shows the server's message. (#81)
 
 ## [2.21.1] - 2026-12-27
 

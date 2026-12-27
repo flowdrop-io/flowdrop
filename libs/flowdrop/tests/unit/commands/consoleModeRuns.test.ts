@@ -196,6 +196,16 @@ describe('runs', () => {
     expect(result.ok && result.message).toContain('102');
   });
 
+  it('says more runs exist when the server says so, not by the page size', async () => {
+    const runs = Array.from({ length: 20 }, (_, i) => runRow(String(i + 1), 'completed'));
+    vi.mocked(runsService.listRuns).mockResolvedValue({ runs, hasMore: false });
+    const last = await run('runs', setup());
+    expect(last.ok && last.message).not.toContain('more runs exist');
+    vi.mocked(runsService.listRuns).mockResolvedValue({ runs: runs.slice(0, 3), hasMore: true });
+    const more = await run('runs', setup());
+    expect(more.ok && more.message).toContain('more runs exist');
+  });
+
   it('needs a saved workflow and a listing backend', async () => {
     expect(await run('runs', setup({ workflowId: null }))).toMatchObject({
       ok: false,

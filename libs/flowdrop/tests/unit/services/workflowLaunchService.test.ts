@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { WorkflowLaunchService } from '$lib/services/workflowLaunchService.js';
+import { describeLaunchResult } from '$lib/playground/commands/dispatch.js';
+import { defaultMessages } from '$lib/messages/defaults.js';
 import type { EndpointConfig } from '$lib/config/endpoints.js';
 
 const config = {
@@ -57,5 +59,53 @@ describe('WorkflowLaunchService: the launch answer', () => {
       runStatus: 'queued'
     });
     expect(result).not.toHaveProperty('queued', true);
+  });
+});
+
+describe('WorkflowLaunchService: a refused launch', () => {
+  async function refused(status: number, body: Record<string, unknown>) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ success: false, ...body }), {
+            status,
+            headers: { 'Content-Type': 'application/json' }
+          })
+      )
+    );
+    return new WorkflowLaunchService().launch(config, 'wf', {});
+  }
+
+  const message = 'Unknown input "topik". The workflow accepts: topic.';
+
+  it.each([400, 422])('reads %i INVALID_INPUTS as refused inputs', async (status) => {
+    const result = await refused(status, { error: message, error_code: 'INVALID_INPUTS' });
+    expect(result).toEqual({ status: 'invalid-input', message });
+    expect(describeLaunchResult(result, defaultMessages.playground.commands).message).toBe(
+      `Cannot start: ${message}`
+    );
+  });
+
+  it('reads a 400 without a code as refused inputs', async () => {
+    expect(await refused(400, { error: message })).toEqual({ status: 'invalid-input', message });
+  });
+
+  it.each([
+    ['VALIDATION_FAILED', 'VALIDATION_FAILED'],
+    ['an unknown code', 'SOMETHING_ELSE'],
+    ['no code', undefined]
+  ])('reads a 422 with %s as an invalid workflow', async (_name, code) => {
+    const details = [{ code: 'x', message: 'No start node', locator: 'nodes' }];
+    const result = await refused(422, {
+      error: 'Workflow validation failed',
+      error_code: code,
+      details
+    });
+    expect(result).toEqual({
+      status: 'invalid-workflow',
+      message: 'Workflow validation failed',
+      errors: details
+    });
   });
 });
