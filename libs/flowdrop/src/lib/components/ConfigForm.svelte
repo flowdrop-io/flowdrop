@@ -832,6 +832,7 @@
             <Icon
               icon={configEditOptions.externalEditLink.icon ??
                 'heroicons:arrow-top-right-on-square'}
+              replaceable={Boolean(configEditOptions.externalEditLink.icon)}
             />
             <span>{configEditOptions.externalEditLink.label ?? 'Use External Editor'}</span>
           </button>
@@ -869,6 +870,7 @@
             <Icon
               icon={configEditOptions.externalEditLink.icon ??
                 'heroicons:arrow-top-right-on-square'}
+              replaceable={Boolean(configEditOptions.externalEditLink.icon)}
             />
             <span>{configEditOptions.externalEditLink.label ?? 'External Editor'}</span>
           </button>
@@ -1008,6 +1010,7 @@
       >
         <Icon
           icon={configEditOptions.externalEditLink.icon ?? 'heroicons:arrow-top-right-on-square'}
+          replaceable={Boolean(configEditOptions.externalEditLink.icon)}
         />
         <span>{configEditOptions.externalEditLink.label ?? 'Configure Externally'}</span>
       </button>

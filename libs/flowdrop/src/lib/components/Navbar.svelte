@@ -42,6 +42,8 @@
   interface Props {
     /** Primary action buttons */
     primaryActions?: NavbarAction[];
+    /** The actions are the host's, not the library's own, so their icons are the host's to replace. */
+    hostActions?: boolean;
     /** Show connection status indicator */
     showStatus?: boolean;
     /** Page title */
@@ -91,6 +93,7 @@
 
   let {
     primaryActions = [],
+    hostActions = false,
     showStatus = true,
     title,
     titleLevel = 2,
@@ -262,7 +265,7 @@
   >
     {#if action.icon}
       <span class="flowdrop-navbar__action-icon">
-        <Icon icon={action.icon} class="w-4 h-4" />
+        <Icon icon={action.icon} replaceable={hostActions} class="w-4 h-4" />
       </span>
     {/if}
     <span class="flowdrop-navbar__action-label">{action.label}</span>
@@ -283,7 +286,12 @@
     rel={action.external ? 'noopener noreferrer' : undefined}
   >
     {#if icons && action.icon}
-      <Icon icon={action.icon} class="flowdrop-navbar__dropdown-icon" aria-hidden="true" />
+      <Icon
+        icon={action.icon}
+        replaceable={hostActions}
+        class="flowdrop-navbar__dropdown-icon"
+        aria-hidden="true"
+      />
     {/if}
     <span class="flowdrop-navbar__dropdown-label">{action.label}</span>
     {#if hint}
@@ -365,14 +373,22 @@
                   {#if breadcrumb.href && index < breadcrumbs.length - 1}
                     <a href={breadcrumb.href} class="flowdrop-navbar__breadcrumb-link">
                       {#if breadcrumb.icon}
-                        <Icon icon={breadcrumb.icon} class="flowdrop-navbar__breadcrumb-icon" />
+                        <Icon
+                          icon={breadcrumb.icon}
+                          replaceable
+                          class="flowdrop-navbar__breadcrumb-icon"
+                        />
                       {/if}
                       <span class="flowdrop-navbar__breadcrumb-text">{breadcrumb.label}</span>
                     </a>
                   {:else}
                     <span class="flowdrop-navbar__breadcrumb-current">
                       {#if breadcrumb.icon}
-                        <Icon icon={breadcrumb.icon} class="flowdrop-navbar__breadcrumb-icon" />
+                        <Icon
+                          icon={breadcrumb.icon}
+                          replaceable
+                          class="flowdrop-navbar__breadcrumb-icon"
+                        />
                       {/if}
                       <span class="flowdrop-navbar__breadcrumb-text">{breadcrumb.label}</span>
                     </span>
