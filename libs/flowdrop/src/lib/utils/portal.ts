@@ -27,6 +27,7 @@
  * Usage: `<div use:portal>…</div>` or `<div use:portal={targetElement}>…</div>`.
  * No-op during SSR (no `document`).
  */
+import { readPageFont } from './pageFont.js';
 import { themeScope } from './themeScope.svelte.js';
 
 /** Attribute that scopes one editor's skin (on `.flowdrop-root`, copied onto overlays). */
@@ -38,17 +39,20 @@ const HOST_SCOPE_CLASS = 'flowdrop-scope';
 /**
  * Give an overlay on <body> the font of the page around its editor. The skin's own font is not
  * copied: its rule reaches the overlay by the scope and wins, also when the theme changes later.
- * Without an editor nothing is set, and the overlay has the system font.
+ * Without an editor, or on a page that sets no font, nothing is set, and the overlay has the
+ * system font.
  */
 export function carryFont(from: Element | null | undefined, overlay: HTMLElement): void {
   // Opened from an overlay, which is on <body> already: it has the font to pass on.
   const parent = from?.parentElement?.closest<HTMLElement>(`.${PORTAL_CLASS}`);
   const editor =
-    from?.closest(`[${SCOPE_ATTR}]`) ?? from?.closest('.flowdrop-workflow-editor') ?? null;
+    from?.closest<HTMLElement>(`[${SCOPE_ATTR}]`) ??
+    from?.closest<HTMLElement>('.flowdrop-workflow-editor') ??
+    null;
   const font = parent
     ? parent.style.getPropertyValue('--fd-portal-font')
-    : editor?.parentElement
-      ? getComputedStyle(editor.parentElement).fontFamily
+    : editor
+      ? readPageFont(editor)
       : '';
   if (font) overlay.style.setProperty('--fd-portal-font', font);
 }

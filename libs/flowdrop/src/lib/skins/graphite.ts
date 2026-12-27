@@ -17,7 +17,7 @@ import type { FlowDropSkin } from '../types/skin.js';
  *
  * The font is named, not loaded: import `@flowdrop/flowdrop/styles/fonts/inter.css`
  * (or serve the same @font-face) to get Inter; without it the stack falls
- * back to `system-ui`.
+ * back to the system's closest font, the same list as `--fd-font-sans` in tokens.css.
  *
  * Contrast (WCAG 2.1, see tests/unit/styles/contrast.test.ts): every text
  * pair is at least 4.5:1 and every status dot at least 3:1, in both modes.
@@ -25,7 +25,7 @@ import type { FlowDropSkin } from '../types/skin.js';
 
 /** Inter first, then the system UI font when the @font-face is not loaded. */
 export const GRAPHITE_FONT =
-  "'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+  "'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans', system-ui, 'Helvetica Neue', Arial, sans-serif";
 
 export const graphiteSkin: FlowDropSkin = {
   font: GRAPHITE_FONT,

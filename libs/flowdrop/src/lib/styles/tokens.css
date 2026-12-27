@@ -327,12 +327,14 @@
 
   /* ----- FONT FAMILIES ----- */
   /* A skin may name a font (FlowDropSkin.font): the scoped skin rule then sets this token and
-     font-family on the editor root. Without one, the editor inherits the host page's font. This stack is for UI the
-     library mounts outside the editor's subtree (the WebMCP confirm dialog
-     on document.body), where "inherit" means whatever the host's body has —
-     on Drupal admin themes, the browser's serif fallback. */
+     font-family on the editor root. Without one, the editor has the font of the page. This stack is
+     for where there is none: a page that sets no font, and UI used outside an editor. It is Inter
+     when the page has it, then the closest the system has: San Francisco, Segoe UI, Roboto or Noto.
+     Those stand before system-ui, which is another font on some Windows and Linux desktops.
+     Graphite names the same list (skins/graphite.ts). */
   --fd-font-sans:
-    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; /* @public */
+    'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans',
+    system-ui, 'Helvetica Neue', Arial, sans-serif; /* @public */
   --fd-font-mono:
     ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace; /* @public */
 

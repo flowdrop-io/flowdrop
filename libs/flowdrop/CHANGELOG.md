@@ -66,6 +66,9 @@ Fixed.
   editor they were opened from. Components used without an editor look as before. A host that set `--fd-font-sans`
   on `:root`, or a skin that set `font-sans` in its `tokens`, changed only those parts of the editor and no longer does: set
   `font-family` on the element around the editor, or `font` in the skin, and the whole editor has it.
+- **On a page that sets no font, the editor has a sans-serif in every theme,** where Classic, Minimal and Drafter showed
+  the browser's serif. It is Inter if the page loads it, else the closest font of the system: San Francisco, Segoe UI,
+  Roboto or Noto Sans. Graphite falls back to the same list. A font the page does set is kept.
 - **The default icons for "transform" and "logic" were blank:** `mdi:transform` and `mdi:git-branch` do not exist. They
   are now `mdi:swap-horizontal` and `mdi:source-branch`. (flowdrop_ui #3617761)
 - **The code, template and markdown editors no longer show a line across the text while they have the focus.** The frame

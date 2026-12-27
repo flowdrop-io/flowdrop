@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { resolveTheme, graphiteTheme } from '../../../src/lib/themes/index.js';
 import { resolveSkin, graphiteSkin } from '../../../src/lib/skins/index.js';
@@ -17,8 +19,11 @@ describe('graphite theme', () => {
     expect(defaultSkin.tokens).toBeUndefined();
   });
 
-  it('names Inter with a system-ui fallback', () => {
-    expect(graphiteSkin.font).toMatch(/^'Inter Variable', Inter, system-ui/);
+  it('names Inter, then the same fallbacks as the library does without a theme font', () => {
+    expect(graphiteSkin.font).toMatch(/^'Inter Variable', Inter, /);
+    const tokens = readFileSync(join(process.cwd(), 'src/lib/styles/tokens.css'), 'utf8');
+    const list = /--fd-font-sans:\s*([^;]+);/.exec(tokens)?.[1].replace(/\s+/g, ' ');
+    expect(graphiteSkin.font).toBe(list);
   });
 
   it('sets every colour role in both modes, so nothing falls back to the default blue', () => {

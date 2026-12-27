@@ -133,4 +133,46 @@ test.describe('Text font', () => {
     });
     for (const found of fonts.found) expect(found).toMatch(new RegExp(`: ${fonts.wanted}$`));
   });
+
+  for (const theme of ['classic', 'minimal', 'drafter']) {
+    test(`${theme}: no serif on a page that sets no font, and a chosen one is kept`, async ({
+      page
+    }) => {
+      const open = async (css: string) => {
+        await page.route('**/test/editor**', async (route) => {
+          const response = await route.fetch();
+          const body = (await response.text()).replace('</head>', `<style>${css}</style></head>`);
+          await route.fulfill({ response, body });
+        });
+        await page.goto(`/test/editor?workflow=config&theme=${theme}`);
+        await expect(page.locator('.svelte-flow__node').first()).toBeVisible({ timeout: 15_000 });
+        await page.locator('.svelte-flow__node').first().dblclick();
+        await page.getByRole('button', { name: 'Pop out configuration' }).first().click();
+        await expect(page.locator('body > .flowdrop-portal')).toBeVisible();
+        await page.unrouteAll();
+      };
+      await open('html, body, body > div:has(.flowdrop-root) { font-family: initial !important; }');
+      expect(await strays(page, 'Inter Variable')).toEqual([]);
+      await open('html, body { font-family: Georgia !important; }');
+      expect(await strays(page, 'Georgia')).toEqual([]);
+    });
+  }
+
+  test('a font that comes with a late stylesheet of the page is taken', async ({ page }) => {
+    await page.goto('/test/editor?workflow=config&theme=classic');
+    await expect(page.locator('.svelte-flow__node').first()).toBeVisible({ timeout: 15_000 });
+    const around = 'html, body, body > div:has(.flowdrop-root)';
+    const addSheet = (css: string) =>
+      page.evaluate((text) => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = `data:text/css,${encodeURIComponent(text)}`;
+        document.head.append(link);
+      }, css);
+    const search = page.getByPlaceholder('Search components');
+    await addSheet(`${around} { font-family: initial !important; }`);
+    await expect(search).toHaveCSS('font-family', /^"?Inter Variable/);
+    await addSheet(`${around} { font-family: Georgia !important; }`);
+    await expect(search).toHaveCSS('font-family', /^Georgia/);
+  });
 });

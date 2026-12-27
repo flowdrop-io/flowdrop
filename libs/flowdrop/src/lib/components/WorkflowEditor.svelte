@@ -146,6 +146,7 @@
   import { DEV } from 'esm-env';
   import { CANVAS_FIT_PADDING } from '../utils/canvasFit.js';
   import { isEventInputConnection } from '../utils/reservedPorts.js';
+  import { pageFont } from '../utils/pageFont.js';
 
   interface Props {
     endpointConfig?: EndpointConfig;
@@ -2632,7 +2633,7 @@
   ontouchcancelcapture={releaseDrag}
 />
 
-<div class="flowdrop-scope flowdrop-workflow-editor">
+<div class="flowdrop-scope flowdrop-workflow-editor" use:pageFont>
   <!-- Main Editor Area -->
   <div class="flowdrop-workflow-editor__main">
     <LockBanner />

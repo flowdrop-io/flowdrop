@@ -121,6 +121,7 @@
     type NodeInspectorTab
   } from '../utils/inspectorSurface.js';
   import { validateWorkflowData } from '../utils/validation.js';
+  import { pageFont } from '../utils/pageFont.js';
   import type { SettingsCategory, SurfacePlacement } from '$lib/types/settings.js';
   import type { EditorPlaygroundConfig } from '../types/playground.js';
   import type { EditorMode } from '../stores/editorModeStore.svelte.js';
@@ -2475,7 +2476,7 @@
 {/snippet}
 
 <!-- MainLayout wrapper for workflow editor -->
-<div class="flowdrop-root" data-fd-scope={scopeId} use:themeScope={{ mirror: true }}>
+<div class="flowdrop-root" data-fd-scope={scopeId} use:themeScope={{ mirror: true }} use:pageFont>
   <a
     class="flowdrop-skip-link"
     href={`#${canvasRegionId}`}

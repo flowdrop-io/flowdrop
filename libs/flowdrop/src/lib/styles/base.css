@@ -57,6 +57,12 @@
   font-family: var(--fd-font-sans);
 }
 
+/* On a page that sets no font (utils/pageFont.ts), a theme that names none has the system font
+   too, not the browser's serif. */
+:where([data-fd-no-page-font]) {
+  font-family: var(--fd-font-sans);
+}
+
 /* An overlay moved to <body> has the font of the page around its editor (set by the portal
    action), not the one of the body, which may have none. A skin's font wins over it: the
    overlay carries the editor's scope, so it follows a theme switched while it is open. */
