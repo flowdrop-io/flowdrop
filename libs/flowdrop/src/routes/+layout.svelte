@@ -173,12 +173,16 @@
     }
   });
 
+  // Test pages whose editor brings a navbar of its own: a second one above it is noise.
+  const PAGES_WITH_OWN_NAVBAR = ['/test/editor', '/test/multi-instance'];
+
   // Determine if we should show the navbar (show for all pages except workflow edit pages without breadcrumbs)
   let showNavbar = $derived(
-    !$page.url.pathname.startsWith('/workflow/') ||
-      $page.url.pathname.includes('/pipelines') ||
-      $page.url.pathname.includes('/edit') ||
-      $page.url.pathname.includes('/playground')
+    !PAGES_WITH_OWN_NAVBAR.some((path) => $page.url.pathname.startsWith(path)) &&
+      (!$page.url.pathname.startsWith('/workflow/') ||
+        $page.url.pathname.includes('/pipelines') ||
+        $page.url.pathname.includes('/edit') ||
+        $page.url.pathname.includes('/playground'))
   );
 
   function getPrimaryActionsForPage(pathname: string) {

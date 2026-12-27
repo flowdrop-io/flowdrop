@@ -108,3 +108,9 @@ test.describe('Editor Rendering', () => {
     await expect(indicator).toHaveText('Variant: simple');
   });
 });
+
+test('the editor test page has one navbar', async ({ page }) => {
+  await page.goto('/test/editor');
+  await expect(page.locator('.svelte-flow')).toBeVisible();
+  await expect(page.locator('.flowdrop-navbar')).toHaveCount(1);
+});

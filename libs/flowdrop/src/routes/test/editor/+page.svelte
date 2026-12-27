@@ -2227,9 +2227,8 @@
 </div>
 
 <style>
-  /* Fill the demo shell's main, not the viewport: the shell has its own navbar
-     above, and a 100vh page overflowed it by that much, so Playwright's dragTo
-     scrolled the shell mid-drag. */
+  /* Fill the demo shell's main, not the viewport, so the page never scrolls: a
+     scroll in the middle of Playwright's dragTo moves the drop. */
   .editor-test-page {
     height: 100%;
     display: flex;
@@ -2238,8 +2237,9 @@
 
   .editor-test-page__status {
     position: fixed;
-    top: 8px;
-    right: 8px;
+    bottom: 0;
+    right: 0;
+    pointer-events: none;
     z-index: 9999;
     padding: 4px 8px;
     font-size: 11px;
