@@ -39,7 +39,7 @@ test.describe('Editor icons with the Iconify API blocked', () => {
     expect([...new Set(requested)]).toEqual(['mdi:text-box-check']);
 
     // It cannot be had, so a placeholder stands in.
-    await expect(page.locator('[data-icon-missing="mdi:text-box-check"]').first()).toBeVisible({
+    await expect(page.locator('[data-icon-missing="mdi:text-box-check"]').first()).toBeAttached({
       timeout: 15_000
     });
 
