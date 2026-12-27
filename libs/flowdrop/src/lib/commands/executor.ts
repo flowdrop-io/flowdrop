@@ -1615,7 +1615,13 @@ function executeConfigOpen(
   }
 
   if (context.dispatch.emitUIAction) {
-    context.dispatch.emitUIAction({ type: 'open_config', nodeId: node.id });
+    if (context.dispatch.emitUIAction({ type: 'open_config', nodeId: node.id }) === false) {
+      return {
+        ok: false,
+        error: `This page keeps the config panel of ${toShortId(node.id)} closed. Read and change its settings with get_config and set_config.`,
+        code: 'FORBIDDEN'
+      };
+    }
     return {
       ok: true,
       message: `Opened config for ${toShortId(node.id)}`

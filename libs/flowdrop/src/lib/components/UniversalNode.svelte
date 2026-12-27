@@ -24,6 +24,8 @@
   import { shouldShowNodeStatus } from '../utils/nodeWrapper.js';
   import { toPillStatus } from '../utils/nodeStatus.js';
   import { resolveComponentName } from '../utils/nodeTypes.js';
+  import { provideNodeGear } from '../utils/nodeGear.js';
+  import { getEffectiveConfigEditOptions } from '../services/dynamicSchemaService.js';
   import { m } from '../messages/index.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
 
@@ -43,6 +45,10 @@
     };
     selected?: boolean;
   } = $props();
+
+  provideNodeGear(
+    () => getEffectiveConfigEditOptions({ data } as WorkflowNode)?.hidePanel === true
+  );
 
   /**
    * Determine which node component to render based on node type.

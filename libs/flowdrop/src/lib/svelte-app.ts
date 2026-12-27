@@ -998,6 +998,7 @@ export async function mountFlowDropApp(
       onExternalEdit: eventHandlers?.onExternalEdit
         ? (node, link) => eventHandlers.onExternalEdit!(node, link)
         : undefined,
+      onBeforeConfigOpen: eventHandlers?.onBeforeConfigOpen,
       onBeforeSwap: eventHandlers?.onBeforeSwap,
       onAfterSwap: eventHandlers?.onAfterSwap,
       features,

@@ -562,7 +562,7 @@ export type CommandErrorCode =
   | 'INVALID_CONNECTION'
   | 'CYCLE_DETECTED'
   | 'NO_WORKFLOW'
-  /** The host does not allow it (`NodeMetadata.can.add: false`). */
+  /** The host does not allow it (`NodeMetadata.can.add: false`, or `onBeforeConfigOpen` said no). */
   | 'FORBIDDEN'
   /** The editor is locked (read-only): a command that would change the workflow was refused. */
   | 'LOCKED'
@@ -981,8 +981,11 @@ export interface CommandDispatch {
   startTransaction(description: string): void;
   commitTransaction(): void;
   cancelTransaction(): void;
-  /** Optional callback for UI-side actions (open config panel, select node) */
-  emitUIAction?: (action: UIAction) => void;
+  /**
+   * Optional callback for UI-side actions (open config panel, select node). `false`
+   * means it was refused, and the command says so; anything else is done.
+   */
+  emitUIAction?: (action: UIAction) => boolean | void;
   /** Optional swap operation for swap command */
   swapNode?: (updates: {
     nodes: WorkflowNode[];

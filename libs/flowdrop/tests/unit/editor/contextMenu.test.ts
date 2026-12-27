@@ -61,6 +61,19 @@ const captionMeta = meta({ node_type_id: 'caption', name: 'Caption', type: 'capt
 
 const ids = (entries: ContextMenuEntry[]): string[] => entries.map((e) => e.id);
 
+describe('a type without a config panel', () => {
+  it('has no entry that opens one', () => {
+    const external = node('n1');
+    external.data.metadata = meta({ configEdit: { hidePanel: true } });
+    const ids = (n: WorkflowNode) =>
+      buildDefaultContextMenuEntries(makeCtx('node', [n]), defaultMessages.contextMenu).map(
+        (e) => e.id
+      );
+    expect(ids(node('n2'))[0]).toBe('configure');
+    expect(ids(external)[0]).toBe('duplicate');
+  });
+});
+
 describe('buildDefaultContextMenuEntries', () => {
   it('Tidy node: offered on a node and a selection only when the editor provides it', () => {
     const ctx = makeCtx('node', [node('a')]);

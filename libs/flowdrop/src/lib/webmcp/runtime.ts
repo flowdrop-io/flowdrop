@@ -326,7 +326,7 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
     return title === undefined ? { tool } : { tool, title };
   };
 
-  const onUIAction: ((action: UIAction) => void) | undefined = options.onUIAction;
+  const onUIAction: ((action: UIAction) => boolean | void) | undefined = options.onUIAction;
   const descriptors = buildToolDescriptors({ view: Boolean(onUIAction) });
   const hostTools = [
     ...buildHostToolDescriptors(hooks),

@@ -7,12 +7,15 @@
   clickable. It shows on node hover (through `--fd-config-btn-opacity`, which the node
   sets), on a selected or focused node, and on touch.
 
+  It is left out for a type with `configEdit.hidePanel`.
+
   **Use it for** a node component that opens the config sidebar.
   **Not for** other buttons; use `IconButton`.
 -->
 
 <script lang="ts">
   import CogIcon from '../icons/CogIcon.svelte';
+  import { nodeGearHidden } from '../../utils/nodeGear.js';
 
   interface Props {
     /** Click handler — typically opens the node's config sidebar. */
@@ -28,6 +31,7 @@
   }
 
   let { onclick, title = 'Configure node', placement = 'corner' }: Props = $props();
+  const hidden = nodeGearHidden();
 </script>
 
 <!--
@@ -37,15 +41,17 @@
   and is revealed on node hover via the --fd-config-btn-opacity custom property
   the parent sets, and on a selected or focused node and on touch (see the styles).
 -->
-<button
-  class="flowdrop-node-config-btn"
-  class:flowdrop-node-config-btn--top-center={placement === 'top-center'}
-  {onclick}
-  {title}
-  tabindex="-1"
->
-  <CogIcon />
-</button>
+{#if !hidden()}
+  <button
+    class="flowdrop-node-config-btn"
+    class:flowdrop-node-config-btn--top-center={placement === 'top-center'}
+    {onclick}
+    {title}
+    tabindex="-1"
+  >
+    <CogIcon />
+  </button>
+{/if}
 
 <style>
   .flowdrop-node-config-btn {

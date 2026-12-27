@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 message }` shows a word such as "Deprecated" or "Beta" wherever the type is listed and in the panel of its nodes, and
   gives it to agents. The two are independent, and the library attaches no meaning to the word. Nodes in a workflow keep
   working. `tags` stay search keywords. (#82)
+- **A host can keep a node's config panel closed: `onBeforeConfigOpen(node)`.** Return `false` and the panel stays
+  closed, whether the gear, a double-click, the keyboard, the canvas menu, a click in Test mode or an agent asked for it.
+  The node is still selected, and the agent is told. (#57)
+- **`configEdit.hidePanel` for a node type that has no config panel:** its nodes have no gear and no Configure entry, and
+  the panel does not open for them. (#57)
 
 ### Changed
 

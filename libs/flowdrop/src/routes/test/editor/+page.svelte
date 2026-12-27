@@ -74,6 +74,9 @@
     - ?adminLinks=1      -> the host gives admin URL templates for the Runs list
                            (`features.adminLinks`): the footer "Open in admin" and
                            a link on each row
+    - ?configOpen=never  -> the host keeps every config panel closed; the ids it was asked
+                           about are in window.__asked
+    - ?configOpen=hidden -> node types without a config panel (configEdit.hidePanel)
     - ?settingsDefaults=light|dark|auto -> seed host settings defaults
       before mounting, mirroring mountFlowDropApp({ settings }) — used by
       the settings persistence tests
@@ -87,7 +90,7 @@
   import '$lib/styles/fonts/inter.css';
   import App from '$lib/components/App.svelte';
   import { initializeSettings } from '$lib/stores/settingsStore.svelte.js';
-  import type { Workflow, NodeMetadata } from '$lib/types/index.js';
+  import type { Workflow, WorkflowNode, NodeMetadata } from '$lib/types/index.js';
   import type { EditorLock } from '$lib/types/lock.js';
   import type {
     ColorSchemeOption,
@@ -2099,8 +2102,22 @@
   // --- Playground settings, as a FlowDrop 2.7.0 backend sends them ---
   let playgroundVariant = $derived($page.url.searchParams.get('playground'));
   // ?dangling=1: one more wire, to a node that is not there, as broken saved data has it.
+  let configOpen = $derived($page.url.searchParams.get('configOpen'));
+  const refuseConfig = (node: WorkflowNode): boolean => {
+    ((window as unknown as { __asked?: string[] }).__asked ??= []).push(node.id);
+    return false;
+  };
+  const withoutPanels = (workflow: Workflow): Workflow => ({
+    ...workflow,
+    nodes: workflow.nodes.map((n) => ({
+      ...n,
+      data: { ...n.data, metadata: { ...n.data.metadata, configEdit: { hidePanel: true } } }
+    }))
+  });
   let selectedWorkflow = $derived.by((): Workflow => {
-    if ($page.url.searchParams.get('dangling') !== '1') return playgroundWorkflow;
+    if ($page.url.searchParams.get('dangling') !== '1') {
+      return configOpen === 'hidden' ? withoutPanels(playgroundWorkflow) : playgroundWorkflow;
+    }
     const dangling = { id: 'dangling', source: 'gone.1', target: 'gone.2' };
     return { ...playgroundWorkflow, edges: [...playgroundWorkflow.edges, dangling] };
   });
@@ -2218,6 +2235,7 @@
     {contextMenu}
     {branding}
     {navbarActions}
+    onBeforeConfigOpen={configOpen === 'never' ? refuseConfig : undefined}
     navbarEnd={showNavbarEnd ? navbarEndContent : undefined}
     {settingsCategories}
   />

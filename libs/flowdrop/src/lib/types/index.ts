@@ -715,6 +715,14 @@ export interface ConfigEditOptions {
   dynamicSchema?: DynamicSchemaEndpoint;
 
   /**
+   * Nodes of this type are not configured in the editor's panel: they have no
+   * gear, and the panel does not open for them. The host is still asked first
+   * (`onBeforeConfigOpen`), so it can open a form of its own.
+   * @default false
+   */
+  hidePanel?: boolean;
+
+  /**
    * When both externalEditLink and dynamicSchema are configured,
    * determines which to use by default
    * @default false (prefer external link)

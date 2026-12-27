@@ -56,7 +56,7 @@
     /** Available node types for command execution */
     nodeTypes: NodeMetadata[];
     /** Callback for UI actions (open config, select node) */
-    onUIAction?: (action: UIAction) => void;
+    onUIAction?: (action: UIAction) => boolean | void;
     /** Id of the panel element, so the toggle strip can point `aria-controls` at it */
     id?: string;
     /**

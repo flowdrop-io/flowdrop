@@ -138,7 +138,7 @@ test('without a bus, Escape with a port in hand still reaches the host', async (
 test('a click elsewhere puts a clicked port down', async ({ page }) => {
   await gotoEditor(page, 'bus');
   const port = page.locator('.svelte-flow__handle[data-handleid="merge.1-output-merged"]');
-  for (const elsewhere of [() => clickAt(page, [200, 700]), () => node(page, 'user.1').click()]) {
+  for (const elsewhere of [() => clickAt(page, [140, 560]), () => node(page, 'user.1').click()]) {
     await port.click();
     await expect(page.getByTestId('bus-offer')).toHaveCount(1);
     await elsewhere();
@@ -199,7 +199,7 @@ test('reshaping goes on after the window loses focus, and says when it is put ba
   await busName(page).focus();
   await page.keyboard.press('Enter');
   await item(page, 'Reshape').click();
-  await clickAt(page, [200, 700]);
+  await clickAt(page, [140, 560]);
   await expect(said(page)).toHaveText('Bus put back.');
 });
 

@@ -110,6 +110,7 @@
     initializeTheme
   } from '../stores/settingsStore.svelte.js';
   import { logger } from '../utils/logger.js';
+  import { getEffectiveConfigEditOptions } from '../services/dynamicSchemaService.js';
   import { runExternalEdit } from '../utils/externalEdit.svelte.js';
   import { provideUIActionTarget } from '../commands/uiActionTarget.js';
   import { themeScope } from '../utils/themeScope.svelte.js';
@@ -288,6 +289,8 @@
     /** Called instead of opening a node's external edit link; resolve with the new config. */
     onExternalEdit?: FlowDropEventHandlers['onExternalEdit'];
     /** Called before a node swap — return false to cancel. */
+    /** Called before a node's config panel opens; `false` keeps it closed. */
+    onBeforeConfigOpen?: FlowDropEventHandlers['onBeforeConfigOpen'];
     onBeforeSwap?: FlowDropEventHandlers['onBeforeSwap'];
     /** Called after a node swap is applied. */
     onAfterSwap?: FlowDropEventHandlers['onAfterSwap'];
@@ -369,6 +372,7 @@
     onApiError,
     onWorkflowLoad,
     onExternalEdit,
+    onBeforeConfigOpen,
     onBeforeSwap,
     onAfterSwap,
     features: propFeatures,
@@ -1112,22 +1116,46 @@
     endpointConfig = config;
   }
 
-  /**
-   * ConfigSidebar functions
-   */
-  function openConfigSidebar(node: WorkflowNode): void {
-    // Close if already open for the same node
-    if (isConfigSidebarOpen && selectedNodeId === node.id) {
-      closeConfigSidebar();
-      return;
+  /** Whether the host lets this node's config panel open (`onBeforeConfigOpen`, `configEdit.hidePanel`). */
+  function mayOpenConfig(nodeId: string): boolean {
+    const node = fd.workflow.current?.nodes.find((n) => n.id === nodeId);
+    if (!node) return true;
+    let answer: boolean | void = true;
+    try {
+      answer = onBeforeConfigOpen?.(node);
+    } catch (err) {
+      logger.error('onBeforeConfigOpen hook error:', err);
     }
-    selectedNodeId = node.id;
+    return answer !== false && getEffectiveConfigEditOptions(node)?.hidePanel !== true;
+  }
+
+  /**
+   * Every way to a node's panel ends here. When the host keeps it closed, the
+   * panel of another node goes too: it is no longer about the node in hand.
+   * Returns whether the panel is open.
+   */
+  function openNodePanel(nodeId: string): boolean {
+    if (!mayOpenConfig(nodeId)) {
+      closeConfigSidebar();
+      return false;
+    }
+    selectedNodeId = nodeId;
     isConfigSidebarOpen = true;
     isWorkflowSettingsOpen = false;
     activeSurface = 'config';
     // Reset swap state when switching nodes
     swapMode = 'idle';
     swapInteractiveState = null;
+    return true;
+  }
+
+  /** Open the node's panel, or close it when it is the one that is open. False when the host refused. */
+  function openConfigSidebar(node: Pick<WorkflowNode, 'id'>): boolean {
+    if (isConfigSidebarOpen && selectedNodeId === node.id) {
+      closeConfigSidebar();
+      return true;
+    }
+    return openNodePanel(node.id);
   }
 
   /**
@@ -1138,12 +1166,7 @@
    */
   function showNodeSheet(node: Pick<WorkflowNode, 'id'>): void {
     if (isConfigSidebarOpen && selectedNodeId === node.id) return;
-    selectedNodeId = node.id;
-    isConfigSidebarOpen = true;
-    isWorkflowSettingsOpen = false;
-    activeSurface = 'config';
-    swapMode = 'idle';
-    swapInteractiveState = null;
+    openNodePanel(node.id);
   }
 
   function closeConfigSidebar(): void {
@@ -1178,14 +1201,8 @@
   function revealNodeLastRun(nodeId: string): boolean {
     const node = fd.workflow.current?.nodes.find((n) => n.id === nodeId);
     if (!testMode || !node) return false;
-    // Select first: assigning the node afterwards would recompute the tab.
-    selectedNodeId = nodeId;
-    nodeInspectorTab = 'lastRun';
-    isConfigSidebarOpen = true;
-    isWorkflowSettingsOpen = false;
-    activeSurface = 'config';
-    swapMode = 'idle';
-    swapInteractiveState = null;
+    // Open first: assigning the node afterwards would recompute the tab.
+    if (openNodePanel(nodeId)) nodeInspectorTab = 'lastRun';
     workflowEditorRef?.canvasFocusNode(nodeId);
     return true;
   }
@@ -1198,12 +1215,7 @@
   function focusProblemNode(nodeId: string): boolean {
     const node = fd.workflow.current?.nodes.find((n) => n.id === nodeId);
     if (!node) return false;
-    selectedNodeId = nodeId;
-    isConfigSidebarOpen = true;
-    isWorkflowSettingsOpen = false;
-    activeSurface = 'config';
-    swapMode = 'idle';
-    swapInteractiveState = null;
+    openNodePanel(nodeId);
     workflowEditorRef?.canvasFocusNode(nodeId);
     return true;
   }
@@ -1249,16 +1261,22 @@
    * Start swap mode — transitions the right sidebar to the node picker
    */
   function startSwap(): void {
+    panelOnlyForSwap = false;
     swapMode = 'picking';
     swapInteractiveState = null;
   }
 
+  /** The panel is up for the swap picker alone: its config was not asked for. */
+  let panelOnlyForSwap = false;
+
   /** Swap from the canvas context menu: open the node's panel in the picker. */
   function swapFromCanvas(nodeId: string): void {
+    panelOnlyForSwap = !(isConfigSidebarOpen && selectedNodeId === nodeId);
     selectedNodeId = nodeId;
     isConfigSidebarOpen = true;
     activeSurface = 'config';
-    startSwap();
+    swapMode = 'picking';
+    swapInteractiveState = null;
   }
 
   /**
@@ -1350,6 +1368,8 @@
     // Select the new node in the sidebar
     const newNodeId = state.newNodeId;
     selectedNodeId = newNodeId;
+    // The panel now is about another node, so the host is asked about that one.
+    if (!mayOpenConfig(newNodeId)) closeConfigSidebar();
 
     // Reset swap state
     swapMode = 'idle';
@@ -1374,6 +1394,8 @@
   function cancelSwap(): void {
     swapMode = 'idle';
     swapInteractiveState = null;
+    if (panelOnlyForSwap && selectedNodeId && !mayOpenConfig(selectedNodeId)) closeConfigSidebar();
+    panelOnlyForSwap = false;
   }
 
   /**
@@ -1995,12 +2017,13 @@
     toggleConsole();
   }
 
-  function handleConsoleUIAction(action: UIAction): void {
+  /** Returns false when the host kept the panel closed, so the command can say so. */
+  function handleConsoleUIAction(action: UIAction): boolean | void {
     if (action.type === 'open_config') {
       const wf = fd.workflow.current;
       if (!wf) return;
       const node = wf.nodes.find((n) => n.id === action.nodeId);
-      if (node) openConfigSidebar(node);
+      if (node) return openConfigSidebar(node);
     } else if (action.type === 'select_node') {
       selectedNodeId = action.nodeId;
     } else if (action.type === 'canvas_fit_view') {

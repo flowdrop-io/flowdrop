@@ -14,6 +14,7 @@
 import type { XYPosition } from '@xyflow/svelte';
 import type { NodeMetadata, WorkflowNode } from '../types/index.js';
 import { defaultMessages } from '../messages/defaults.js';
+import { getEffectiveConfigEditOptions } from '../services/dynamicSchemaService.js';
 import { logger } from '../utils/logger.js';
 
 /** What was right-clicked (or had focus when the menu key was pressed). */
@@ -193,8 +194,10 @@ export function buildDefaultContextMenuEntries(
     const swap = ctx.actions.swapNode;
     // A caption is edited in place and has no ports: nothing to tidy.
     const straighten = inPlace ? [] : [...tidyEntry(ctx, messages), ...portEntries(ctx, messages)];
+    // No panel for this type: no entry that opens one, as there is no gear.
+    const noPanel = !inPlace && getEffectiveConfigEditOptions(ctx.nodes[0])?.hidePanel === true;
     return [
-      first,
+      ...(noPanel ? [] : [first]),
       {
         id: 'duplicate',
         icon: 'mdi:content-copy',
