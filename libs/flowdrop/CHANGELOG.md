@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.22.0] - 2026-12-27
+
+**Upgrading (hosts).** Nothing has to change. A host whose Save is not the first navbar action should give it
+`role: 'save'`.
+
 ### Added
 
 - **A navbar action can say that it is Save: `NavbarAction.role: 'save'`.** Ctrl/Cmd+S, the unsaved-changes mark and the
