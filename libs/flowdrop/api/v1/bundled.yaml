@@ -897,14 +897,20 @@ paths:
                             format: date-time
                             description: Estimated completion time (if available)
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed body. Older servers also refuse the launch input with 400;
+            that is still accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
           description: |
             The launch input is refused: inputs the workflow does not declare,
             a missing required input, or a launch check that failed (the stage
-            is under `errors.stage`).
+            is under `errors.stage`). Older servers answer 400 for this.
           content:
             application/json:
               schema:
@@ -1084,26 +1090,61 @@ paths:
                   - type: object
                     properties:
                       data:
-                        type: object
-                        description: |
-                          The launch answer (API-10). It is the same whatever a
-                          fast worker already made of the run; read the run at
-                          `Location` for its state. Backends before API-10
-                          answered `pipelineId` instead of `execution_id`;
-                          clients should accept either.
-                        required:
-                          - execution_id
-                          - status
-                        properties:
-                          execution_id:
-                            type: string
-                            description: The run id, to read its status with
-                          status:
-                            type: string
-                            enum:
-                              - queued
+                        oneOf:
+                          - type: object
+                            title: LaunchAnswer
+                            description: |
+                              The launch answer (API-10). It is the same whatever a
+                              fast worker already made of the run; read the run at
+                              `Location` for its state.
+                            required:
+                              - execution_id
+                              - status
+                            properties:
+                              execution_id:
+                                type: string
+                                description: The run id, to read its status with
+                              status:
+                                type: string
+                                enum:
+                                  - queued
+                          - type: object
+                            title: LegacyLaunchAnswer
+                            description: |
+                              The older answer, from before API-10, still accepted.
+                            required:
+                              - pipelineId
+                            not:
+                              required:
+                                - execution_id
+                            properties:
+                              pipelineId:
+                                type: string
+                                description: The run id, to read its status with
+                              runId:
+                                type: string
+                                description: The same value as `pipelineId`
+                              status:
+                                type: string
+                              queued:
+                                type: boolean
+                                description: True when a queue worker will pick the run up
+                              runUrl:
+                                type: string
+                                description: The URL of the run
+                              run:
+                                type: object
+                                nullable: true
+                                additionalProperties: true
+                                description: The run as it stands after the optional wait
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            Malformed body. Older servers also refuse the inputs with 400; the
+            editor shows the message.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -1113,7 +1154,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
-          $ref: '#/components/responses/ValidationError'
+          description: |
+            Refused inputs carry the `error_code` `INVALID_INPUTS`. Any other 422
+            is read as a stored workflow that does not validate
+            (`VALIDATION_FAILED`, with `details`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /executions:
@@ -2222,7 +2270,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/SessionTurnResponse'
         '400':
-          description: Malformed body
+          description: |
+            Malformed body. Older servers also refuse inputs, or `content` without
+            a `message` port, with 400; that is still accepted.
           content:
             application/json:
               schema:
@@ -2238,7 +2288,8 @@ paths:
         '422':
           description: |
             Inputs the workflow does not declare, or `content` sent to a workflow
-            with no `message` port (the message names the fix).
+            with no `message` port (the message names the fix). Older servers
+            answer 400 for this.
           content:
             application/json:
               schema:
@@ -3174,6 +3225,10 @@ components:
             code:
               type: string
               description: Error code
+            error_code:
+              type: string
+              description: Error code, as the FlowDrop specification names it (API-8)
+              example: INVALID_INPUTS
             details:
               type: object
               description: Additional error details
@@ -5095,8 +5150,6 @@ components:
             author:
               type: string
               maxLength: 100
-      required:
-        - name
     WorkflowRefusedResponse:
       type: object
       description: |
@@ -5465,53 +5518,10 @@ components:
         - node_statuses
         - job_status_summary
     PipelineListResponse:
-      description: 'The paginated envelope (spec rules API-5 and API-12): `data` is the array of rows, `pagination` its fixed block. Servers that still answer `data: { pipelines: [...] }` are read by the editor too.'
-      allOf:
-        - $ref: '#/components/schemas/ApiResponse'
-        - type: object
-          required:
-            - data
-            - pagination
-          properties:
-            data:
-              type: array
-              items:
-                type: object
-                required:
-                  - id
-                  - status
-                  - createdAt
-                properties:
-                  id:
-                    type: string
-                  status:
-                    type: string
-                  createdAt:
-                    type: string
-                    format: date-time
-                    nullable: true
-            pagination:
-              type: object
-              description: The four fixed keys of API-5, and nothing else.
-              additionalProperties: false
-              required:
-                - total
-                - limit
-                - offset
-                - has_more
-              properties:
-                total:
-                  type: integer
-                  minimum: 0
-                limit:
-                  type: integer
-                  minimum: 1
-                offset:
-                  type: integer
-                  minimum: 0
-                has_more:
-                  type: boolean
-                  description: Page arithmetic, `(offset + limit) < total`.
+      description: One page of a workflow's runs, newest first, in one of two shapes. Both are accepted by the editor.
+      oneOf:
+        - $ref: '#/components/schemas/PipelineListEnvelope'
+        - $ref: '#/components/schemas/PipelineListLegacyResponse'
     PipelineExecutionResponse:
       allOf:
         - $ref: '#/components/schemas/ApiResponse'
@@ -7656,6 +7666,75 @@ components:
                         approved. Present only when there are warnings.
                       items:
                         $ref: '#/components/schemas/SaveWarning'
+    PipelineListRow:
+      type: object
+      required:
+        - id
+        - status
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+    PipelineListPagination:
+      type: object
+      description: 'The pagination block of API-5: `total`, `limit`, `offset` and `has_more`. The editor reads `has_more`; without it, a full page means there may be more.'
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+        offset:
+          type: integer
+          minimum: 0
+        has_more:
+          type: boolean
+          description: Page arithmetic, `(offset + limit) < total`.
+    PipelineListEnvelope:
+      description: 'The paginated envelope (spec rules API-5 and API-12): `data` is the array of rows, `pagination` stands beside it.'
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required:
+            - data
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/PipelineListRow'
+            pagination:
+              $ref: '#/components/schemas/PipelineListPagination'
+    PipelineListLegacyResponse:
+      description: 'The older shape, from before API-5, still accepted: the rows are under `data.pipelines`. A server may send `pagination` beside `data`.'
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          required:
+            - data
+          properties:
+            data:
+              type: object
+              required:
+                - pipelines
+              properties:
+                workflow_id:
+                  type: string
+                workflow_name:
+                  type: string
+                pipelines:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/PipelineListRow'
+                count:
+                  type: integer
+            pagination:
+              $ref: '#/components/schemas/PipelineListPagination'
     KanbanColumnDef:
       type: object
       properties:

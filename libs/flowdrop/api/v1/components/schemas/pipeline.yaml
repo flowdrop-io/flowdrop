@@ -156,55 +156,90 @@ PipelineDetailResponse:
 
 PipelineListResponse:
   description: >-
+    One page of a workflow's runs, newest first, in one of two shapes. Both are
+    accepted by the editor.
+  oneOf:
+    - $ref: '#/PipelineListEnvelope'
+    - $ref: '#/PipelineListLegacyResponse'
+
+PipelineListRow:
+  type: object
+  required:
+    - id
+    - status
+  properties:
+    id:
+      type: string
+    status:
+      type: string
+    createdAt:
+      type: string
+      format: date-time
+      nullable: true
+
+PipelineListPagination:
+  type: object
+  description: >-
+    The pagination block of API-5: `total`, `limit`, `offset` and `has_more`.
+    The editor reads `has_more`; without it, a full page means there may be more.
+  properties:
+    total:
+      type: integer
+      minimum: 0
+    limit:
+      type: integer
+      minimum: 1
+    offset:
+      type: integer
+      minimum: 0
+    has_more:
+      type: boolean
+      description: Page arithmetic, `(offset + limit) < total`.
+
+PipelineListEnvelope:
+  description: >-
     The paginated envelope (spec rules API-5 and API-12): `data` is the array of
-    rows, `pagination` its fixed block. Servers that still answer
-    `data: { pipelines: [...] }` are read by the editor too.
+    rows, `pagination` stands beside it.
   allOf:
     - $ref: './common.yaml#/ApiResponse'
     - type: object
       required:
         - data
-        - pagination
       properties:
         data:
           type: array
           items:
-            type: object
-            required:
-              - id
-              - status
-              - createdAt
-            properties:
-              id:
-                type: string
-              status:
-                type: string
-              createdAt:
-                type: string
-                format: date-time
-                nullable: true
+            $ref: '#/PipelineListRow'
         pagination:
+          $ref: '#/PipelineListPagination'
+
+PipelineListLegacyResponse:
+  description: >-
+    The older shape, from before API-5, still accepted: the rows are under
+    `data.pipelines`. A server may send `pagination` beside `data`.
+  allOf:
+    - $ref: './common.yaml#/ApiResponse'
+    - type: object
+      required:
+        - data
+      properties:
+        data:
           type: object
-          description: The four fixed keys of API-5, and nothing else.
-          additionalProperties: false
           required:
-            - total
-            - limit
-            - offset
-            - has_more
+            - pipelines
           properties:
-            total:
+            workflow_id:
+              type: string
+            workflow_name:
+              type: string
+            pipelines:
+              type: array
+              items:
+                $ref: '#/PipelineListRow'
+            count:
               type: integer
-              minimum: 0
-            limit:
-              type: integer
-              minimum: 1
-            offset:
-              type: integer
-              minimum: 0
-            has_more:
-              type: boolean
-              description: Page arithmetic, `(offset + limit) < total`.
+        pagination:
+          $ref: '#/PipelineListPagination'
 
 PipelineExecutionResponse:
   allOf:

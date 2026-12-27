@@ -156,6 +156,10 @@ ErrorResponse:
         code:
           type: string
           description: Error code
+        error_code:
+          type: string
+          description: Error code, as the FlowDrop specification names it (API-8)
+          example: INVALID_INPUTS
         details:
           type: object
           description: Additional error details

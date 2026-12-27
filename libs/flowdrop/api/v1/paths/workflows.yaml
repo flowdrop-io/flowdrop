@@ -461,14 +461,20 @@
                           format: date-time
                           description: Estimated completion time (if available)
       '400':
-        $ref: '../components/responses.yaml#/BadRequest'
+        description: |
+          Malformed body. Older servers also refuse the launch input with 400;
+          that is still accepted.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/common.yaml#/ErrorResponse'
       '404':
         $ref: '../components/responses.yaml#/NotFound'
       '422':
         description: |
           The launch input is refused: inputs the workflow does not declare,
           a missing required input, or a launch check that failed (the stage
-          is under `errors.stage`).
+          is under `errors.stage`). Older servers answer 400 for this.
         content:
           application/json:
             schema:
@@ -651,26 +657,61 @@
                 - type: object
                   properties:
                     data:
-                      type: object
-                      description: |
-                        The launch answer (API-10). It is the same whatever a
-                        fast worker already made of the run; read the run at
-                        `Location` for its state. Backends before API-10
-                        answered `pipelineId` instead of `execution_id`;
-                        clients should accept either.
-                      required:
-                        - execution_id
-                        - status
-                      properties:
-                        execution_id:
-                          type: string
-                          description: The run id, to read its status with
-                        status:
-                          type: string
-                          enum:
-                            - queued
+                      oneOf:
+                        - type: object
+                          title: LaunchAnswer
+                          description: |
+                            The launch answer (API-10). It is the same whatever a
+                            fast worker already made of the run; read the run at
+                            `Location` for its state.
+                          required:
+                            - execution_id
+                            - status
+                          properties:
+                            execution_id:
+                              type: string
+                              description: The run id, to read its status with
+                            status:
+                              type: string
+                              enum:
+                                - queued
+                        - type: object
+                          title: LegacyLaunchAnswer
+                          description: |
+                            The older answer, from before API-10, still accepted.
+                          required:
+                            - pipelineId
+                          not:
+                            required:
+                              - execution_id
+                          properties:
+                            pipelineId:
+                              type: string
+                              description: The run id, to read its status with
+                            runId:
+                              type: string
+                              description: The same value as `pipelineId`
+                            status:
+                              type: string
+                            queued:
+                              type: boolean
+                              description: True when a queue worker will pick the run up
+                            runUrl:
+                              type: string
+                              description: The URL of the run
+                            run:
+                              type: object
+                              nullable: true
+                              additionalProperties: true
+                              description: The run as it stands after the optional wait
       '400':
-        $ref: '../components/responses.yaml#/BadRequest'
+        description: |
+          Malformed body. Older servers also refuse the inputs with 400; the
+          editor shows the message.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/common.yaml#/ErrorResponse'
       '404':
         $ref: '../components/responses.yaml#/NotFound'
       '409':
@@ -680,6 +721,13 @@
             schema:
               $ref: '../components/schemas/common.yaml#/ErrorResponse'
       '422':
-        $ref: '../components/responses.yaml#/ValidationError'
+        description: |
+          Refused inputs carry the `error_code` `INVALID_INPUTS`. Any other 422
+          is read as a stored workflow that does not validate
+          (`VALIDATION_FAILED`, with `details`).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/common.yaml#/ErrorResponse'
       '500':
         $ref: '../components/responses.yaml#/InternalServerError'

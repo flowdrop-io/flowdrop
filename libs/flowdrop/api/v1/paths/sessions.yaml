@@ -196,7 +196,9 @@
             schema:
               $ref: '../components/schemas/playground.yaml#/SessionTurnResponse'
       '400':
-        description: Malformed body
+        description: |
+          Malformed body. Older servers also refuse inputs, or `content` without
+          a `message` port, with 400; that is still accepted.
         content:
           application/json:
             schema:
@@ -204,7 +206,8 @@
       '422':
         description: |
           Inputs the workflow does not declare, or `content` sent to a workflow
-          with no `message` port (the message names the fix).
+          with no `message` port (the message names the fix). Older servers
+          answer 400 for this.
         content:
           application/json:
             schema:
