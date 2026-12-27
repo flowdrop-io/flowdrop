@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   main button of the narrow navbar follow it, wherever it stands in `navbarActions`. Without one, the first action is
   taken for Save, as before. (flowdrop_ui #3617762)
 
+### Fixed
+
+- **The code, template and markdown editors no longer show a line across the text while they have the focus.** The frame
+  shows the focus. (#80)
+
 ## [2.21.1] - 2026-12-27
 
 ### Fixed

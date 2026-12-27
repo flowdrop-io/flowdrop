@@ -87,6 +87,14 @@
   outline-offset: var(--fd-ring-offset);
 }
 
+/* CodeMirror's text area is only as high as its text, inside a taller frame that
+   draws the ring itself (:focus-within), so its own ring would cross the editor. */
+:is(.flowdrop-root, .flowdrop-scope, .flowdrop-portal, .svelte-flow)
+  .cm-editor
+  .cm-content:focus-visible {
+  outline: none;
+}
+
 /* xyflow hard-disables the node wrapper outline
    (.svelte-flow__node.selectable:focus-visible { outline: none }). That wrapper
    is our single focusable node element, so re-assert the standard ring at
