@@ -6,7 +6,9 @@
   on purpose; the visual states live in Storybook, this page is for the
   browser-level checks (keyboard flow, axe, screenshots).
 
-  Used by: tests/e2e/select.spec.ts
+  The clipping box and the dialog are for the popups' top layer.
+
+  Used by: tests/e2e/select.spec.ts, tests/e2e/popup-top-layer.spec.ts
 -->
 
 <script lang="ts">
@@ -96,6 +98,7 @@
   let format = $state('markdown');
   let port = $state('c');
   let model = $state('m3');
+  let dialogEl = $state<HTMLDialogElement | null>(null);
 </script>
 
 {#snippet menuTrigger()}{operator}{/snippet}
@@ -139,6 +142,21 @@
     <section>
       <label for="s-disabled-search">Disabled searchable</label>
       <Select id="s-disabled-search" options={ports} value="c" disabled />
+    </section>
+    <section>
+      <span>In a box that clips and scrolls</span>
+      <div data-testid="clip-box" style="height: 60px; overflow: auto; border: 1px solid;">
+        <Menu label="Clipped menu" items={menuItems} />
+        <Select id="s-clipped" aria-label="Clipped" options={many} value="m3" />
+        <div style="height: 400px;"></div>
+      </div>
+    </section>
+    <section>
+      <button type="button" onclick={() => dialogEl?.showModal()}>Open dialog</button>
+      <dialog bind:this={dialogEl} aria-label="Small dialog" style="width: 260px; height: 90px;">
+        <Menu label="Dialog menu" items={menuItems} />
+        <Select id="s-dialog" aria-label="In dialog" options={many} value="m3" />
+      </dialog>
     </section>
   </div>
 </div>

@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The code, template and markdown editors no longer show a line across the text while they have the focus.** The frame
   shows the focus. (#80)
+- **A menu is no longer cut off by the list or panel it is in,** such as the menu of the last row of an array field. Menus
+  and searchable selects are drawn above everything, also in a `<dialog>`, and open upwards when there is no room
+  below. (#84)
 
 ## [2.21.1] - 2026-12-27
 

@@ -12,8 +12,8 @@
   closes without choosing. A click outside closes it.
 
   Closed, the field shows the chosen label. Open, it is the search box and the label moves
-  to the placeholder. The popup sits under the field and is as wide as it. It is not
-  portalled, so a host that clips overflow clips it too (same as `Menu`).
+  to the placeholder. The popup sits at the field and is as wide as it. It is drawn in the
+  browser's top layer (same as `Menu`), so a parent that clips overflow does not cut it off.
 
   **Use it** through `Select`, which picks this rendering for long, grouped or described lists.
   **Not for** a short flat list; use `Select`, which then renders the browser's own `<select>`.
@@ -24,6 +24,7 @@
 <script lang="ts">
   import Icon from '@iconify/svelte';
   import { getMessages } from '../../messages/context.js';
+  import { anchoredPopover } from '../../utils/anchoredPopover.js';
   import {
     displayOrder,
     filterOptions,
@@ -161,6 +162,12 @@
     if (!next || !rootEl?.contains(next)) closeList();
   }
 
+  const inTopLayer = anchoredPopover({
+    anchor: () => rootEl,
+    matchWidth: true,
+    onAnchorHidden: closeList
+  });
+
   // Keep the highlighted option in view as the arrow keys walk a long list.
   $effect(() => {
     if (!activeId || !listEl) return;
@@ -231,7 +238,12 @@
     <!-- Options are not focusable: the input keeps focus and names the active one.
          Keeping the mouse from taking focus off the input is what makes that work. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="fd-combobox__popup" onmousedown={(e) => e.preventDefault()}>
+    <div
+      class="fd-combobox__popup"
+      popover="manual"
+      onmousedown={(e) => e.preventDefault()}
+      {@attach inTopLayer}
+    >
       <div class="fd-combobox__status" role="status">
         {msgs.count({ shown: ordered.length, total: options.length })}
       </div>
@@ -329,12 +341,14 @@
     color: var(--fd-muted-foreground);
   }
 
+  /* Placed by the script, in the window (see anchoredPopover). The first lines
+     take back what the browser gives a popover. */
   .fd-combobox__popup {
-    position: absolute;
-    top: calc(100% + var(--fd-space-3xs));
-    left: 0;
-    right: 0;
-    z-index: 50;
+    position: fixed;
+    inset: auto;
+    margin: var(--fd-space-3xs) 0;
+    padding: 0;
+    color: var(--fd-foreground);
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -353,6 +367,8 @@
   }
 
   .fd-combobox__list {
+    flex: 0 1 auto;
+    min-height: 0;
     max-height: 16rem;
     overflow-y: auto;
     padding: var(--fd-space-2xs);

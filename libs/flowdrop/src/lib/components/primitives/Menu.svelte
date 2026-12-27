@@ -11,6 +11,9 @@
   the next item that starts with that letter. Escape closes it and returns focus to the
   trigger. Tab closes it. A click outside closes it without taking focus back.
 
+  The popup is drawn in the browser's top layer, so a parent that clips overflow does not cut
+  it off, also inside a `<dialog>`. It opens upwards when there is no room below.
+
   The trigger is an `IconButton` showing the three dots, unless you pass a `trigger` snippet.
   The editor uses `size="sm"` and `align="end"` for row menus.
 
@@ -57,6 +60,7 @@
   import Icon from '@iconify/svelte';
   import IconButton from './IconButton.svelte';
   import { getMessages } from '../../messages/context.js';
+  import { anchoredPopover } from '../../utils/anchoredPopover.js';
 
   interface Props {
     /** Accessible name of the trigger (and of the menu). Defaults to "More actions". */
@@ -125,7 +129,7 @@
     // The popup renders on the next tick.
     queueMicrotask(() => {
       const all = enabledItems();
-      (focus === 'last' ? all.at(-1) : all[0])?.focus();
+      (focus === 'last' ? all.at(-1) : all[0])?.focus({ preventScroll: true });
     });
   }
 
@@ -201,6 +205,12 @@
     }
   }
 
+  const inTopLayer = anchoredPopover({
+    anchor: triggerEl,
+    align: () => align,
+    onAnchorHidden: () => close(false)
+  });
+
   function choose(item: MenuItem): void {
     item.onselect?.();
     if (!item.keepOpen) close();
@@ -252,12 +262,14 @@
     <!-- Key handling is delegated from the focused menu items. -->
     <!-- svelte-ignore a11y_interactive_supports_focus -->
     <div
-      class="flowdrop-ui-menu__popup flowdrop-ui-menu__popup--{align}"
+      class="flowdrop-ui-menu__popup"
+      popover="manual"
       style:min-width="{minWidth}px"
       role="menu"
       aria-label={name}
       bind:this={menuEl}
       onkeydown={onMenuKeydown}
+      {@attach inTopLayer}
     >
       {#each items as entry, i (i)}
         {#if entry.type === 'separator'}
@@ -324,10 +336,13 @@
     cursor: pointer;
   }
 
+  /* Placed by the script, in the window (see anchoredPopover). The first lines
+     take back what the browser gives a popover. */
   .flowdrop-ui-menu__popup {
-    position: absolute;
-    top: calc(100% + var(--fd-space-xs));
-    z-index: 50;
+    position: fixed;
+    inset: auto;
+    margin: var(--fd-space-xs) 0;
+    color: var(--fd-foreground);
     box-sizing: border-box;
     width: max-content;
     max-width: min(300px, calc(100vw - 32px));
@@ -342,14 +357,6 @@
     border-radius: var(--fd-menu-radius);
     box-shadow: var(--fd-menu-shadow);
     font-family: var(--fd-font-sans);
-  }
-
-  .flowdrop-ui-menu__popup--start {
-    left: 0;
-  }
-
-  .flowdrop-ui-menu__popup--end {
-    right: 0;
   }
 
   .flowdrop-ui-menu__item {
