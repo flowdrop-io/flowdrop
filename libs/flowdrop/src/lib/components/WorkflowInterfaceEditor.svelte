@@ -30,7 +30,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import Button from '$lib/components/primitives/Button.svelte';
   import { useFormReadOnly } from '$lib/components/form/readOnly.js';

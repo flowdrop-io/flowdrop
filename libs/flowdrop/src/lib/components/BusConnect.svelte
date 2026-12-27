@@ -14,7 +14,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import { tick } from 'svelte';
   import { useStore, useSvelteFlow, ViewportPortal, type OnConnectEnd } from '@xyflow/svelte';
   import { focusCanvas, isCanvasKey } from '../helpers/busDom.js';

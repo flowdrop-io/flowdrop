@@ -10,7 +10,7 @@
 <script lang="ts">
   import { warnStandalonePlaygroundDeprecated } from '../../utils/deprecation.js';
   import { onMount, untrack } from 'svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import Playground from './Playground.svelte';
   import PipelinePanel from './PipelinePanel.svelte';
   import { provideInstance } from '../../stores/getInstance.svelte.js';

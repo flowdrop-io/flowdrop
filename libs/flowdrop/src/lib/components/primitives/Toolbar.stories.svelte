@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import Toolbar from './Toolbar.svelte';
   import ToolbarSeparator from './ToolbarSeparator.svelte';
   import Segmented from './Segmented.svelte';

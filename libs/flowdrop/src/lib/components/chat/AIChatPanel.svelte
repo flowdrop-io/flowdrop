@@ -31,7 +31,7 @@
   import MarkdownDisplay from '../MarkdownDisplay.svelte';
   import { chipTitles } from '../../utils/chipTitles.js';
   import { onDestroy, tick } from 'svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import { getMessages, m } from '$lib/messages/index.js';
   import { isRunStale } from '../../utils/sessionRuns.js';
   import { formatClock, formatTimestamp } from '../playground/messageDisplay.js';

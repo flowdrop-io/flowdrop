@@ -11,7 +11,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import Button from './Button.svelte';
   import {
     getTheme,

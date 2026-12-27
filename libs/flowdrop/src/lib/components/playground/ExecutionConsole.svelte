@@ -8,7 +8,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import MessageStream from './MessageStream.svelte';
   import Button from '../primitives/Button.svelte';
   import Notice from '../primitives/Notice.svelte';

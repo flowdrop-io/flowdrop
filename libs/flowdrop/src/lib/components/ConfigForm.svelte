@@ -13,7 +13,7 @@
 <script lang="ts">
   import { editorTypeWord, firstNonNullType } from '$lib/utils/schemaType.js';
   import { setContext } from 'svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import type {
     ConfigSchema,
     WorkflowNode,

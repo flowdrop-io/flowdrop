@@ -325,6 +325,10 @@ export {
   getValidIcon
 } from '../utils/icons.js';
 
+// Icons: add the host's own, and switch off fetching from the Iconify API. Page-wide.
+export { registerIcons, setIconFetching } from '../icons/registry.svelte.js';
+export type { IconCollection, IconData, IconAlias } from '../icons/types.js';
+
 // Config utilities
 export {
   createDefaultFeatures,

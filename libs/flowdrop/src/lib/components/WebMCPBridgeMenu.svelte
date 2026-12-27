@@ -19,7 +19,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { on } from 'svelte/events';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import { getMessages } from '../messages/context.js';
   import { portal } from '../utils/portal.js';
   import { getBridgeController } from '../webmcp/bridgeController.svelte.js';

@@ -8,7 +8,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import IconButton from './primitives/IconButton.svelte';
   import { m } from '$lib/messages/index.js';
   import type { NodeTypeMarker as Marker } from '../types/index.js';

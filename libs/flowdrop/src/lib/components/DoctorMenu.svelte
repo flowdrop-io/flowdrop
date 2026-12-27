@@ -15,7 +15,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { on } from 'svelte/events';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import { getInstance } from '../stores/getInstance.svelte.js';
   import { getMessages } from '../messages/context.js';
   import type { DoctorProblem, DoctorRemedy, DoctorSeverity } from '../types/doctor.js';

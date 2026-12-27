@@ -41,6 +41,8 @@
     "storybook:build": "storybook build",
     "schema:generate": "node scripts/generate-schema.mjs",
     "schema:check": "node scripts/generate-schema.mjs --check",
+    "icons:generate": "node scripts/generate-icons.mjs",
+    "icons:check": "node scripts/generate-icons.mjs --check",
     "api:lint": "pnpm --dir ../../apps/api-docs run lint",
     "api:bundle": "pnpm --dir ../../apps/api-docs run bundle"
   },
@@ -247,6 +249,8 @@
     "@codemirror/view": "^6.39.14",
     "@eslint/compat": "^1.2.5",
     "@eslint/js": "^9.18.0",
+    "@iconify-json/heroicons": "^1.2.3",
+    "@iconify-json/mdi": "^1.2.3",
     "@iconify/svelte": "^5.0.0",
     "@playwright/test": "^1.49.1",
     "@storybook/addon-docs": "^10.2.15",

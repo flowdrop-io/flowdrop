@@ -24,7 +24,7 @@
     PortsConfig
   } from '../../types/index.js';
   import { dynamicPortToNodePort } from '../../types/index.js';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import { getPortColorToken, getCategoryColorToken } from '$lib/utils/colors.js';
   import { getNodeIcon } from '../../utils/icons.js';
   import { getInstance } from '../../stores/getInstance.svelte.js';

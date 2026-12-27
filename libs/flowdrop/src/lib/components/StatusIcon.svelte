@@ -13,7 +13,7 @@
 
 <script lang="ts">
   import type { NodeExecutionStatus } from '../types/index.js';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import { getStatusColor, getStatusIcon } from '../utils/nodeStatus.js';
 
   interface Props {

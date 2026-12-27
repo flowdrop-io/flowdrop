@@ -52,7 +52,7 @@
 -->
 <script lang="ts">
   import { setContext } from 'svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import type { ConfigSchema, AuthProvider } from '$lib/types/index.js';
   import type { UISchemaElement } from '$lib/types/uischema.js';
   import { provideInstance } from '$lib/stores/getInstance.svelte.js';

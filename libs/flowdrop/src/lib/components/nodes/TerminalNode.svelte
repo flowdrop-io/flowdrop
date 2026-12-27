@@ -22,7 +22,7 @@
     NodePort,
     PortsConfig
   } from '../../types/index.js';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import NodeConfigButton from './NodeConfigButton.svelte';
   import NodeProblemMark from './NodeProblemMark.svelte';
   import { getPortColorToken, getCategoryColorToken } from '$lib/utils/colors.js';

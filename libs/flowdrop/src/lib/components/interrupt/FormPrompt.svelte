@@ -8,7 +8,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import SchemaForm from '../SchemaForm.svelte';
   import type { FormConfig } from '../../types/interrupt.js';
   import { getMessages, mergeMessages, setMessages } from '$lib/messages/index.js';

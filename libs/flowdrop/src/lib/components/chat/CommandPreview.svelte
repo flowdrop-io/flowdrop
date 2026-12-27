@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { CommandPreviewItem } from '../../types/chat.js';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import Button from '../primitives/Button.svelte';
   import { m } from '$lib/messages/index.js';
 

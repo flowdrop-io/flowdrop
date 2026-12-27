@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ConfigSchema, ConfigValues } from '$lib/types/index.js';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import PanelHeader from './primitives/PanelHeader.svelte';
   import IconButton from './primitives/IconButton.svelte';
   import ConfigForm from './ConfigForm.svelte';

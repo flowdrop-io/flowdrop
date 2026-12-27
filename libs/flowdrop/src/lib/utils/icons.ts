@@ -79,10 +79,10 @@ export const DEFAULT_ICONS = {
   PROCESS: 'mdi:cog',
   FILTER: 'mdi:filter',
   SORT: 'mdi:sort',
-  TRANSFORM: 'mdi:transform',
+  TRANSFORM: 'mdi:swap-horizontal',
 
   // Logic icons
-  LOGIC: 'mdi:git-branch',
+  LOGIC: 'mdi:source-branch',
   CONDITION: 'mdi:source-fork',
   LOOP: 'mdi:loop',
 

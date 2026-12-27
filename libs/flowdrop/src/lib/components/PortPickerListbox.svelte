@@ -48,7 +48,7 @@
 </script>
 
 <script lang="ts" generics="T">
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import Input from '$lib/components/Input.svelte';
   import PortShapeSymbol from '$lib/components/ports/PortShapeSymbol.svelte';
   import PortLaneChip from '$lib/components/ports/PortLaneChip.svelte';

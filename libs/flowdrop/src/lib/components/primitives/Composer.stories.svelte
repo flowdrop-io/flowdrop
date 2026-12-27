@@ -3,7 +3,7 @@
   import { fn } from 'storybook/test';
   import type { ComponentProps } from 'svelte';
   import Composer from './Composer.svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import IconButton from './IconButton.svelte';
 
   const { Story } = defineMeta({

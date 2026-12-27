@@ -21,7 +21,7 @@
   import PipelineKanbanView from './PipelineKanbanView.svelte';
   import PipelineTableView from './PipelineTableView.svelte';
   import App from '$lib/components/App.svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import { logger } from '$lib/utils/logger.js';
   import type { Workflow, PipelineViewDef } from '$lib/types/index.js';
   import type { EndpointConfig } from '$lib/config/endpoints.js';

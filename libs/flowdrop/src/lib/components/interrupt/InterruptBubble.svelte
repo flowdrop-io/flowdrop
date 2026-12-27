@@ -12,7 +12,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import Button from '../primitives/Button.svelte';
   import ConfirmationPrompt from './ConfirmationPrompt.svelte';
   import ChoicePrompt from './ChoicePrompt.svelte';

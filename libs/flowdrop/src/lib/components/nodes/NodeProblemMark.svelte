@@ -17,7 +17,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import { getNodeProblem, type NodeProblem } from '../../utils/nodeProblem.js';
 
   interface Props {

@@ -17,7 +17,7 @@
 
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import { getInstance } from '../stores/getInstance.svelte.js';
   import { getMessages } from '../messages/context.js';
   import { cancelRun, listRuns, rerunRun, runsSupport } from '../services/runsService.js';

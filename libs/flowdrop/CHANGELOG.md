@@ -15,8 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A backend can hide a node type and put a word on it.** `palette: { hidden: true }` leaves the type out of the
   sidebar, the swap picker, console suggestions and the `list_types` and `search_types` tools. `marker`, with a `label`
   and optionally a `tone` and a `message`, shows a word such as "Deprecated" or "Beta" wherever the type is listed and in
-  the panel of its nodes, and gives it to agents. The two are independent, and the library attaches no meaning to the word. Nodes in a workflow keep
-  working. `tags` stay search keywords. (#82)
+  the panel of its nodes, and gives it to agents. The two are independent, and the library attaches no meaning to the
+  word. Nodes in a workflow keep working. `tags` stay search keywords. (#82)
 - **A host can keep a node's config panel closed: `onBeforeConfigOpen(node)`.** Return `false` and the panel stays
   closed, whether the gear, a double-click, the keyboard, the canvas menu, a click in Test mode or an agent asked for it.
   The node is still selected, and the agent is told. (#57)
@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   canvas, no publish entries on ports, no `interface_*` agent tools, and `interface` commands are refused. The
   workflow's `interface` data is kept and saved unchanged. `mountWorkflowEditor` takes the switch too. On by default.
   (#56)
+- **The icons the library uses ship with it,** so they also show where the Iconify API cannot be reached. A host can add
+  its own icons with `registerIcons()` (collections in Iconify's JSON format) and switch fetching off with
+  `setIconFetching(false)`; both apply to the whole page. Fetching stays on for other icons unless switched off.
+  (flowdrop_ui #3617761)
 
 ### Changed
 
@@ -42,6 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The default icons for "transform" and "logic" were blank:** `mdi:transform` and `mdi:git-branch` do not exist. They
+  are now `mdi:swap-horizontal` and `mdi:source-branch`. (flowdrop_ui #3617761)
 - **The code, template and markdown editors no longer show a line across the text while they have the focus.** The frame
   shows the focus. (#80)
 - **A menu is no longer cut off by the list or panel it is in,** such as the menu of the last row of an array field. Menus

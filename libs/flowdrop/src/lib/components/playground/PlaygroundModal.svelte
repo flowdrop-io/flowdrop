@@ -9,7 +9,7 @@
 
 <script lang="ts">
   import { warnStandalonePlaygroundDeprecated } from '../../utils/deprecation.js';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import Playground from './Playground.svelte';
   import type { Workflow } from '../../types/index.js';
   import type { FlowDropInstance } from '../../stores/instanceContainer.svelte.js';

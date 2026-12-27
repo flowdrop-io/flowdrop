@@ -9,6 +9,7 @@ bun.lockb
 api/**/bundled.yaml
 .svelte-kit/
 src/lib/schemas/
+src/lib/icons/bundledIcons.ts
 
 # Build outputs
 build/

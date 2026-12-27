@@ -21,7 +21,7 @@
 
 <script lang="ts">
   import type { NodeExecutionInfo } from '../types/index.js';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import StatusPill from './primitives/StatusPill.svelte';
   import { getStatusLabel, toPillStatus } from '../utils/nodeStatus.js';
   import { getMessages } from '../messages/context.js';

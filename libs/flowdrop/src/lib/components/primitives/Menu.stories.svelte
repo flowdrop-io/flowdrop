@@ -2,7 +2,7 @@
   import { defineMeta } from '@storybook/addon-svelte-csf';
   import Menu from './Menu.svelte';
   import type { MenuEntry } from './Menu.svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import { fn } from 'storybook/test';
 
   const { Story } = defineMeta({

@@ -46,6 +46,10 @@ export {
   sessionsEndpoints
 } from './config/endpoints.js';
 
+// Icons: add the host's own, and switch off fetching from the Iconify API. Page-wide.
+export { registerIcons, setIconFetching } from './icons/registry.svelte.js';
+export type { IconCollection, IconData, IconAlias } from './icons/types.js';
+
 // Authentication providers.
 export { NoAuthProvider, StaticAuthProvider, CallbackAuthProvider } from './types/auth.js';
 

@@ -8,7 +8,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import { slide } from 'svelte/transition';
   import { isHiddenMessage, type PlaygroundMessageLevel } from '../../types/playground.js';
   import { getInstance } from '../../stores/getInstance.svelte.js';

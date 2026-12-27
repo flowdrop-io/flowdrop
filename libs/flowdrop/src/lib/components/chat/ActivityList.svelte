@@ -5,7 +5,7 @@
   "✓ Used 4 tools · 1.6 s ›", that opens to the rows again.
 -->
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import ActivityRow from './ActivityRow.svelte';
   import {
     formatActivityDuration,

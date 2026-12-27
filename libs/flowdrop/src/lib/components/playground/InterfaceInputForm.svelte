@@ -10,7 +10,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import Card from '../primitives/Card.svelte';
   import Button from '../primitives/Button.svelte';
   import InputFields from './InputFields.svelte';

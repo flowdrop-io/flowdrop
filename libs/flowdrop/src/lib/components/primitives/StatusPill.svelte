@@ -29,7 +29,7 @@
 </script>
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import { getMessages } from '../../messages/context.js';
 
   interface Props {

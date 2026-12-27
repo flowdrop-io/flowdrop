@@ -16,7 +16,7 @@
   import { m } from '$lib/messages/index.js';
   import { Position, Handle } from '@xyflow/svelte';
   import type { ConfigValues, NodeMetadata } from '../../types/index.js';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import NodeConfigButton from './NodeConfigButton.svelte';
   import NodeProblemMark from './NodeProblemMark.svelte';
   import { getNodeProblem } from '../../utils/nodeProblem.js';

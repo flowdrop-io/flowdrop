@@ -36,7 +36,7 @@
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
   import { on } from 'svelte/events';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import { m } from '$lib/messages/index.js';
   import { isSeparator } from '../editor/contextMenu.js';
 

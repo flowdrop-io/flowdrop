@@ -12,7 +12,7 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import HeaderMenu from './HeaderMenu.svelte';
   import PanelHeader from '../primitives/PanelHeader.svelte';
   import IconButton from '../primitives/IconButton.svelte';

@@ -8,7 +8,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import type { MessageHierarchyItem } from '../../types/playground.js';
   import { m } from '$lib/messages/index.js';
 

@@ -12,7 +12,7 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import ReadOnlyDetails from './ReadOnlyDetails.svelte';
   import type { NodeTypeMarker } from '../types/index.js';
   import PanelHeader from './primitives/PanelHeader.svelte';

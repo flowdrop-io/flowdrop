@@ -127,5 +127,23 @@ export default ts.config(
         }
       ]
     }
+  },
+  {
+    // The library's own Icon brings the bundled icon data and obeys setIconFetching().
+    files: ['src/lib/**/*.ts', 'src/lib/**/*.svelte'],
+    ignores: ['src/lib/icons/**', 'src/lib/stories/**', 'src/lib/**/*.stories.*'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@iconify/svelte',
+              message: 'Import Icon from src/lib/icons/Icon.svelte.'
+            }
+          ]
+        }
+      ]
+    }
   }
 );

@@ -16,7 +16,7 @@
   import { getInstance } from '../stores/getInstance.svelte.js';
   import Toolbar from './primitives/Toolbar.svelte';
   import Segmented from './primitives/Segmented.svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import Button from './primitives/Button.svelte';
   import RunBar from './RunBar.svelte';
   import RunsMenu from './RunsMenu.svelte';

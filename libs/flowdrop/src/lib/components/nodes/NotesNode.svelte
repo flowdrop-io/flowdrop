@@ -11,7 +11,7 @@
 
 <script lang="ts">
   import type { ConfigValues, NodeMetadata } from '../../types/index.js';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import { onMount } from 'svelte';
   import NodeConfigButton from './NodeConfigButton.svelte';
   import NodeProblemMark from './NodeProblemMark.svelte';

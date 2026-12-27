@@ -10,7 +10,7 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import type { UISchemaGroup } from '$lib/types/uischema.js';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
 
   interface Props {
     /** The UISchema Group element to render */

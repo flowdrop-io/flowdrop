@@ -23,7 +23,7 @@
 <script lang="ts">
   import { Position, Handle } from '@xyflow/svelte';
   import type { NodePort } from '../../types/index.js';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import NodeConfigButton from './NodeConfigButton.svelte';
   import NodeTip from './NodeTip.svelte';
   import NodeProblemMark from './NodeProblemMark.svelte';

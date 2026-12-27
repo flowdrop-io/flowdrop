@@ -7,7 +7,7 @@
 
 <script lang="ts">
   import type { NodeMetadata, NodeCategory, WorkflowFormat, WorkflowNode } from '../types/index.js';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import Input from './Input.svelte';
   import { getNodeIcon, getCategoryIcon } from '../utils/icons.js';
   import { getCategoryColorToken } from '../utils/colors.js';

@@ -22,7 +22,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import Button from '$lib/components/Button.svelte';
   import { useFormReadOnly } from '$lib/components/form/readOnly.js';
   import Input from '$lib/components/Input.svelte';

@@ -28,7 +28,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import Tabs from './primitives/Tabs.svelte';
   import Button from './primitives/Button.svelte';
   import Switch from './primitives/Switch.svelte';

@@ -13,7 +13,7 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
 
   interface Props {
     /** Iconify name, e.g. `mdi:inbox-outline`. */

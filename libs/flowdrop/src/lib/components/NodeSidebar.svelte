@@ -14,7 +14,7 @@
   import type { NodeMetadata, NodeCategory, WorkflowFormat } from '../types/index.js';
   import LoadingSpinner from './LoadingSpinner.svelte';
   import Input from './Input.svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import { getNodeIcon, getCategoryIcon } from '../utils/icons.js';
   import { getCategoryColorToken } from '../utils/colors.js';
   import { getInstance } from '../stores/getInstance.svelte.js';

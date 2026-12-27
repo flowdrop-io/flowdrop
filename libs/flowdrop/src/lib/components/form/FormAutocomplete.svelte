@@ -61,7 +61,7 @@
   import { isBaseRelative, resolveAutocompleteUrl } from '$lib/utils/apiUrl.js';
   import { FLOWDROP_INSTANCE_KEY } from '$lib/stores/getInstance.svelte.js';
   import type { FlowDropInstance } from '$lib/stores/instanceContainer.svelte.js';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import type { AutocompleteConfig, AuthProvider } from '$lib/types/index.js';
   import type { FieldOption } from './types.js';
   import { authenticatedFetch } from '$lib/utils/fetchWithAuth.js';

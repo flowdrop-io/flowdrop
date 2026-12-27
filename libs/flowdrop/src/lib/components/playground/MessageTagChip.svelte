@@ -10,7 +10,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import type { MessageTag } from '../../types/playground.js';
 
   interface Props {

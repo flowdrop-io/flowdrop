@@ -2,7 +2,7 @@
   import { defineMeta } from '@storybook/addon-svelte-csf';
   import PanelHeader from './PanelHeader.svelte';
   import IconButton from './IconButton.svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
 
   const frame = (w: number) =>
     `width:${w}px; border:1px solid var(--fd-border); background:var(--fd-panel-bg); border-radius:var(--fd-radius-lg); overflow:hidden; padding-bottom:80px;`;

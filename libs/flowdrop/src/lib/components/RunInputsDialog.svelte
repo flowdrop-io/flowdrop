@@ -11,7 +11,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import InterfaceInputForm from './playground/InterfaceInputForm.svelte';
   import PanelHeader from './primitives/PanelHeader.svelte';
   import IconButton from './primitives/IconButton.svelte';

@@ -8,7 +8,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import { diffWords, diffArrays, diffJson } from 'diff';
   import type { Change } from 'diff';
   import { sanitizeHtml } from '../../utils/sanitize.js';

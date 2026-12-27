@@ -24,7 +24,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import SettingsPanel from './SettingsPanel.svelte';
   import PanelHeader from './primitives/PanelHeader.svelte';
   import IconButton from './primitives/IconButton.svelte';

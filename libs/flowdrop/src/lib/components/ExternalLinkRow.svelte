@@ -5,7 +5,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import Button from './primitives/Button.svelte';
 
   interface Props {

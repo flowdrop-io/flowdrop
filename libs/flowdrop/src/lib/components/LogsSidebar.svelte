@@ -6,7 +6,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import type { WorkflowNode as WorkflowNodeType } from '../types/index.js';
   import { m } from '$lib/messages/index.js';
 

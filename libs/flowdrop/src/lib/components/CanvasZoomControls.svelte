@@ -15,7 +15,7 @@
 
 <script lang="ts">
   import { ControlButton, Controls, Panel, useStore } from '@xyflow/svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import { CANVAS_FIT_PADDING } from '../utils/canvasFit.js';
   import { getMessages } from '$lib/messages/index.js';
   import WebMCPBridgeMenu from './WebMCPBridgeMenu.svelte';

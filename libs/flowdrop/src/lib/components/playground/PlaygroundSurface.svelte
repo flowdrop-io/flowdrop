@@ -11,7 +11,7 @@
 
 <script lang="ts">
   import { onMount, onDestroy, untrack, type Snippet } from 'svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import ExecutionConsole from './ExecutionConsole.svelte';
   import ControlPanel from './ControlPanel.svelte';
   import PlaygroundHeader from './PlaygroundHeader.svelte';

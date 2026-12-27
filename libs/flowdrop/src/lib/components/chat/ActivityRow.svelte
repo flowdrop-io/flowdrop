@@ -8,7 +8,7 @@
   the label is plain muted text.
 -->
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import type { ActivityStatus } from '../../chat/activity.js';
 
   interface Props {

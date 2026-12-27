@@ -10,7 +10,7 @@
   import { droppedDynamicPortKeys } from '../utils/nodeSwap.js';
   import { extractPortId } from '../utils/handleIds.js';
   import type { WorkflowEdge } from '../types/index.js';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import { getNodeIcon } from '../utils/icons.js';
   import { getCategoryColorToken } from '../utils/colors.js';
   import PortMappingRow from './PortMappingRow.svelte';

@@ -44,7 +44,7 @@
 
 <script lang="ts">
   import { useStore } from '@xyflow/svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import type { WorkflowSwimlanes } from '../types/index.js';
   import type { SetTags } from '../utils/swimlanes/tags.js';
   import { LANE_STRIP, LANE_TITLE, swimlanesBox } from '../utils/swimlanes/geometry.js';

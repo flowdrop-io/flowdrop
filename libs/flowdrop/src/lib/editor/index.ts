@@ -44,6 +44,10 @@
 export { default as WorkflowEditor } from '../components/WorkflowEditor.svelte';
 export { default as App } from '../components/App.svelte';
 
+// Icons: add the host's own, and switch off fetching from the Iconify API. Page-wide.
+export { registerIcons, setIconFetching } from '../icons/registry.svelte.js';
+export type { IconCollection, IconData, IconAlias } from '../icons/types.js';
+
 // ============================================================================
 // Node Components
 // ============================================================================

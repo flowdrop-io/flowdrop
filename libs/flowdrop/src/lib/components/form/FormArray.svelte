@@ -11,7 +11,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import Input from '../Input.svelte';
   import Select from '../primitives/Select.svelte';
   import Switch from '../primitives/Switch.svelte';

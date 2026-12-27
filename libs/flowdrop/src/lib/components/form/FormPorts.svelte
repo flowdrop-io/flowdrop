@@ -54,7 +54,7 @@
   import Menu, { type MenuEntry } from '../primitives/Menu.svelte';
   import InterfaceTag from '../InterfaceTag.svelte';
   import InterfaceNameInput from '../InterfaceNameInput.svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import { tick } from 'svelte';
 
   interface Props {

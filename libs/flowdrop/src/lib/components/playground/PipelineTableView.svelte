@@ -58,7 +58,7 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../../icons/Icon.svelte';
   import { createPipelineDataFetcher, resolveStatus } from './pipelineViewUtils.svelte.js';
   import { getStatusTextColor } from '$lib/utils/nodeStatus.js';
   import { formatMicroseconds } from '$lib/utils/duration.js';

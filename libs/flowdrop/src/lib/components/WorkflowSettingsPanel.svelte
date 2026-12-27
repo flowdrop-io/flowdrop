@@ -21,7 +21,7 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import Icon from '@iconify/svelte';
+  import Icon from '../icons/Icon.svelte';
   import PanelHeader from './primitives/PanelHeader.svelte';
   import Tabs, { tabId, tabPanelId } from './primitives/Tabs.svelte';
   import IconButton from './primitives/IconButton.svelte';
