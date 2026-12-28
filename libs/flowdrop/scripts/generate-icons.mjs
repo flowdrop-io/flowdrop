@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Writes the data of the icons the library uses to src/lib/icons/bundledIcons.ts,
- * so that they show without a request to the Iconify API.
+ * Writes the data of the icons the library uses to src/lib/icons, so that they show without
+ * a request to the Iconify API: all of them to bundledIcons.ts, and those that the components
+ * of `/ui` draw themselves to controlIcons.ts.
  *
  *   node scripts/generate-icons.mjs          write the file
  *   node scripts/generate-icons.mjs --check  fail when it is out of date
@@ -15,7 +16,16 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const libDir = join(pkgRoot, 'src/lib');
-export const OUTPUT_PATH = join(libDir, 'icons/bundledIcons.ts');
+/** The components of `/ui` that have icons. */
+const CONTROL_DIRS = ['components/primitives', 'components/surfaces'].map((dir) =>
+  join(libDir, dir)
+);
+
+/** The files to write: which export each has, and the folders whose icons go into it. */
+export const OUTPUTS = [
+  { path: join(libDir, 'icons/bundledIcons.ts'), name: 'bundledIcons', dirs: [libDir] },
+  { path: join(libDir, 'icons/controlIcons.ts'), name: 'controlIcons', dirs: CONTROL_DIRS }
+];
 
 /** Icon sets the library may name. Each needs its @iconify-json devDependency. */
 const PREFIXES = ['heroicons', 'mdi'];
@@ -60,14 +70,14 @@ function sourceFiles(dir) {
     }
     const isSource = /\.(ts|js|svelte)$/.test(entry.name);
     const isExtra = /\.(stories|test|spec)\./.test(entry.name);
-    return isSource && !isExtra && path !== OUTPUT_PATH ? [path] : [];
+    return isSource && !isExtra && !OUTPUTS.some((output) => output.path === path) ? [path] : [];
   });
 }
 
-/** Every icon name in src/lib, with the first file that names it. */
-export function usedIcons() {
+/** Every icon name in these folders, with the first file that names it. */
+export function usedIcons(dirs = [libDir]) {
   const used = new Map();
-  for (const file of sourceFiles(libDir).sort()) {
+  for (const file of dirs.flatMap(sourceFiles).sort()) {
     const code = readFileSync(file, 'utf8');
     for (const [, , prefix] of code.matchAll(AS_ICON)) {
       if (!PREFIXES.includes(prefix)) {
@@ -121,8 +131,10 @@ function collections(used) {
   return result;
 }
 
-export function generate() {
-  const body = collections(usedIcons())
+/** The contents of one of `OUTPUTS`. */
+export function generate({ name, dirs }) {
+  const body = collections(usedIcons(dirs))
+    .filter(({ icons }) => Object.keys(icons).length > 0)
     .map(({ prefix, icons, ...size }) => {
       const lines = (object) =>
         Object.entries(object)
@@ -150,7 +162,7 @@ ${MIT.trim()
   .map((line) => ` * ${line}`.trimEnd())
   .join('\n')}
  */
-export const bundledIcons: IconCollection[] = [
+export const ${name}: IconCollection[] = [
 ${body}
 ];
 `;
@@ -158,14 +170,17 @@ ${body}
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    const output = generate();
-    if (!process.argv.includes('--check')) {
-      writeFileSync(OUTPUT_PATH, output);
-      console.log(`Generated ${relative(pkgRoot, OUTPUT_PATH)}`);
-    } else if (readFileSync(OUTPUT_PATH, 'utf8') !== output) {
-      throw new Error("Bundled icons are out of date. Run 'pnpm run icons:generate'.");
-    } else {
-      console.log('Bundled icons are up to date.');
+    for (const output of OUTPUTS) {
+      const file = relative(pkgRoot, output.path);
+      const code = generate(output);
+      if (!process.argv.includes('--check')) {
+        writeFileSync(output.path, code);
+        console.log(`Generated ${file}`);
+      } else if (readFileSync(output.path, 'utf8') !== code) {
+        throw new Error(`${file} is out of date. Run 'pnpm run icons:generate'.`);
+      } else {
+        console.log(`${file} is up to date.`);
+      }
     }
   } catch (error) {
     console.error(`ERROR: ${error.message}`);

@@ -15,7 +15,7 @@
 -->
 
 <script lang="ts">
-  import Icon from '../../icons/Icon.svelte';
+  import Icon from '../../icons/ControlIcon.svelte';
 
   export interface SegmentedOption {
     /** Value written to `value` when chosen */

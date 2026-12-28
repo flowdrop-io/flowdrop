@@ -90,7 +90,7 @@
 
   <!-- Current node info -->
   <div class="swap-picker__current">
-    <span class="swap-picker__current-label">Current:</span>
+    <span class="swap-picker__current-label">{m().swap.current}</span>
     <span class="swap-picker__current-name">{nodeCanvasLabel(currentNode)}</span>
   </div>
 
@@ -99,7 +99,7 @@
     <button class="swap-picker__upgrade" onclick={() => onSelect(versionUpgrade!)}>
       <Icon icon="heroicons:arrow-up-circle" />
       <div class="swap-picker__upgrade-info">
-        <span class="swap-picker__upgrade-title">Upgrade Available</span>
+        <span class="swap-picker__upgrade-title">{m().swap.upgradeAvailable}</span>
         <span class="swap-picker__upgrade-detail">
           v{currentNode.data.metadata.version} &rarr; v{versionUpgrade.version}
         </span>

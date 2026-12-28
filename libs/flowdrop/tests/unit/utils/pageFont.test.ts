@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { pageFont, readPageFont, NO_PAGE_FONT_ATTR } from '../../../src/lib/utils/pageFont.js';
 import { portal } from '../../../src/lib/utils/portal.js';
 
@@ -38,15 +38,33 @@ describe('pageFont', () => {
     expect(root.children).toHaveLength(1);
   });
 
-  it('waits for an editor that is not on the page yet', async () => {
+  it('waits for an editor that is not on the page yet, without asking every frame', () => {
+    const frame = vi.spyOn(window, 'requestAnimationFrame');
+    let resized = () => {};
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe() {}
+        disconnect = disconnect;
+      }
+    );
     const { around, root } = page('Georgia');
     around.remove();
     const action = pageFont(root);
     expect(root.hasAttribute(NO_PAGE_FONT_ATTR)).toBe(false);
     around.style.fontFamily = 'initial';
     document.body.appendChild(around);
-    await expect.poll(() => root.hasAttribute(NO_PAGE_FONT_ATTR)).toBe(true);
+    resized();
+    expect(root.hasAttribute(NO_PAGE_FONT_ATTR)).toBe(true);
+    expect(disconnect).toHaveBeenCalled();
+    expect(frame).not.toHaveBeenCalled();
     action?.destroy();
+    vi.unstubAllGlobals();
+    frame.mockRestore();
   });
 
   it('follows a stylesheet that loads later, until it is destroyed', () => {

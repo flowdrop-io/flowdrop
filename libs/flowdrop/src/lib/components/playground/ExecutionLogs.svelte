@@ -147,7 +147,7 @@
   >
     <div class="execution-logs__title">
       <Icon icon="mdi:console" />
-      <span>Execution Logs</span>
+      <span>{m().logs.title}</span>
       {#if logCounts.all > 0}
         <span class="execution-logs__badge">{logCounts.all}</span>
       {/if}
@@ -177,7 +177,7 @@
             class:execution-logs__filter--active={levelFilter === 'all'}
             onclick={() => (levelFilter = 'all')}
           >
-            All ({logCounts.all})
+            {m().logs.filterAll({ n: logCounts.all })}
           </button>
           <button
             type="button"
@@ -185,7 +185,7 @@
             class:execution-logs__filter--active={levelFilter === 'info'}
             onclick={() => (levelFilter = 'info')}
           >
-            Info ({logCounts.info})
+            {m().logs.filterInfo({ n: logCounts.info })}
           </button>
           <button
             type="button"
@@ -193,7 +193,7 @@
             class:execution-logs__filter--active={levelFilter === 'warning'}
             onclick={() => (levelFilter = 'warning')}
           >
-            Warning ({logCounts.warning})
+            {m().logs.filterWarning({ n: logCounts.warning })}
           </button>
           <button
             type="button"
@@ -201,7 +201,7 @@
             class:execution-logs__filter--active={levelFilter === 'error'}
             onclick={() => (levelFilter = 'error')}
           >
-            Error ({logCounts.error})
+            {m().logs.filterError({ n: logCounts.error })}
           </button>
         </div>
         <button
@@ -209,7 +209,7 @@
           class="execution-logs__export"
           onclick={exportLogs}
           disabled={filteredLogs.length === 0}
-          title="Export logs"
+          title={m().logs.exportHint}
         >
           <Icon icon="mdi:download" />
         </button>
@@ -220,7 +220,7 @@
         {#if filteredLogs.length === 0}
           <div class="execution-logs__empty">
             <Icon icon="mdi:file-document-outline" />
-            <span>No logs to display</span>
+            <span>{m().logs.noneShown}</span>
           </div>
         {:else}
           {#each filteredLogs as log (log.id)}

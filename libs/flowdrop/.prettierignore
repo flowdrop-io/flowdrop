@@ -10,6 +10,7 @@ api/**/bundled.yaml
 .svelte-kit/
 src/lib/schemas/
 src/lib/icons/bundledIcons.ts
+src/lib/icons/controlIcons.ts
 
 # Build outputs
 build/

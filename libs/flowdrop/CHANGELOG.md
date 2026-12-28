@@ -50,7 +50,9 @@ Fixed.
 - **The icons the library uses ship with it,** so they also show where the Iconify API cannot be reached. A host can add
   its own icons with `registerIcons()` (collections in Iconify's JSON format) and switch fetching off with
   `setIconFetching(false)`; both apply to the whole page. A collection that Iconify refuses is named in the
-  browser's console. Fetching stays on for other icons unless switched off.
+  browser's console. Fetching stays on for other icons unless switched off. A page that uses only components of
+  `@flowdrop/flowdrop/ui` gets just the few icons these draw themselves; other names it gives them are fetched, or
+  registered, as before.
   (flowdrop_ui #3617761)
 - **A registered icon with the name of one of the library's replaces it wherever the host or backend names the icon:**
   node types, categories, message tags, the host's own navbar actions, breadcrumbs, external edit links and pipeline

@@ -164,18 +164,18 @@
     <button class="swap-editor__back" onclick={onBack} aria-label={m().layout.backToNodeSelection}>
       <Icon icon="heroicons:arrow-left" />
     </button>
-    <h2 class="swap-editor__title">Swap Mapping</h2>
+    <h2 class="swap-editor__title">{m().swap.title}</h2>
   </div>
 
   <!-- Summary bar -->
   <div class="swap-editor__summary">
     <div class="swap-editor__node-info">
-      <span class="swap-editor__label">From</span>
+      <span class="swap-editor__label">{m().swap.from}</span>
       <span class="swap-editor__node-name">{localState.oldNode.data.label}</span>
     </div>
     <Icon icon="heroicons:arrow-right" />
     <div class="swap-editor__node-info">
-      <span class="swap-editor__label">To</span>
+      <span class="swap-editor__label">{m().swap.to}</span>
       <div class="swap-editor__node-target">
         <span
           class="swap-editor__node-icon"
@@ -201,7 +201,7 @@
   {#snippet dynamicPortNote()}
     {#if hasDroppedDynamicPorts}
       <div class="swap-editor__info-row">
-        Dynamic inputs, outputs and branches are not carried over.
+        {m().swap.dynamicPortsDropped}
       </div>
     {/if}
   {/snippet}
@@ -221,7 +221,7 @@
         </div>
 
         {#if inputMappings.length > 0}
-          <div class="swap-editor__section-label">Inputs</div>
+          <div class="swap-editor__section-label">{m().swap.inputs}</div>
           {#each inputMappings as mapping (mapping.edge.id)}
             {@const globalIndex = localState.portMappings.indexOf(mapping)}
             <PortMappingRow
@@ -235,7 +235,7 @@
         {/if}
 
         {#if outputMappings.length > 0}
-          <div class="swap-editor__section-label">Outputs</div>
+          <div class="swap-editor__section-label">{m().swap.outputs}</div>
           {#each outputMappings as mapping (mapping.edge.id)}
             {@const globalIndex = localState.portMappings.indexOf(mapping)}
             <PortMappingRow
@@ -263,7 +263,7 @@
           class:swap-editor__section-heading--spaced={connectionCount > 0}
         >
           <Icon icon="heroicons:cog-6-tooth" />
-          Configuration
+          {m().swap.configHeading}
         </div>
         <p class="swap-editor__help">
           <strong>{m().swap.carryOver}</strong>
@@ -299,16 +299,16 @@
   <!-- Actions -->
   <div class="swap-editor__actions">
     <button class="swap-editor__btn swap-editor__btn--cancel" onclick={onCancel} type="button">
-      Cancel
+      {m().swap.cancel}
     </button>
     <button
       class="swap-editor__btn swap-editor__btn--confirm"
       class:swap-editor__btn--danger={hasDataLoss}
       onclick={handleConfirm}
       type="button"
-      aria-label={hasDataLoss ? m().swap.swapAnyway({ n: droppedCount }) : 'Confirm swap'}
+      aria-label={hasDataLoss ? m().swap.swapAnyway({ n: droppedCount }) : m().swap.confirm}
     >
-      {hasDataLoss ? 'Swap Anyway' : 'Confirm Swap'}
+      {hasDataLoss ? m().swap.confirmWithLoss : m().swap.confirm}
     </button>
   </div>
 </div>

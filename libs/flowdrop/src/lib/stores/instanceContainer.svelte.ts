@@ -351,6 +351,26 @@ export interface CreateInstanceOptions {
 let instanceCounter = 0;
 
 /**
+ * What the mounted surfaces provide to an instance; reading `current` is reactive.
+ *
+ * The list is kept outside the state: a component takes its entry back while it is
+ * destroyed, and state read then can be from before the same update. Where one editor
+ * replaces another, that would drop the entry of the new one.
+ */
+function createProviders<T>() {
+  let entries: T[] = [];
+  let current = $state.raw<T[]>([]);
+  return {
+    get current() {
+      return current;
+    },
+    change(next: (entries: T[]) => T[]): void {
+      current = entries = next(entries);
+    }
+  };
+}
+
+/**
  * Create a fully wired FlowDrop instance.
  *
  * Creation order matters: history first, then stores that depend on it
@@ -411,7 +431,7 @@ export function createFlowDropInstance(options: CreateInstanceOptions = {}): Flo
   // Providers, oldest first: the last one answers; withdrawing one restores the one before.
   let allowlistProviders = $state.raw<Array<() => readonly string[] | null>>([]);
   let readOnlyProviders = $state.raw<Array<() => boolean>>([]);
-  let workflowInterfaceProviders = $state.raw<Array<() => boolean>>([]);
+  const workflowInterfaceProviders = createProviders<() => boolean>();
 
   const cleanups: Array<() => void> = [
     () => historyBindings.cleanup(),
@@ -434,9 +454,9 @@ export function createFlowDropInstance(options: CreateInstanceOptions = {}): Flo
   ];
 
   /** The getters provided, the one that counts last. */
-  let providedMessages: { get: () => Messages }[] = [];
+  const providedMessages = createProviders<{ get: () => Messages }>();
   let ownMessages: { get: () => Messages } | undefined;
-  const readMessages = (): Messages => providedMessages.at(-1)?.get() ?? defaultMessages;
+  const readMessages = (): Messages => providedMessages.current.at(-1)?.get() ?? defaultMessages;
   let words: NodeWords | undefined;
 
   const instance: FlowDropInstance = {
@@ -517,13 +537,12 @@ export function createFlowDropInstance(options: CreateInstanceOptions = {}): Flo
       };
     },
     get workflowInterface() {
-      return workflowInterfaceProviders.at(-1)?.() ?? true;
+      return workflowInterfaceProviders.current.at(-1)?.() ?? true;
     },
     provideWorkflowInterface(read) {
-      workflowInterfaceProviders = [...workflowInterfaceProviders, read];
-      return () => {
-        workflowInterfaceProviders = workflowInterfaceProviders.filter((p) => p !== read);
-      };
+      workflowInterfaceProviders.change((entries) => [...entries, read]);
+      return () =>
+        workflowInterfaceProviders.change((entries) => entries.filter((p) => p !== read));
     },
     get measureNode() {
       return measureNodeFn;
@@ -540,17 +559,16 @@ export function createFlowDropInstance(options: CreateInstanceOptions = {}): Flo
       }));
     },
     setMessages(get) {
-      providedMessages = providedMessages.filter((entry) => entry !== ownMessages);
-      ownMessages = { get };
-      providedMessages.push(ownMessages);
+      const before = ownMessages;
+      const entry = (ownMessages = { get });
+      providedMessages.change((entries) => [...entries.filter((other) => other !== before), entry]);
     },
     provideMessages(get, surface = 'editor') {
       const entry = { get };
-      if (surface === 'editor') providedMessages.push(entry);
-      else providedMessages.unshift(entry);
-      return () => {
-        providedMessages = providedMessages.filter((other) => other !== entry);
-      };
+      providedMessages.change((entries) =>
+        surface === 'editor' ? [...entries, entry] : [entry, ...entries]
+      );
+      return () => providedMessages.change((entries) => entries.filter((other) => other !== entry));
     },
     onDestroy(fn) {
       cleanups.push(fn);

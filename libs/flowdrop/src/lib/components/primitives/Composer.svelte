@@ -23,7 +23,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLTextareaAttributes } from 'svelte/elements';
-  import Icon from '../../icons/Icon.svelte';
+  import Icon from '../../icons/ControlIcon.svelte';
   import { getMessages } from '../../messages/context.js';
   import IconButton from './IconButton.svelte';
 

@@ -949,6 +949,30 @@ const messagesFrom = (
 
   // Swapping a step for one of another type.
   swap: {
+    title: 'Swap Mapping',
+    from: 'From',
+    to: 'To',
+    current: 'Current:',
+    upgradeAvailable: 'Upgrade Available',
+    inputs: 'Inputs',
+    outputs: 'Outputs',
+    configHeading: 'Configuration',
+    dynamicPortsDropped: 'Dynamic inputs, outputs and branches are not carried over.',
+    // How the new port was found.
+    match: {
+      id: 'ID match',
+      name: 'Name match',
+      type: 'Type match',
+      manual: 'Manual',
+      unmapped: 'No match'
+    },
+    newPortFor: ({ port }: { port: string }) => `New port for ${port}`,
+    portInUse: '(in use)',
+    resetPort: 'reset',
+    keptAsIs: 'Kept as is',
+    cancel: 'Cancel',
+    confirm: 'Confirm Swap',
+    confirmWithLoss: 'Swap Anyway',
     // The undo step a swap leaves.
     historyEntry: ({ from, to }: { from: string; to: string }) => `Swap ${step}: ${from} → ${to}`,
     dropWire: `(Drop ${wire})`,
@@ -970,6 +994,21 @@ const messagesFrom = (
   },
 
   logs: {
+    title: 'Execution Logs',
+    titleOf: ({ label }: { label: string }) => `Logs: ${label}`,
+    total: 'Total log entries',
+    shown: ({ n, total }: { n: number; total: number }) => `${n} of ${total} log entries`,
+    empty: 'No execution logs yet',
+    // No line of the chosen level.
+    noneShown: 'No logs to display',
+    filterAll: ({ n }: { n: number }) => `All (${n})`,
+    filterInfo: ({ n }: { n: number }) => `Info (${n})`,
+    filterWarning: ({ n }: { n: number }) => `Warning (${n})`,
+    filterError: ({ n }: { n: number }) => `Error (${n})`,
+    clear: 'Clear',
+    export: 'Export',
+    exportHint: 'Export logs',
+    closeHint: 'Close logs sidebar (Esc)',
     // Behind a line of the exported log.
     ofNode: ({ kind = step, label, id }: { kind?: string; label: string; id: string }) =>
       `(${capitalized(kind)}: ${label}, ${id})`,
@@ -979,8 +1018,88 @@ const messagesFrom = (
     columnStep: Step
   },
 
-  // Rows of the editor settings that name what is on the canvas.
+  // The editor settings. `…Help` is the line under a row's title.
   settingsPanel: {
+    categories: {
+      theme: 'Theme',
+      editor: 'Editor',
+      ui: 'UI',
+      behavior: 'Behavior',
+      api: 'API'
+    },
+    colorScheme: 'Color scheme',
+    colorSchemeHelp: 'Choose your preferred color scheme',
+    showGrid: 'Show grid',
+    showGridHelp: 'Display grid lines on the canvas',
+    snapToGrid: 'Snap to grid',
+    gridSize: 'Grid size',
+    layoutGapX: 'Layout gap between columns',
+    layoutGapXHelp:
+      'Space kept between cards side by side by Tidy up and the layout commands. Rounded to 20 px.',
+    layoutGapY: 'Layout gap between stacked cards',
+    layoutGapYHelp:
+      'Space kept between cards one above the other by Tidy up and the layout commands. Rounded to 20 px.',
+    showMinimap: 'Show minimap',
+    showMinimapHelp: 'Display navigation minimap',
+    defaultZoom: 'Default zoom',
+    defaultZoomHelp: 'Initial zoom level (1 = 100%)',
+    fitViewOnLoad: 'Fit view on load',
+    fitViewOnLoadHelp: 'Automatically fit workflow to view when loading',
+    proximityConnect: 'Proximity connect',
+    proximityDistance: 'Proximity distance',
+    proximityDistanceHelp: 'Distance threshold in pixels for proximity connect',
+    showDescriptions: 'Show descriptions',
+    sidebarCollapsed: 'Start with sidebar collapsed',
+    compactMode: 'Compact mode',
+    compactModeHelp: 'Use compact UI with smaller spacing',
+    theme: 'Theme',
+    themeHelp: 'Visual style and layout of the editor',
+    consolePlacement: 'Console',
+    consolePlacementHelp: 'Where the console opens',
+    autoSave: 'Auto-save',
+    autoSaveHelp: 'Automatically save changes',
+    autoSaveInterval: 'Auto-save interval',
+    autoSaveIntervalHelp: 'Time between auto-saves in milliseconds',
+    storeDrafts: 'Keep drafts in this browser',
+    undoHistoryLimit: 'Undo history limit',
+    undoHistoryLimitHelp: 'Maximum number of undo steps (0 to disable)',
+    confirmDelete: 'Confirm before deleting',
+    assistantMode: 'AI Assistant mode',
+    assistantModeHelp:
+      'Tools: the assistant calls the editor tools in a loop and asks before changing the workflow. ' +
+      'Text (legacy): one reply with a command block you apply by hand. ' +
+      'Tools needs a backend that supports tool-calling turns; otherwise the panel falls back to Text.',
+    assistantAutoRetry: 'AI Assistant auto-retry',
+    assistantAutoRetryHelp: 'Automatically ask the AI to self-correct when commands fail',
+    assistantLayout: 'AI Assistant layout changes',
+    timeout: 'Request timeout',
+    timeoutHelp: 'API request timeout in milliseconds',
+    retryEnabled: 'Retry failed requests',
+    retryEnabledHelp: 'Automatically retry failed requests',
+    retryAttempts: 'Retry attempts',
+    retryAttemptsHelp: 'Maximum number of retry attempts',
+    cacheEnabled: 'Cache responses',
+    cacheEnabledHelp: 'Cache API responses for better performance',
+    // Where a panel opens.
+    placement: { sidebar: 'Right sidebar', modal: 'Modal window', below: 'Bottom panel' },
+    assistantModes: { tools: 'Tools', dsl: 'Text (legacy)' },
+    zoomOutline: 'Outline',
+    zoomGlyph: 'Glyph',
+    zoomMap: 'Map',
+    zoomStartsBelow: ({ n }: { n: number }) => `Starts below ${n}%`,
+    zoomStartsBelowLabel: ({ level }: { level: string }) => `${level} starts below`,
+    resetToDefaults: 'Reset to defaults',
+    confirmReset: 'Confirm reset',
+    resetQuestion: 'Reset to defaults?',
+    resetTabQuestion: ({ tab }: { tab: string }) => `Reset ${tab} settings?`,
+    reset: 'Reset',
+    resetTab: 'This tab',
+    resetAll: 'All settings',
+    cancel: 'Cancel',
+    sync: 'Sync to Cloud',
+    syncing: 'Syncing...',
+    syncHelp: 'Sync settings to cloud',
+    close: 'Close',
     snapToGridHelp: `Snap ${steps} and ${terms.note.many} to the grid when dragging`,
     gridSizeHelp: `Grid cell size in pixels. Both sizes keep ${wires} able to line up straight between ${steps}.`,
     proximityConnectHelp: `Auto-connect compatible ports when dragging ${steps} near each other`,

@@ -5,6 +5,7 @@
 -->
 
 <script lang="ts">
+  import { m } from '../messages/index.js';
   import type { EditableConfigMapping } from '../utils/nodeSwap.js';
 
   interface Props {
@@ -29,7 +30,7 @@
   </div>
 
   {#if !mapping.isFlat}
-    <div class="config-mapping-row__complex">Kept as is</div>
+    <div class="config-mapping-row__complex">{m().swap.keptAsIs}</div>
   {:else}
     <div class="config-mapping-row__values">
       {#if mapping.carryOver}
@@ -49,7 +50,7 @@
       onclick={() => onToggle(mapping.key)}
       type="button"
     >
-      {mapping.carryOver ? 'Carry over' : 'Use default'}
+      {mapping.carryOver ? m().swap.carryOver : m().swap.useDefault}
     </button>
   {/if}
 </div>

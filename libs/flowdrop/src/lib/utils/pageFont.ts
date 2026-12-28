@@ -36,22 +36,27 @@ export function readPageFont(root: HTMLElement): string {
 export function pageFont(root: HTMLElement): { destroy(): void } | void {
   // Inside another editor root, that one has the font.
   if (root.parentElement?.closest('.flowdrop-root')) return;
-  let frame = 0;
-  const read = (): void => {
-    // A host may build the editor before it puts it on the page.
-    if (root.isConnected) readPageFont(root);
-    else frame = requestAnimationFrame(read);
-  };
+  const read = (): void => void readPageFont(root);
   const loaded = (event: Event): void => {
     if (event.target instanceof HTMLLinkElement) read();
   };
   read();
+  // A host may build the editor before it puts it on the page: this hears when it gets a size.
+  let arrival: ResizeObserver | undefined;
+  if (!root.isConnected) {
+    arrival = new ResizeObserver(() => {
+      if (!root.isConnected) return;
+      arrival?.disconnect();
+      read();
+    });
+    arrival.observe(root);
+  }
   window.addEventListener('load', read);
   // The one of a stylesheet does not bubble and never reaches window: caught on the way down.
   document.addEventListener('load', loaded, true);
   return {
     destroy() {
-      cancelAnimationFrame(frame);
+      arrival?.disconnect();
       window.removeEventListener('load', read);
       document.removeEventListener('load', loaded, true);
     }

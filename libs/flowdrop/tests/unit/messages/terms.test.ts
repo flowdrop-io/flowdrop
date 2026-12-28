@@ -96,7 +96,8 @@ describe('the English texts', () => {
     'bus.dataOnlyBody',
     'swimlanes.penSizing',
     'chat.tools.failedSummary',
-    'workflowInterface.composerStep'
+    'workflowInterface.composerStep',
+    'settingsPanel.undoHistoryLimitHelp'
   ]);
 
   it('have the right article for a renamed term', () => {

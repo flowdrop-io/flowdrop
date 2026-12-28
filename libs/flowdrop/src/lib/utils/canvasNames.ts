@@ -61,8 +61,8 @@ export interface WireNamer {
 export function createWireNamer(): WireNamer {
   const namedOf = new WeakMap<WorkflowEdge, WorkflowEdge>();
   const plainOf = new WeakMap<WorkflowEdge, WorkflowEdge>();
-  // The names given here, by wire.
-  const given = new Map<string, string>();
+  // By the attributes object each named wire gets for itself, which a copy still has.
+  const given = new WeakMap<object, { name: string; wire: WorkflowEdge }>();
   let last: WorkflowEdge[] = [];
 
   return {
@@ -73,13 +73,16 @@ export function createWireNamer(): WireNamer {
         const ariaLabel =
           wire.ariaLabel ??
           messages.canvas.wire({ from: labelOf(wire.source), to: labelOf(wire.target) });
-        if (wire.ariaLabel) given.delete(wire.id);
-        else given.set(wire.id, ariaLabel);
-        const domAttributes = wire.domAttributes ?? role;
+        const attributes = wire.domAttributes ?? role;
         const before = namedOf.get(wire);
-        if (before?.ariaLabel === ariaLabel && before.domAttributes === domAttributes)
+        if (
+          before?.ariaLabel === ariaLabel &&
+          before.domAttributes?.['aria-roledescription'] === attributes['aria-roledescription']
+        )
           return before;
+        const domAttributes = { ...attributes };
         const now: WorkflowEdge = { ...wire, ariaLabel, domAttributes };
+        given.set(domAttributes, { name: ariaLabel, wire });
         namedOf.set(wire, now);
         plainOf.set(now, wire);
         return now;
@@ -92,10 +95,14 @@ export function createWireNamer(): WireNamer {
         const plain = plainOf.get(wire);
         if (plain) return plain;
         // The library made its own copy (a selection), or a wire that never had a name.
-        const rest = withoutRole(wire);
-        if (!wire.ariaLabel || wire.ariaLabel !== given.get(wire.id)) return rest;
-        const { ariaLabel: _name, ...bare } = rest;
-        return bare as WorkflowEdge;
+        const ours = wire.domAttributes && given.get(wire.domAttributes);
+        if (!ours) return wire;
+        const { ariaLabel, domAttributes: _attributes, ...rest } = wire;
+        const own: Partial<WorkflowEdge> = {};
+        const label = ariaLabel === ours.name ? ours.wire.ariaLabel : ariaLabel;
+        if (label !== undefined) own.ariaLabel = label;
+        if (ours.wire.domAttributes) own.domAttributes = ours.wire.domAttributes;
+        return { ...rest, ...own } as WorkflowEdge;
       })
   };
 }

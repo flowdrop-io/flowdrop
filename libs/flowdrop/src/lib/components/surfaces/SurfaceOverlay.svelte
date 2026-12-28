@@ -11,7 +11,7 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import Icon from '../../icons/Icon.svelte';
+  import Icon from '../../icons/ControlIcon.svelte';
   import PanelHeader from '../primitives/PanelHeader.svelte';
   import IconButton from '../primitives/IconButton.svelte';
   import { portal } from '$lib/utils/portal.js';

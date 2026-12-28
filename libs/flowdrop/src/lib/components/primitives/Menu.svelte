@@ -57,7 +57,7 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import Icon from '../../icons/Icon.svelte';
+  import Icon from '../../icons/ControlIcon.svelte';
   import IconButton from './IconButton.svelte';
   import { getMessages } from '../../messages/context.js';
   import { anchoredPopover } from '../../utils/anchoredPopover.js';

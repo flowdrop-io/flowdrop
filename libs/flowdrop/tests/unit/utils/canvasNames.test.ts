@@ -53,6 +53,15 @@ describe('createWireNamer', () => {
     expect(namer.unnamed([{ ...named, selected: true }])).toEqual([{ ...own, selected: true }]);
   });
 
+  it('strips the name of a wire that left the workflow, and only its own', () => {
+    const namer = createWireNamer();
+    const plain = wire('e1');
+    const [named] = namer.named([plain], labelOf, defaultMessages);
+    namer.named([], labelOf, defaultMessages);
+    expect(namer.unnamed([{ ...named, selected: true }])).toEqual([{ ...plain, selected: true }]);
+    expect(namer.unnamed([{ ...named, ariaLabel: 'Approved' }])[0].ariaLabel).toBe('Approved');
+  });
+
   it('keeps a name that came with the wire', () => {
     const namer = createWireNamer();
     const own = wire('e1', { ariaLabel: 'Approved' });

@@ -179,13 +179,13 @@
     <div class="logs-sidebar__title-section">
       <h2 class="logs-sidebar__title">
         {#if props.selectedNode}
-          Logs: {props.selectedNode.data.label}
+          {m().logs.titleOf({ label: props.selectedNode.data.label })}
         {:else}
-          Execution Logs
+          {m().logs.title}
         {/if}
       </h2>
       {#if props.logs.length > 0}
-        <div class="logs-sidebar__count" title="Total log entries">
+        <div class="logs-sidebar__count" title={m().logs.total}>
           <Icon icon="mdi:file-document-outline" />
           {props.logs.length}
         </div>
@@ -194,7 +194,7 @@
     <button
       class="logs-sidebar__close-btn"
       onclick={handleClose}
-      title="Close logs sidebar (Esc)"
+      title={m().logs.closeHint}
       aria-label={m().layout.closeLogsSidebar}
     >
       <Icon icon="mdi:close" />
@@ -245,7 +245,7 @@
           {#if props.selectedNode}
             {m().logs.emptyForStep}
           {:else}
-            No execution logs yet
+            {m().logs.empty}
           {/if}
         </p>
       </div>
@@ -262,7 +262,7 @@
         disabled={props.logs.length === 0}
       >
         <Icon icon="mdi:delete" />
-        Clear
+        {m().logs.clear}
       </button>
       <button
         type="button"
@@ -271,13 +271,13 @@
         disabled={props.logs.length === 0}
       >
         <Icon icon="mdi:download" />
-        Export
+        {m().logs.export}
       </button>
     </div>
 
     {#if props.logs.length > 0}
       <p class="logs-sidebar__info-text">
-        {filteredLogs.length} of {props.logs.length} log entries
+        {m().logs.shown({ n: filteredLogs.length, total: props.logs.length })}
       </p>
     {/if}
   </div>

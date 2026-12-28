@@ -40,7 +40,7 @@
   import { m } from '$lib/messages/index.js';
   import type { ConfigSchema } from '$lib/types/index.js';
   import type { SettingsCategory } from '$lib/types/settings.js';
-  import { SETTINGS_CATEGORIES, SETTINGS_CATEGORY_LABELS } from '$lib/types/settings.js';
+  import { SETTINGS_CATEGORIES } from '$lib/types/settings.js';
   import {
     getSettings,
     updateSettings,
@@ -116,8 +116,8 @@
       properties: {
         preference: {
           type: 'string',
-          title: 'Color scheme',
-          description: 'Choose your preferred color scheme',
+          title: texts.colorScheme,
+          description: texts.colorSchemeHelp,
           oneOf: [
             { const: 'light', title: 'Light' },
             { const: 'dark', title: 'Dark' },
@@ -132,19 +132,19 @@
       properties: {
         showGrid: {
           type: 'boolean',
-          title: 'Show grid',
-          description: 'Display grid lines on the canvas',
+          title: texts.showGrid,
+          description: texts.showGridHelp,
           default: true
         },
         snapToGrid: {
           type: 'boolean',
-          title: 'Snap to grid',
+          title: texts.snapToGrid,
           description: texts.snapToGridHelp,
           default: true
         },
         gridSize: {
           type: 'number',
-          title: 'Grid size',
+          title: texts.gridSize,
           description: texts.gridSizeHelp,
           oneOf: [
             { const: '10', title: '10 px' },
@@ -154,57 +154,55 @@
         },
         layoutGapX: {
           type: 'number',
-          title: 'Layout gap between columns',
-          description:
-            'Space kept between cards side by side by Tidy up and the layout commands. Rounded to 20 px.',
+          title: texts.layoutGapX,
+          description: texts.layoutGapXHelp,
           minimum: 0,
           default: DEFAULT_LAYOUT_GAP_X
         },
         layoutGapY: {
           type: 'number',
-          title: 'Layout gap between stacked cards',
-          description:
-            'Space kept between cards one above the other by Tidy up and the layout commands. Rounded to 20 px.',
+          title: texts.layoutGapY,
+          description: texts.layoutGapYHelp,
           minimum: 0,
           default: DEFAULT_LAYOUT_GAP_Y
         },
         showMinimap: {
           type: 'boolean',
-          title: 'Show minimap',
-          description: 'Display navigation minimap',
+          title: texts.showMinimap,
+          description: texts.showMinimapHelp,
           default: true
         },
         defaultZoom: {
           type: 'number',
-          title: 'Default zoom',
-          description: 'Initial zoom level (1 = 100%)',
+          title: texts.defaultZoom,
+          description: texts.defaultZoomHelp,
           minimum: 0.25,
           maximum: 2,
           default: 1
         },
         fitViewOnLoad: {
           type: 'boolean',
-          title: 'Fit view on load',
-          description: 'Automatically fit workflow to view when loading',
+          title: texts.fitViewOnLoad,
+          description: texts.fitViewOnLoadHelp,
           default: true
         },
         proximityConnect: {
           type: 'boolean',
-          title: 'Proximity connect',
+          title: texts.proximityConnect,
           description: texts.proximityConnectHelp,
           default: false
         },
         proximityConnectDistance: {
           type: 'number',
-          title: 'Proximity distance',
-          description: 'Distance threshold in pixels for proximity connect',
+          title: texts.proximityDistance,
+          description: texts.proximityDistanceHelp,
           minimum: 50,
           maximum: 500,
           default: 150
         },
         showNodeDescriptions: {
           type: 'boolean',
-          title: 'Show descriptions',
+          title: texts.showDescriptions,
           description: texts.showDescriptionsHelp,
           default: false
         }
@@ -215,20 +213,20 @@
       properties: {
         sidebarCollapsed: {
           type: 'boolean',
-          title: 'Start with sidebar collapsed',
+          title: texts.sidebarCollapsed,
           description: texts.sidebarCollapsedHelp,
           default: false
         },
         compactMode: {
           type: 'boolean',
-          title: 'Compact mode',
-          description: 'Use compact UI with smaller spacing',
+          title: texts.compactMode,
+          description: texts.compactModeHelp,
           default: false
         },
         theme: {
           type: 'string',
-          title: 'Theme',
-          description: 'Visual style and layout of the editor',
+          title: texts.theme,
+          description: texts.themeHelp,
           oneOf: [
             { const: 'graphite', title: 'Graphite' },
             { const: 'classic', title: 'Classic' },
@@ -242,20 +240,20 @@
           title: texts.configPlacement,
           description: texts.configPlacementHelp,
           oneOf: [
-            { const: 'sidebar', title: 'Right sidebar' },
-            { const: 'modal', title: 'Modal window' },
-            { const: 'below', title: 'Bottom panel' }
+            { const: 'sidebar', title: texts.placement.sidebar },
+            { const: 'modal', title: texts.placement.modal },
+            { const: 'below', title: texts.placement.below }
           ],
           default: 'sidebar'
         },
         consolePlacement: {
           type: 'string',
-          title: 'Console',
-          description: 'Where the console opens',
+          title: texts.consolePlacement,
+          description: texts.consolePlacementHelp,
           oneOf: [
-            { const: 'sidebar', title: 'Right sidebar' },
-            { const: 'modal', title: 'Modal window' },
-            { const: 'below', title: 'Bottom panel' }
+            { const: 'sidebar', title: texts.placement.sidebar },
+            { const: 'modal', title: texts.placement.modal },
+            { const: 'below', title: texts.placement.below }
           ],
           default: 'below'
         }
@@ -266,60 +264,57 @@
       properties: {
         autoSave: {
           type: 'boolean',
-          title: 'Auto-save',
-          description: 'Automatically save changes',
+          title: texts.autoSave,
+          description: texts.autoSaveHelp,
           default: false
         },
         autoSaveInterval: {
           type: 'number',
-          title: 'Auto-save interval',
-          description: 'Time between auto-saves in milliseconds',
+          title: texts.autoSaveInterval,
+          description: texts.autoSaveIntervalHelp,
           minimum: 5000,
           maximum: 300000,
           default: 30000
         },
         storeDraftsInBrowser: {
           type: 'boolean',
-          title: 'Keep drafts in this browser',
+          title: texts.storeDrafts,
           description: texts.storeDraftsHelp,
           default: true
         },
         undoHistoryLimit: {
           type: 'number',
-          title: 'Undo history limit',
-          description: 'Maximum number of undo steps (0 to disable)',
+          title: texts.undoHistoryLimit,
+          description: texts.undoHistoryLimitHelp,
           minimum: 0,
           maximum: 200,
           default: 0
         },
         confirmDelete: {
           type: 'boolean',
-          title: 'Confirm before deleting',
+          title: texts.confirmDelete,
           description: texts.confirmDeleteHelp,
           default: true
         },
         chatMode: {
           type: 'string',
-          title: 'AI Assistant mode',
-          description:
-            'Tools: the assistant calls the editor tools in a loop and asks before changing the workflow. ' +
-            'Text (legacy): one reply with a command block you apply by hand. ' +
-            'Tools needs a backend that supports tool-calling turns; otherwise the panel falls back to Text.',
+          title: texts.assistantMode,
+          description: texts.assistantModeHelp,
           oneOf: [
-            { const: 'tools', title: 'Tools' },
-            { const: 'dsl', title: 'Text (legacy)' }
+            { const: 'tools', title: texts.assistantModes.tools },
+            { const: 'dsl', title: texts.assistantModes.dsl }
           ],
           default: 'tools'
         },
         chatAutoRetry: {
           type: 'boolean',
-          title: 'AI Assistant auto-retry',
-          description: 'Automatically ask the AI to self-correct when commands fail',
+          title: texts.assistantAutoRetry,
+          description: texts.assistantAutoRetryHelp,
           default: true
         },
         chatAllowLayoutChanges: {
           type: 'boolean',
-          title: 'AI Assistant layout changes',
+          title: texts.assistantLayout,
           description: texts.assistantLayoutHelp,
           default: true
         }
@@ -330,30 +325,30 @@
       properties: {
         timeout: {
           type: 'number',
-          title: 'Request timeout',
-          description: 'API request timeout in milliseconds',
+          title: texts.timeout,
+          description: texts.timeoutHelp,
           minimum: 5000,
           maximum: 120000,
           default: 30000
         },
         retryEnabled: {
           type: 'boolean',
-          title: 'Retry failed requests',
-          description: 'Automatically retry failed requests',
+          title: texts.retryEnabled,
+          description: texts.retryEnabledHelp,
           default: true
         },
         retryAttempts: {
           type: 'number',
-          title: 'Retry attempts',
-          description: 'Maximum number of retry attempts',
+          title: texts.retryAttempts,
+          description: texts.retryAttemptsHelp,
           minimum: 1,
           maximum: 10,
           default: 3
         },
         cacheEnabled: {
           type: 'boolean',
-          title: 'Cache responses',
-          description: 'Cache API responses for better performance',
+          title: texts.cacheEnabled,
+          description: texts.cacheEnabledHelp,
           default: true
         }
       }
@@ -499,11 +494,11 @@
 
   const ZOOM_LABELS: Record<ZoomRowTier, { title: string; help: string }> = $derived({
     outline: {
-      title: 'Outline',
+      title: texts.zoomOutline,
       help: texts.zoomOutlineHelp
     },
-    glyph: { title: 'Glyph', help: texts.zoomGlyphHelp },
-    map: { title: 'Map', help: texts.zoomMapHelp }
+    glyph: { title: texts.zoomGlyph, help: texts.zoomGlyphHelp },
+    map: { title: texts.zoomMap, help: texts.zoomMapHelp }
   });
 
   /** What a row had when it was switched off, so switching it back on restores it. */
@@ -541,7 +536,7 @@
       <Tabs
         idBase={uid}
         ariaLabel={m().layout.settingsCategories}
-        tabs={categories.map((c) => ({ value: c, label: SETTINGS_CATEGORY_LABELS[c] }))}
+        tabs={categories.map((c) => ({ value: c, label: texts.categories[c] }))}
         value={activeTab}
         onchange={(v) => (activeTab = v as SettingsCategory)}
       />
@@ -655,13 +650,13 @@
                   <div class="flowdrop-settings-row__control flowdrop-settings-row__control--zoom">
                     <Select
                       class="flowdrop-settings-row__select"
-                      aria-label="{label.title} starts below"
+                      aria-label={texts.zoomStartsBelowLabel({ level: label.title })}
                       disabled={!row.on}
                       value={String(row.below)}
                       onchange={(e) => setZoomBelow(row.tier, Number(e.currentTarget.value))}
                     >
                       {#each zoomBelowOptions(zoomLevels, row.tier) as n (n)}
-                        <option value={String(n)}>Starts below {n}%</option>
+                        <option value={String(n)}>{texts.zoomStartsBelow({ n })}</option>
                       {/each}
                     </Select>
                     <Switch
@@ -690,25 +685,26 @@
           <span
             class="flowdrop-settings-panel__confirm"
             role="alertdialog"
-            aria-label="Confirm reset"
+            aria-label={texts.confirmReset}
           >
             {categories.length > 1
-              ? `Reset ${SETTINGS_CATEGORY_LABELS[activeTab]} settings?`
-              : 'Reset to defaults?'}
+              ? texts.resetTabQuestion({ tab: texts.categories[activeTab] })
+              : texts.resetQuestion}
           </span>
           <Button size="md" variant="danger-ghost" onclick={() => doReset('tab')}>
-            {categories.length > 1 ? 'This tab' : 'Reset'}
+            {categories.length > 1 ? texts.resetTab : texts.reset}
           </Button>
           {#if categories.length > 1}
             <Button size="md" variant="danger-ghost" onclick={() => doReset('all')}>
-              All settings
+              {texts.resetAll}
             </Button>
           {/if}
-          <Button size="md" variant="ghost" onclick={() => (confirmingReset = false)}>Cancel</Button
+          <Button size="md" variant="ghost" onclick={() => (confirmingReset = false)}
+            >{texts.cancel}</Button
           >
         {:else}
           <Button size="md" variant="danger-ghost" onclick={() => (confirmingReset = true)}>
-            Reset to defaults
+            {texts.resetToDefaults}
           </Button>
         {/if}
       {/if}
@@ -722,14 +718,14 @@
           onclick={handleSync}
           disabled={isSyncing}
           loading={isSyncing}
-          title="Sync settings to cloud"
+          title={texts.syncHelp}
         >
-          {isSyncing ? 'Syncing...' : 'Sync to Cloud'}
+          {isSyncing ? texts.syncing : texts.sync}
         </Button>
       {/if}
 
       {#if onClose}
-        <Button size="md" variant="primary" onclick={onClose}>Close</Button>
+        <Button size="md" variant="primary" onclick={onClose}>{texts.close}</Button>
       {/if}
     </div>
   </div>

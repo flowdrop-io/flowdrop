@@ -16,6 +16,7 @@ import {
   messagesContext,
   provideMountMessages
 } from '$lib/messages/index.js';
+import ProviderSwap from '$lib/stories/ProviderSwap.svelte';
 import type { MessagesOverride } from '$lib/messages/index.js';
 import type { Workflow } from '$lib/types/index.js';
 
@@ -123,6 +124,40 @@ describe('the mount option `messages`', () => {
     expect(read().common.save).toBe('Sichern');
     texts.release();
     expect(read()).toBe(defaultMessages);
+  });
+
+  it('what shows the instance’s texts follows an editor that comes and goes', () => {
+    const instance = createFlowDropInstance({ id: 'messages-follow' });
+    const seen: string[] = [];
+    const stop = $effect.root(() => {
+      $effect(() => {
+        seen.push(instance.messages().common.save);
+      });
+    });
+    flushSync();
+    const release = instance.provideMessages(() =>
+      mergeMessages(defaultMessages, { common: { save: 'Sichern' } })
+    );
+    flushSync();
+    release();
+    flushSync();
+    expect(seen).toEqual([defaultMessages.common.save, 'Sichern', defaultMessages.common.save]);
+    stop();
+    instance.destroy();
+  });
+
+  it('an editor that replaces another in one update keeps its texts and its switch', () => {
+    const instance = createFlowDropInstance({ id: 'messages-swap' });
+    const target = document.createElement('div');
+    const view = mount(ProviderSwap, { target, props: { fd: instance } });
+    flushSync();
+    expect(target.textContent?.trim()).toBe('first false');
+    view.swap();
+    flushSync();
+    expect(target.textContent?.trim()).toBe('second false');
+    void unmount(view);
+    expect(instance.messages()).toBe(defaultMessages);
+    instance.destroy();
   });
 
   it('an editor without texts takes those it stands under, and leaves the instance’s', () => {

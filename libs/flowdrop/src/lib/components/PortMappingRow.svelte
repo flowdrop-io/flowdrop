@@ -21,14 +21,6 @@
 
   const { mapping, availablePorts, usedPortIds, onUpdate, onReset }: Props = $props();
 
-  const QUALITY_LABELS: Record<MatchQuality, string> = {
-    id: 'ID match',
-    name: 'Name match',
-    type: 'Type match',
-    manual: 'Manual',
-    unmapped: 'No match'
-  };
-
   const QUALITY_CLASSES: Record<MatchQuality, string> = {
     id: 'port-mapping-row__badge--id',
     name: 'port-mapping-row__badge--name',
@@ -45,7 +37,7 @@
       const inUse = usedPortIds.has(port.id) && port.id !== mapping.selectedNewPortId;
       return {
         value: port.id,
-        label: `${port.name} (${port.dataType})${inUse ? ' (in use)' : ''}`,
+        label: `${port.name} (${port.dataType})${inUse ? ` ${m().swap.portInUse}` : ''}`,
         disabled: inUse
       };
     })
@@ -66,7 +58,7 @@
   >
     <Select
       size="sm"
-      aria-label={`New port for ${mapping.oldPort.name}`}
+      aria-label={m().swap.newPortFor({ port: mapping.oldPort.name })}
       {options}
       value={mapping.selectedNewPortId ?? DROP}
       onValueChange={(value) => onUpdate(value === DROP ? null : value)}
@@ -75,10 +67,12 @@
 
   <div class="port-mapping-row__meta">
     <span class="port-mapping-row__badge {QUALITY_CLASSES[mapping.matchQuality]}">
-      {QUALITY_LABELS[mapping.matchQuality]}
+      {m().swap.match[mapping.matchQuality]}
     </span>
     {#if mapping.isOverridden}
-      <button class="port-mapping-row__reset" onclick={onReset} type="button"> reset </button>
+      <button class="port-mapping-row__reset" onclick={onReset} type="button"
+        >{m().swap.resetPort}</button
+      >
     {/if}
   </div>
 </div>

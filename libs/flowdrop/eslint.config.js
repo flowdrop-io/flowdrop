@@ -139,7 +139,8 @@ export default ts.config(
           paths: [
             {
               name: '@iconify/svelte',
-              message: 'Import Icon from src/lib/icons/Icon.svelte.'
+              message:
+                'Import Icon from src/lib/icons/Icon.svelte (ControlIcon.svelte in what /ui exports).'
             }
           ]
         }

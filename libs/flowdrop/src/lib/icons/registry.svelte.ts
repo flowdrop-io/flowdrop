@@ -7,21 +7,24 @@
  */
 
 import { addCollection, getIcon } from '@iconify/svelte';
-import { bundledIcons } from './bundledIcons.js';
 import type { IconCollection, IconData } from './types.js';
 
-const library = new Map<string, IconData>(
-  bundledIcons.flatMap(({ prefix, icons, width, height }) =>
-    Object.entries(icons).map(([name, icon]): [string, IconData] => [
-      `${prefix}:${name}`,
-      { width, height, ...icon }
-    ])
-  )
-);
+const library = new Map<string, IconData>();
 
 let fetching = $state(true);
 let revision = $state(0);
 let registrations = 0;
+
+/** The library's own icons: ControlIcon.svelte brings a few, Icon.svelte all of them. */
+export function addLibraryIcons(collections: IconCollection[]): void {
+  for (const { prefix, icons, width, height } of collections) {
+    for (const [name, icon] of Object.entries(icons)) {
+      library.set(`${prefix}:${name}`, { width, height, ...icon });
+    }
+  }
+  // The full set may arrive later than a control that is on the page already.
+  revision = ++registrations;
+}
 
 /**
  * Add icons, so that node types and other settings can name them without a request to the
