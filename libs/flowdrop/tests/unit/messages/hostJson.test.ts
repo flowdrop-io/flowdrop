@@ -52,3 +52,9 @@ it('a list can be replaced and emptied, and nothing else goes there', () => {
   expect(suggestions(now.slice(0, 1))).toEqual(now.slice(0, 1));
   expect(suggestions('Hilfe')).toBe(now);
 });
+
+it('an override read back can still be called', () => {
+  // The type says function only; svelte-check fails here if it also allows a string.
+  const override: MessagesOverride = { deleteQuestion: ({ what }) => `Weg mit ${what}?` };
+  expect(override.deleteQuestion?.({ what: '2 steps' })).toBe('Weg mit 2 steps?');
+});

@@ -818,7 +818,7 @@
         <div class="ai-chat-panel__empty">
           <p class="ai-chat-panel__empty-title">{t.helpBuild}</p>
           <div class="ai-chat-panel__suggestions" role="group" aria-label={t.suggestionsLabel}>
-            {#each t.suggestions as suggestion (suggestion)}
+            {#each t.suggestions as suggestion, i (i)}
               <Button
                 size="md"
                 variant="secondary"

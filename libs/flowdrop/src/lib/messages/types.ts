@@ -6,9 +6,9 @@
  * source of truth — adding a key there immediately widens the type.
  *
  * Consumers pass `DeepPartial<Messages>` to override any subset. Function
- * leaves (parameterised strings) may be overridden with either a function of
- * the same signature OR a plain string for cases where the override doesn't
- * need the parameters.
+ * leaves (parameterised strings) take a function of the same signature. A plain
+ * string from JSON works there too, without the parameters: `mergeMessages` wraps it.
+ * The type leaves that out, so that an override read back can still be called.
  */
 
 import type { defaultMessages } from './defaults.js';
@@ -21,12 +21,11 @@ type AnyFn = (...args: any[]) => unknown;
 /**
  * A recursive partial that:
  *   - allows skipping any key at any level,
- *   - takes for a function leaf a function of the same signature, or a plain string
- *     that does without the parameters (`mergeMessages` wraps it),
+ *   - takes for a function leaf a function of the same signature,
  *   - takes any string for a string leaf.
  */
 export type DeepPartial<T> = T extends AnyFn
-  ? T | string
+  ? T
   : T extends string
     ? string
     : T extends object
