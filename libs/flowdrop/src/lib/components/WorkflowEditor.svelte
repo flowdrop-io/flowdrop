@@ -48,6 +48,7 @@
   import { resolveComponentName } from '../utils/nodeTypes.js';
   import { keepUnchangedEdges, keepUnchangedNodes } from '../utils/unchangedNodes.js';
   import { nodeCanvasLabel } from '../utils/workflowInterface.js';
+  import { getNodeWords } from '../utils/nodeWords.js';
   import { nodeAriaLabel } from '../utils/nodeAriaLabel.js';
   import {
     canvasTexts,
@@ -64,7 +65,7 @@
   import ConnectionLine from './ConnectionLine.svelte';
   import FlowDropEdge from './FlowDropEdge.svelte';
   import LoopbackLanes from './LoopbackLanes.svelte';
-  import { getMessages } from '$lib/messages/index.js';
+  import { getMessages, hasMessages } from '$lib/messages/index.js';
   import { provideInstance } from '../stores/getInstance.svelte.js';
   import type { FlowDropInstance } from '../stores/instanceContainer.svelte.js';
   import type { FlowDropGridVariant } from '../types/theme.js';
@@ -267,6 +268,9 @@
   // Messages getter captured at init: `m()` reads Svelte context, which is only
   // available during component initialisation, not inside event handlers.
   const getMsgs = getMessages();
+  // Code outside the component tree (saving, approval) reads the same texts from the instance.
+  if (hasMessages()) onDestroy(fd.provideMessages(getMsgs));
+  const words = getNodeWords(fd, getMsgs);
 
   // Batteries-included: register the built-in heavy form editors (markdown /
   // code / template) on this instance's field registry so node config fields
@@ -482,10 +486,10 @@
         getMsgs().nodes.graph,
         componentName,
         title ?? node.id,
-        fd.words.kindOf(node),
+        words.kindOf(node),
         getMsgs().terms
       ),
-      domAttributes: node.domAttributes ?? roleAttributes(fd.words.termFor(node)),
+      domAttributes: node.domAttributes ?? roleAttributes(words.termFor(node)),
       data: {
         ...node.data,
         onConfigOpen: props.openConfigSidebar,
@@ -1392,7 +1396,7 @@
     // If confirmDelete setting is enabled, show confirmation dialog
     if (getBehaviorSettings().confirmDelete) {
       const message = getMsgs().deleteQuestion({
-        what: fd.words.count(params.nodes, params.edges.length)
+        what: words.count(params.nodes, params.edges.length)
       });
 
       // Show native confirmation dialog
@@ -1817,7 +1821,7 @@
     // A beautify that changes nothing writes nothing, so it leaves no undo entry.
     const result = executeCommand({ type: 'beautify_node', nodeId: ids[0] }, context);
     const node = flowNodes.find((n) => n.id === ids[0]);
-    const other = node && fd.words.kindOf(node) !== 'step' ? fd.words.termFor(node) : null;
+    const other = node && words.kindOf(node) !== 'step' ? words.termFor(node) : null;
     const { nodeAlreadyTidy, otherAlreadyTidy } = getMsgs().tidy;
     announceTidy(
       layoutData(result),
@@ -1987,7 +1991,7 @@
     };
     const entries = resolveContextMenuEntries(ctx, props.contextMenu, getMsgs().contextMenu, {
       editsInPlace: nodeEditsInPlace,
-      words: fd.words,
+      words,
       nodeEntries: (node) => [...busEntries(node.id, clientX, clientY), ...laneEntries([node])],
       selectionEntries: laneEntries
     });
@@ -2835,13 +2839,13 @@
               {/if}
             {/if}
             <CanvasZoomControls
-              nodeCount={fd.words.stepsIn(flowNodes)}
+              nodeCount={words.stepsIn(flowNodes)}
               edgeCount={flowEdges.length}
               {hasCycles}
               onfit={() => canvasControllerRef?.canvasFitView()}
               ontidy={canvasEditable ? () => tidyLayout() : undefined}
               tidyCount={tidyGroup.length}
-              tidyWhat={fd.words.count(flowNodes.filter((n) => tidyGroup.includes(n.id)))}
+              tidyWhat={words.count(flowNodes.filter((n) => tidyGroup.includes(n.id)))}
               onautolayout={canvasEditable ? autoLayout : undefined}
               {busesShown}
               onbuses={hasBuses ? () => (busesShown = !busesShown) : undefined}

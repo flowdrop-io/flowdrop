@@ -99,6 +99,14 @@ describe('the English texts', () => {
     'workflowInterface.composerStep'
   ]);
 
+  it('have the right article for a renamed term', () => {
+    const { canvas } = mergeMessages(defaultMessages, {
+      terms: { step: { one: 'action', many: 'actions' } }
+    });
+    expect(canvas.selectHelp).toContain('select an action');
+    expect(defaultMessages.canvas.selectHelp).toContain('select a step');
+  });
+
   it('do not say node, edge or connection', () => {
     const allowed = new Set([
       // Not shown anywhere.

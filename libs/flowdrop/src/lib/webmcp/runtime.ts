@@ -326,7 +326,8 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
   const ownsGate = !options.gate;
   const gateRequest = (tool: string, commands: Command[] = []): GateRequest => {
     const title = options.dialogTitle?.(editorName());
-    const text = commands.length > 0 ? textOf(commands) : undefined;
+    // Nobody reads it where nothing asks.
+    const text = commands.length > 0 && gate.asks !== false ? textOf(commands) : undefined;
     return {
       tool,
       ...(title !== undefined && { title }),
@@ -339,13 +340,19 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
     return mergeMessages(defaultMessages, typeof own === 'function' ? own() : own);
   };
   /** Ask before the commands run: afterwards a deleted step has no name. */
-  const textOf = (commands: Command[]) =>
-    approvalText(commands, {
-      workflow: instance.workflow.current,
-      nodeTypes: nodeTypes(),
-      messages: messages(),
-      registry: instance.nodes
-    });
+  const textOf = (commands: Command[]) => {
+    try {
+      return approvalText(commands, {
+        workflow: instance.workflow.current,
+        nodeTypes: nodeTypes(),
+        messages: messages(),
+        registry: instance.nodes
+      });
+    } catch {
+      // Arguments the executor will refuse: it says why. The gate describes the commands itself.
+      return undefined;
+    }
+  };
 
   const onUIAction: ((action: UIAction) => unknown) | undefined = options.onUIAction;
   const descriptors = buildToolDescriptors({

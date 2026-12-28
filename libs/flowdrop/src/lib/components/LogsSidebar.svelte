@@ -8,7 +8,7 @@
 <script lang="ts">
   import Icon from '../icons/Icon.svelte';
   import type { WorkflowNode as WorkflowNodeType } from '../types/index.js';
-  import { m } from '$lib/messages/index.js';
+  import { getMessages, m } from '$lib/messages/index.js';
 
   interface LogEntry {
     timestamp: string;
@@ -26,6 +26,8 @@
   }
 
   let props: Props = $props();
+  // For the handlers: `m()` works only while the component is set up.
+  const getMsgs = getMessages();
 
   let sidebarRef: HTMLElement | undefined = $state();
 
@@ -139,7 +141,7 @@
     const logText = filteredLogs
       .map(
         (log) =>
-          `[${formatTimestamp(log.timestamp)}] ${log.level.toUpperCase()}: ${log.message}${log.nodeId ? ` ${m().logs.ofNodeId({ id: log.nodeId })}` : ''}`
+          `[${formatTimestamp(log.timestamp)}] ${log.level.toUpperCase()}: ${log.message}${log.nodeId ? ` ${getMsgs().logs.ofNodeId({ id: log.nodeId })}` : ''}`
       )
       .join('\n');
 

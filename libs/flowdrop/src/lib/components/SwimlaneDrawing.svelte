@@ -43,6 +43,7 @@
 </script>
 
 <script lang="ts">
+  import { getNodeWords } from '$lib/utils/nodeWords.js';
   import { useStore } from '@xyflow/svelte';
   import Icon from '../icons/Icon.svelte';
   import type { WorkflowNode, WorkflowSwimlanes } from '../types/index.js';
@@ -69,6 +70,7 @@
   const group = $derived(set.lanes.length === 1 && !set.lanes[0].label);
 
   const fd = getInstance();
+  const words = getNodeWords(fd);
   const flow = useStore();
   const keysId = $derived(`fd-lanes-keys-${fd.id}-${setId}`);
   /** Where each lane ends, from the top of the set. */
@@ -80,7 +82,7 @@
 
   /** What a lane holds, counted by kind; its ids can name nodes that are gone. */
   const inWords = (ids: readonly string[]) =>
-    fd.words.count(flow.nodes.filter((n) => ids.includes(n.id)) as WorkflowNode[]);
+    words.count(flow.nodes.filter((n) => ids.includes(n.id)) as WorkflowNode[]);
 
   const holds = (kind: LaneGrab['kind'], laneId?: string) =>
     edit?.held?.kind === kind && (!('laneId' in edit.held) || edit.held.laneId === laneId);

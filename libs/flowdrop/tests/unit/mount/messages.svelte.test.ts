@@ -8,6 +8,7 @@ import { mountFlowDropApp, mountWorkflowEditor } from '$lib/svelte-app.js';
 import type { MountedFlowDropApp } from '$lib/svelte-app.js';
 import { mountPlayground } from '$lib/playground/mount.js';
 import { DEFAULT_PORT_CONFIG } from '$lib/config/defaultPortConfig.js';
+import { createFlowDropInstance } from '$lib/stores/instanceContainer.svelte.js';
 import { defaultMessages, provideMountMessages } from '$lib/messages/index.js';
 import type { MessagesOverride } from '$lib/messages/index.js';
 import type { Workflow } from '$lib/types/index.js';
@@ -110,8 +111,8 @@ describe('the mount option `messages`', () => {
   });
 
   it('the instance is back to the defaults after release', () => {
-    let read = () => defaultMessages;
-    const instance = { setMessages: (get: () => typeof defaultMessages) => void (read = get) };
+    const instance = createFlowDropInstance({ id: 'mount-release' });
+    const read = () => instance.messages();
     const texts = provideMountMessages(instance, () => ({ common: { save: 'Sichern' } }));
     expect(read().common.save).toBe('Sichern');
     texts.release();

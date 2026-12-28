@@ -340,7 +340,7 @@ export class EnhancedFlowDropApiClient {
     );
 
     if (!response.success || !response.data) {
-      throw new Error(response.error ?? 'Failed to fetch available nodes');
+      throw new Error(response.error ?? 'The server sent no list of types');
     }
 
     return response.data;

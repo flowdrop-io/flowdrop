@@ -39,7 +39,7 @@
   import Button from '../primitives/Button.svelte';
   import ConsoleInput from './ConsoleInput.svelte';
   import ConsoleOutput, { type ConsoleEntry } from './ConsoleOutput.svelte';
-  import { m } from '$lib/messages/index.js';
+  import { getMessages, m } from '$lib/messages/index.js';
   import {
     formatListNodes,
     formatListEdges,
@@ -75,6 +75,8 @@
   const EXAMPLE_COMMANDS = ['list nodes', 'list types', 'help'] as const;
 
   const fd = getInstance();
+  // For the handlers: `m()` works only while the component is set up.
+  const getMsgs = getMessages();
 
   let outputEntries: ConsoleEntry[] = $state([]);
 
@@ -210,7 +212,7 @@
       if (parseResult.command.type === 'help' && !parseResult.command.command) {
         outputEntries.push({
           type: 'formatted',
-          text: `${CONSOLE_HEADING}\n${formatHelp({ commands: [...CONSOLE_HELP] })}\n\n${m().layout.consoleWords}`
+          text: `${CONSOLE_HEADING}\n${formatHelp({ commands: [...CONSOLE_HELP] })}\n\n${getMsgs().layout.consoleWords}`
         });
       }
     } else {

@@ -3,6 +3,7 @@
  */
 
 import { countTerms, defaultTerms } from '../messages/terms.js';
+import { getMessages } from '../messages/context.js';
 import type { Messages } from '../messages/types.js';
 import type { NodeComponentRegistry } from '../registry/nodeComponentRegistry.js';
 import type { NodeMetadata, WorkflowNode } from '../types/index.js';
@@ -21,6 +22,17 @@ export interface NodeWords {
   stepsIn(nodes: Iterable<SomeNode>): number;
   /** These nodes, and as many wires, in words: "2 steps, 1 note and 1 wire". */
   count(nodes: Iterable<SomeNode>, wires?: number): string;
+}
+
+/**
+ * The words of the texts a component stands under. Call it during initialisation.
+ * `fd.words` is for code outside the component tree: two surfaces can share an instance.
+ */
+export function getNodeWords(
+  fd: { nodes: NodeComponentRegistry; nodeTypes: { readonly current: readonly NodeMetadata[] } },
+  messages: () => Messages = getMessages()
+): NodeWords {
+  return createNodeWords({ registry: fd.nodes, nodeTypes: () => fd.nodeTypes.current, messages });
 }
 
 export function createNodeWords(from: {

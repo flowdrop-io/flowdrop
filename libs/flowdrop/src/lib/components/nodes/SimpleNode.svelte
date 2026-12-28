@@ -13,6 +13,7 @@
 -->
 
 <script lang="ts">
+  import { getNodeWords } from '$lib/utils/nodeWords.js';
   import { Position, Handle } from '@xyflow/svelte';
   import type {
     ConfigValues,
@@ -61,6 +62,7 @@
   let props: Props = $props();
 
   const fd = getInstance();
+  const words = getNodeWords(fd);
   const problem = getNodeProblem();
   const checker = fd.portCompatibility;
 
@@ -244,7 +246,7 @@
   {/if}
 
   <!-- Config button -->
-  <NodeConfigButton onclick={openConfigSidebar} title={fd.words.configure({ data: props.data })} />
+  <NodeConfigButton onclick={openConfigSidebar} title={words.configure({ data: props.data })} />
 </div>
 
 <!-- Output Handles: 1 port centered at 40px; N ports at 20px start, 40px gap -->

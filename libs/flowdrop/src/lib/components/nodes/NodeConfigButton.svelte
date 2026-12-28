@@ -31,7 +31,7 @@
     placement?: 'corner' | 'top-center';
   }
 
-  let { onclick, title = m().nodes.configure, placement = 'corner' }: Props = $props();
+  let { onclick, title, placement = 'corner' }: Props = $props();
   const hidden = nodeGearHidden();
 </script>
 
@@ -47,7 +47,7 @@
     class="flowdrop-node-config-btn"
     class:flowdrop-node-config-btn--top-center={placement === 'top-center'}
     {onclick}
-    {title}
+    title={title ?? m().nodes.configure}
     tabindex="-1"
   >
     <CogIcon />

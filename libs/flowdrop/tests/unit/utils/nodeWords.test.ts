@@ -51,6 +51,19 @@ describe('fd.words', () => {
   });
 });
 
+it('two surfaces on one instance: the editor’s texts count, and come back', () => {
+  const fd = createFlowDropInstance({ id: 'words-shared' });
+  const say = (one: string) => () =>
+    mergeMessages(defaultMessages, { terms: { step: { one, many: `${one}s` } } });
+  const editor = fd.provideMessages(say('stage'));
+  const playground = fd.provideMessages(say('task'), 'playground');
+  expect(fd.words.count([step, step])).toBe('2 stages');
+  playground();
+  expect(fd.words.count([step, step])).toBe('2 stages');
+  editor();
+  expect(fd.words.count([step, step])).toBe('2 steps');
+});
+
 describe('where a note is not a step', () => {
   const fd = createFlowDropInstance({ id: 'words-places' });
   const labels = (nodes: WorkflowNode[]) =>

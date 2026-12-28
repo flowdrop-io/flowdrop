@@ -46,6 +46,13 @@ describe('createWireNamer', () => {
     expect(namer.unnamed([{ ...named, selected: true }])).toEqual([{ ...plain, selected: true }]);
   });
 
+  it('strips its name from a wire that has attributes of its own', () => {
+    const namer = createWireNamer();
+    const own = wire('e1', { domAttributes: { 'aria-hidden': 'true' } });
+    const [named] = namer.named([own], labelOf, defaultMessages);
+    expect(namer.unnamed([{ ...named, selected: true }])).toEqual([{ ...own, selected: true }]);
+  });
+
   it('keeps a name that came with the wire', () => {
     const namer = createWireNamer();
     const own = wire('e1', { ariaLabel: 'Approved' });

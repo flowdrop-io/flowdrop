@@ -67,3 +67,29 @@ describe('CommandConsole queue', () => {
     fd.destroy();
   });
 });
+
+it('help says which words the commands use', async () => {
+  const fd = createFlowDropInstance({ id: 'console-help' });
+  fd.workflow.initialize({
+    id: 'w',
+    name: 'W',
+    nodes: [],
+    edges: [],
+    metadata: { version: '1.0.0', createdAt: '', updatedAt: '' }
+  } as never);
+  const target = document.createElement('div');
+  document.body.appendChild(target);
+  app = mount(CommandConsole, {
+    target,
+    context: new Map<unknown, unknown>([[FLOWDROP_INSTANCE_KEY, fd]]),
+    props: { nodeTypes: [] }
+  });
+  flushSync();
+  const input = target.querySelector('input.console-input__field') as HTMLInputElement;
+  input.value = 'help';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  flushSync();
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  flushSync();
+  expect(target.textContent).toContain('Steps and notes are nodes here; wires are edges.');
+});

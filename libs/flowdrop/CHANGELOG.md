@@ -26,8 +26,8 @@ Fixed.
   script. The approval dialog of an agent's changes uses the editor's texts too, unless `webmcp.messages` is given.
   (flowdrop_ui #3617752)
 - **A host can rename the things on the canvas in one place: `messages.terms`.** Singular and plural of step, note,
-  caption, item and wire. `{ terms: { step: { one: 'stage', many: 'stages' } } }` changes every English text that names
-  a step; a text the host replaces itself stays as written. For another language, replace the texts as before; the
+  caption, item and wire. `{ terms: { step: { one: 'stage', many: 'stages' } } }` changes every English text of the editor
+  that names a step; a text the host replaces itself stays as written. For another language, replace the texts as before; the
   terms are then used where things are counted ("2 steps and 1 note", see `messages.counted`). (flowdrop_ui #3617752)
 - **A backend can say that a node type does not run: `executable: false`.** Its nodes are then called items, not steps,
   and are not dimmed in Test mode for not having run. Without the field, notes and captions do not run and every other

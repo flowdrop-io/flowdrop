@@ -265,8 +265,14 @@ export interface FlowDropInstance {
   readonly messages: () => Messages;
   /** What this editor calls its nodes: "note", "2 steps and 1 note". */
   readonly words: NodeWords;
-  /** Register the getter `messages()` reads. `App` does this while it is mounted. */
+  /** Register the getter `messages()` reads, in place of any other. */
   setMessages(get: () => Messages): void;
+  /**
+   * Provide the texts of a mounted surface to `messages()`. The last editor
+   * counts; a playground's only while no editor provides any. Returns the
+   * function that takes them back.
+   */
+  provideMessages(get: () => Messages, surface?: 'editor' | 'playground'): () => void;
   /**
    * Run `fn` when this instance is destroyed. Returns an unsubscribe; calling
    * it before `destroy()` means `fn` never runs. Adapters that bind to an
@@ -427,7 +433,10 @@ export function createFlowDropInstance(options: CreateInstanceOptions = {}): Flo
     }
   ];
 
-  let readMessages: () => Messages = () => defaultMessages;
+  /** The getters provided, the one that counts last. */
+  let providedMessages: { get: () => Messages }[] = [];
+  let ownMessages: { get: () => Messages } | undefined;
+  const readMessages = (): Messages => providedMessages.at(-1)?.get() ?? defaultMessages;
   let words: NodeWords | undefined;
 
   const instance: FlowDropInstance = {
@@ -531,7 +540,17 @@ export function createFlowDropInstance(options: CreateInstanceOptions = {}): Flo
       }));
     },
     setMessages(get) {
-      readMessages = get;
+      providedMessages = providedMessages.filter((entry) => entry !== ownMessages);
+      ownMessages = { get };
+      providedMessages.push(ownMessages);
+    },
+    provideMessages(get, surface = 'editor') {
+      const entry = { get };
+      if (surface === 'editor') providedMessages.push(entry);
+      else providedMessages.unshift(entry);
+      return () => {
+        providedMessages = providedMessages.filter((other) => other !== entry);
+      };
     },
     onDestroy(fn) {
       cleanups.push(fn);

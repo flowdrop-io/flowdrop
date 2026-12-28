@@ -19,6 +19,7 @@
 -->
 
 <script lang="ts">
+  import { getNodeWords } from '$lib/utils/nodeWords.js';
   import type { WorkflowNode, DynamicPort, PortsConfig } from '../../types/index.js';
   import { dynamicPortToNodePort } from '../../types/index.js';
   import { getNodeIcon } from '../../utils/icons.js';
@@ -43,6 +44,7 @@
   let props: Props = $props();
 
   const fd = getInstance();
+  const words = getNodeWords(fd);
 
   /**
    * Instance-specific title override from config.
@@ -156,7 +158,7 @@
   selected={props.selected}
   {geometry}
   title={displayTitle}
-  configTitle={fd.words.configure({ data: props.data })}
+  configTitle={words.configure({ data: props.data })}
   {kindLine}
   description={displayDescription}
   icon={getNodeIcon(fd.categories, props.data.metadata.icon, props.data.metadata.category)}

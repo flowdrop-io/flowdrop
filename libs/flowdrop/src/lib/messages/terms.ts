@@ -33,6 +33,11 @@ export const defaultTerms: Terms = {
   wire: { one: 'wire', many: 'wires' }
 };
 
+/** "a step", "an action". By the first letter; a "u" is mostly said "you". */
+export function a(word: string): string {
+  return `${/^[aeio]/i.test(word) ? 'an' : 'a'} ${word}`;
+}
+
 /** "step" → "Step", for the start of a text. */
 export function capitalized(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);

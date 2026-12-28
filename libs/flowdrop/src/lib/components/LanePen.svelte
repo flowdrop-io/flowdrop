@@ -17,6 +17,7 @@
 -->
 
 <script lang="ts">
+  import { getNodeWords } from '$lib/utils/nodeWords.js';
   import { useStore, useSvelteFlow, ViewportPortal } from '@xyflow/svelte';
   import { untrack } from 'svelte';
   import { coverCanvas, isCanvasKey, keepInView } from '../helpers/busDom.js';
@@ -43,6 +44,7 @@
   const { ondone, say }: Props = $props();
 
   const fd = getInstance();
+  const words = getNodeWords(fd);
   const flow = useStore();
   const { screenToFlowPosition, flowToScreenPosition, setViewport } = useSvelteFlow();
   const msg = $derived(m().swimlanes);
@@ -180,7 +182,7 @@
       keepInView(flow.domNode, flow.viewport, setViewport, [end.x, end.y]);
       const joins = found?.joins ?? [];
       const count = joins.length;
-      const what = fd.words.count(flow.nodes.filter((n) => joins.includes(n.id)) as WorkflowNode[]);
+      const what = words.count(flow.nodes.filter((n) => joins.includes(n.id)) as WorkflowNode[]);
       const { width, height } = penBox(start, end);
       return say(refused ? msg.overlap : msg.saidSize({ width, height, count, what }));
     }

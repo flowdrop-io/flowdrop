@@ -257,7 +257,7 @@ export function createNodeTypeConfigProperty(
   return {
     type: 'string' as const,
     title: 'Appearance',
-    description: 'Choose how this step looks',
+    description: 'Choose how it looks',
     default: primaryType,
     oneOf
   };

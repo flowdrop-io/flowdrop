@@ -93,6 +93,86 @@ describe('approvalText', () => {
     ).toEqual(['Rename "Fetch" to "Unused"', 'Delete step "Fetch"']);
   });
 
+  it('names the step that goes, not a later one that gets its id', () => {
+    expect(
+      text([
+        { type: 'delete_node', nodeId: 'memo.1' },
+        { type: 'add_node', nodeTypeId: 'memo' },
+        { type: 'delete_node', nodeId: 'memo.1' }
+      ] as Command[]).lines
+    ).toEqual(['Delete note "Remember"', 'Add note "Sticky note"', 'Delete note "Sticky note"']);
+  });
+
+  it('follows a swap to its new id', () => {
+    const { lines, summary } = text([
+      { type: 'swap_node', nodeId: 'http.1', newTypeId: 'memo' },
+      { type: 'add_node', nodeTypeId: 'memo' },
+      { type: 'delete_node', nodeId: 'memo.2' }
+    ] as Command[]);
+    expect(lines).toEqual([
+      'Swap "Fetch" for a "Sticky note"',
+      'Add note "Sticky note"',
+      'Delete note "Fetch"'
+    ]);
+    expect(summary).toContain('deletes 1 note');
+  });
+
+  it('shows ids only after an undo: what they mean then is not known', () => {
+    expect(
+      text([{ type: 'undo' }, { type: 'delete_node', nodeId: 'http.1' }] as Command[]).lines[1]
+    ).toBe('Delete step http.1');
+  });
+
+  it('resolves short ids and types as the executor does', () => {
+    const types = [
+      type('spec.llm', 'Language model'),
+      type('spec.remark', 'Remark', { type: 'note' })
+    ];
+    const of = (id: string, label: string, at: number) => ({
+      id,
+      position: { x: 0, y: 0 },
+      data: { label, config: {}, metadata: types[at] }
+    });
+    const flow = {
+      nodes: [of('spec.llm.1', 'Summarize', 0), of('spec.remark.1', 'Remember', 1)],
+      edges: []
+    } as unknown as Workflow;
+    expect(
+      approvalText(
+        [
+          { type: 'delete_node', nodeId: 'remark.1' },
+          { type: 'add_node', nodeTypeId: 'llm' },
+          { type: 'delete_node', nodeId: 'llm.1' },
+          { type: 'delete_node', nodeId: 'llm.2' }
+        ] as Command[],
+        { workflow: flow, nodeTypes: types, messages: defaultMessages }
+      ).lines
+    ).toEqual([
+      'Delete note "Remember"',
+      'Add step "Language model"',
+      'Delete step "Summarize"',
+      'Delete step "Language model"'
+    ]);
+  });
+
+  it('names the steps of a wire on a bus', () => {
+    expect(
+      line({
+        type: 'bus_create',
+        name: 'b',
+        wires: ['http.1:out>memo.1:in', 'http.1:out']
+      } as Command)
+    ).toBe('Create bus "b" with "Fetch":out>"Remember":in, "Fetch":out');
+  });
+
+  it('lets no name pass for more of the line, and takes an unknown type', () => {
+    expect(
+      line({ type: 'add_node', nodeTypeId: 'http', lane: 'A" at (0, 0)\nDelete "B' } as Command)
+    ).toBe('Add step "HTTP Request" to lane "A\\" at (0, 0)\\nDelete \\"B"');
+    const unknown = { type: 'add_node', nodeTypeId: 'x(' } as Command;
+    expect(text([unknown, unknown]).lines[1]).toBe('Add step "x("');
+  });
+
   it('says the host’s terms, and leaves the commands as they were', () => {
     const command = { type: 'delete_node', nodeId: 'http.1' } as Command;
     const terms = { step: { one: 'stage', many: 'stages' } };

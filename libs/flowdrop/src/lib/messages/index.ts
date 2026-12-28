@@ -7,7 +7,7 @@
 
 export { defaultMessages } from './defaults.js';
 export { mergeMessages } from './merge.js';
-export { setMessages, getMessages, messagesContext, m } from './context.js';
+export { setMessages, getMessages, hasMessages, messagesContext, m } from './context.js';
 export { countTerms, defaultTerms } from './terms.js';
 export type { Term, Terms, TermCounts } from './terms.js';
 export type { Messages, MessagesOverride, DeepPartial } from './types.js';

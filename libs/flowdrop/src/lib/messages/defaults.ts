@@ -19,7 +19,7 @@
  * another sense (a step of a turn's tool calls, "bigger steps") stays spelled out.
  */
 
-import { capitalized, defaultTerms, englishCounted, wordsOf, type Terms } from './terms.js';
+import { a, capitalized, defaultTerms, englishCounted, wordsOf, type Terms } from './terms.js';
 
 /** The English texts, with the things on the canvas called by `terms`. */
 export function buildMessages(terms: Terms) {
@@ -913,11 +913,11 @@ const messagesFrom = (
 
   // What a screen reader hears on the canvas.
   canvas: {
-    selectHelp: `Press enter or space to select a ${step}. Press delete to remove it and escape to cancel.`,
-    selectAndMoveHelp: `Press enter or space to select a ${step}. You can then use the arrow keys to move the ${step} around. Press delete to remove it and escape to cancel.`,
+    selectHelp: `Press enter or space to select ${a(step)}. Press delete to remove it and escape to cancel.`,
+    selectAndMoveHelp: `Press enter or space to select ${a(step)}. You can then use the arrow keys to move the ${step} around. Press delete to remove it and escape to cancel.`,
     moved: ({ direction, x, y }: { direction: string; x: number; y: number }) =>
       `Moved ${direction}. New position, x: ${x}, y: ${y}`,
-    wireHelp: `Press enter or space to select a ${wire}. You can then press delete to remove it or escape to cancel.`,
+    wireHelp: `Press enter or space to select ${a(wire)}. You can then press delete to remove it or escape to cancel.`,
     wire: ({ from, to }: { from: string; to: string }) => `${Wire} from ${from} to ${to}`,
     port: 'Port'
   },
@@ -964,9 +964,9 @@ const messagesFrom = (
     duplicateStep: ({ id }: { id: string }) => `Two ${steps} have the ID "${id}"`,
     duplicateWire: ({ id }: { id: string }) => `Two ${wires} have the ID "${id}"`,
     wireWithoutStart: ({ id, at }: { id: string; at: string }) =>
-      `The ${wire} "${id}" starts at a ${step} that is not there ("${at}")`,
+      `The ${wire} "${id}" starts at ${a(step)} that is not there ("${at}")`,
     wireWithoutEnd: ({ id, at }: { id: string; at: string }) =>
-      `The ${wire} "${id}" ends at a ${step} that is not there ("${at}")`
+      `The ${wire} "${id}" ends at ${a(step)} that is not there ("${at}")`
   },
 
   logs: {
@@ -999,9 +999,9 @@ const messagesFrom = (
       'and setting or tidying swimlanes). ' +
       'Turn off to keep a hand-crafted layout — those commands are then skipped and ' +
       'the rest of the batch still applies.',
-    zoomOutlineHelp: `Zoomed out, a ${step} keeps its title and shows ports as bars.`,
-    zoomGlyphHelp: `Zoomed further out, a ${step} is its icon and title.`,
-    zoomMapHelp: `At the far end, a ${step} is a coloured block with its icon.`
+    zoomOutlineHelp: `Zoomed out, ${a(step)} keeps its title and shows ports as bars.`,
+    zoomGlyphHelp: `Zoomed further out, ${a(step)} is its icon and title.`,
+    zoomMapHelp: `At the far end, ${a(step)} is a coloured block with its icon.`
   },
 
   chat: {
@@ -1501,7 +1501,7 @@ const messagesFrom = (
   workflowInterface: {
     // What is wrong with an entry. `entry` is its id.
     issueDangling: ({ entry }: { entry: string }) =>
-      `Interface entry "${entry}" is bound to a ${step} or port that no longer exists in this workflow.`,
+      `Interface entry "${entry}" is bound to ${a(step)} or port that no longer exists in this workflow.`,
     issueDirection: ({
       entry,
       direction,
@@ -1511,7 +1511,7 @@ const messagesFrom = (
       direction: string;
       port: string;
     }) =>
-      `Interface ${direction} "${entry}" is bound to an ${port} port of a ${step}; the binding's direction must match the entry's.`,
+      `Interface ${direction} "${entry}" is bound to an ${port} port of ${a(step)}; the binding's direction must match the entry's.`,
     issueAlreadyWired: ({ entry }: { entry: string }) =>
       `Interface input "${entry}" is bound to a port that already has an incoming ${wire}; the port would receive two sources for one value.`,
     // The tag drawn beside a published port, on the canvas and in the Ports tab.
@@ -1647,7 +1647,7 @@ const messagesFrom = (
     composerListLabelOutput: 'Exposed output ports',
     composerGroupFree: 'Available',
     composerGroupTaken: 'Connected or already published',
-    composerNoPorts: `No exposed ports to bind yet. Expose a port on a ${step} first.`,
+    composerNoPorts: `No exposed ports to bind yet. Expose a port on ${a(step)} first.`,
     composerNoMatches: 'No ports match your search.',
     composerConnected: 'Connected',
     composerPublishedAs: ({ id }: { id: string }) => `Published as ${id}`,
@@ -1693,7 +1693,7 @@ const messagesFrom = (
       inputDuplicate: ({ field, id, other }: { field: string; id: string; other: string }) =>
         `${field}: the input "${id}" is already picked under "${other}".`,
       replyNodeMissing: ({ reply }: { reply: string }) =>
-        `The reply "${reply}" is on a ${step} that is no longer in the workflow.`,
+        `The reply "${reply}" is on ${a(step)} that is no longer in the workflow.`,
       replyPortMissing: ({ reply }: { reply: string }) =>
         `The reply "${reply}" is on an output the ${step} no longer has.`
     }
@@ -1794,7 +1794,7 @@ const messagesFrom = (
     saveHint: 'Writes the workflow to the server. This cannot be undone from the editor.',
     runLine: ({ name }: { name: string }) => `Run “${name}” on the server`,
     runHint: 'Starts a run of the saved workflow. Unsaved changes are not part of it.',
-    // One line per command that names a node or a wire. `name` is quoted, `kind` a term.
+    // One line per command that names a node or a wire. `name` and `lane` are quoted already, `kind` is a term.
     lineAdd: ({
       kind,
       name,
@@ -1806,9 +1806,10 @@ const messagesFrom = (
       lane?: string;
       position?: { x: number; y: number };
     }) =>
-      `Add ${kind} ${name}${lane === undefined ? '' : ` to lane "${lane}"`}${position ? ` at (${position.x}, ${position.y})` : ''}`,
+      `Add ${kind} ${name}${lane === undefined ? '' : ` to lane ${lane}`}${position ? ` at (${position.x}, ${position.y})` : ''}`,
     lineDelete: ({ kind, name }: { kind: string; name: string }) => `Delete ${kind} ${name}`,
     lineList: ({ what }: { what: string }) => `List ${what}`,
+    lineListTypes: `List ${step} types`,
     lineEmptyLane: 'empty',
     lineDisconnectAll: ({ name }: { name: string }) => `Remove every ${wire} of ${name}`,
     /**

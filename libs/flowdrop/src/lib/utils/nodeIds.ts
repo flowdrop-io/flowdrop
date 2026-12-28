@@ -27,9 +27,10 @@ export function generateNodeId(nodeTypeId: string, existingNodes: NodeWithMetada
     .map((node) => node.id);
 
   // Extract the numbers from existing IDs with the same prefix
+  const escaped = String(nodeTypeId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const existingNumbers = existingNodeIds
     .map((id) => {
-      const match = id.match(new RegExp(`^${nodeTypeId}\\.(\\d+)$`));
+      const match = id.match(new RegExp(`^${escaped}\\.(\\d+)$`));
       return match ? parseInt(match[1], 10) : 0;
     })
     .filter((num) => num > 0);

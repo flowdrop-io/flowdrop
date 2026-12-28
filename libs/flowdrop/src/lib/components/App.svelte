@@ -21,6 +21,7 @@
   import ConfigForm from '$lib/components/ConfigForm.svelte';
   import NodeInspector from '$lib/components/NodeInspector.svelte';
   import WorkflowSettingsPanel from '$lib/components/WorkflowSettingsPanel.svelte';
+  import { getNodeWords } from '$lib/utils/nodeWords.js';
   import WorkflowCompareDialog from '$lib/components/WorkflowCompareDialog.svelte';
   import RunInputsDialog from '$lib/components/RunInputsDialog.svelte';
   import ConfigPanel from '$lib/components/ConfigPanel.svelte';
@@ -579,9 +580,10 @@
   // the live $derived, so child components always read the current tree.
   setMessages(() => mergedMessages);
   // Code outside the component tree (the impact dialog) reads the same tree from the instance.
-  fd.setMessages(() => mergedMessages);
+  const words = getNodeWords(fd, () => mergedMessages);
+  const releaseMessages = fd.provideMessages(() => mergedMessages);
   // Do not leave the instance holding a getter into this destroyed component.
-  onDestroy(() => fd.setMessages(() => defaultMessages));
+  onDestroy(releaseMessages);
 
   // Default navbar primary actions — used when no `navbarActions` prop is supplied.
   // Derived so the labels track locale changes.
@@ -1866,7 +1868,7 @@
         details: [
           {
             label: mergedMessages.details.steps,
-            value: String(fd.words.stepsIn(fd.workflow.current?.nodes ?? []))
+            value: String(words.stepsIn(fd.workflow.current?.nodes ?? []))
           },
           {
             label: mergedMessages.details.wires,
@@ -2324,7 +2326,7 @@
     tab={activeWorkflowSettingsTab}
     onTabChange={(t) => (workflowSettingsTab = t)}
     workflowId={fd.workflow.current?.id}
-    nodeCount={fd.words.stepsIn(fd.workflow.current?.nodes ?? [])}
+    nodeCount={words.stepsIn(fd.workflow.current?.nodes ?? [])}
     connectionCount={fd.workflow.current?.edges?.length ?? 0}
     {onClose}
     general={workflowConfigFormEl}

@@ -61,8 +61,8 @@ export interface WireNamer {
 export function createWireNamer(): WireNamer {
   const namedOf = new WeakMap<WorkflowEdge, WorkflowEdge>();
   const plainOf = new WeakMap<WorkflowEdge, WorkflowEdge>();
-  // Wires that came with a name of their own.
-  const ownNames = new Set<string>();
+  // The names given here, by wire.
+  const given = new Map<string, string>();
   let last: WorkflowEdge[] = [];
 
   return {
@@ -70,11 +70,11 @@ export function createWireNamer(): WireNamer {
       const role = roleAttributes((messages.terms?.wire ?? { one: 'wire' }).one);
       const next = wires.map((wire) => {
         // A name that came with the wire stays.
-        if (wire.ariaLabel) ownNames.add(wire.id);
-        else ownNames.delete(wire.id);
         const ariaLabel =
           wire.ariaLabel ??
           messages.canvas.wire({ from: labelOf(wire.source), to: labelOf(wire.target) });
+        if (wire.ariaLabel) given.delete(wire.id);
+        else given.set(wire.id, ariaLabel);
         const domAttributes = wire.domAttributes ?? role;
         const before = namedOf.get(wire);
         if (before?.ariaLabel === ariaLabel && before.domAttributes === domAttributes)
@@ -92,10 +92,10 @@ export function createWireNamer(): WireNamer {
         const plain = plainOf.get(wire);
         if (plain) return plain;
         // The library made its own copy (a selection), or a wire that never had a name.
-        if (!wire.domAttributes || !ours.has(wire.domAttributes)) return wire;
-        if (ownNames.has(wire.id)) return withoutRole(wire);
-        const { ariaLabel: _name, ...rest } = withoutRole(wire);
-        return rest as WorkflowEdge;
+        const rest = withoutRole(wire);
+        if (!wire.ariaLabel || wire.ariaLabel !== given.get(wire.id)) return rest;
+        const { ariaLabel: _name, ...bare } = rest;
+        return bare as WorkflowEdge;
       })
   };
 }

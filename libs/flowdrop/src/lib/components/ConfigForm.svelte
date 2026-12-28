@@ -11,6 +11,7 @@
 -->
 
 <script lang="ts">
+  import { getNodeWords } from '$lib/utils/nodeWords.js';
   import { editorTypeWord, firstNonNullType } from '$lib/utils/schemaType.js';
   import { setContext } from 'svelte';
   import { m } from '$lib/messages/index.js';
@@ -157,6 +158,7 @@
   // instance on the server (no cross-request leakage); no destroy here for the
   // same reasons as SchemaForm (shared/default in the browser, no SSR teardown).
   const fd = provideInstance();
+  const words = getNodeWords(fd);
 
   // Set context for child components (e.g., FormAutocomplete)
   // Use getter functions to ensure child components always get the current prop value,
@@ -1003,7 +1005,7 @@
       <Icon icon="heroicons:cog-6-tooth" />
     </div>
     <p class="config-form__empty-text">
-      {m().details.noConfig({ kind: node ? fd.words.termFor(node) : undefined })}
+      {m().details.noConfig({ kind: node ? words.termFor(node) : undefined })}
     </p>
     {#if configEditOptions?.externalEditLink && externalEditUsable}
       <button

@@ -13,6 +13,7 @@
 -->
 
 <script lang="ts">
+  import { getNodeWords } from '$lib/utils/nodeWords.js';
   import { Position, Handle } from '@xyflow/svelte';
   import type {
     ConfigValues,
@@ -61,6 +62,7 @@
   let props: Props = $props();
 
   const fd = getInstance();
+  const words = getNodeWords(fd);
   const checker = fd.portCompatibility;
 
   /** Handle ids bound to a `workflow.interface` entry — see workflowStore. */
@@ -233,7 +235,7 @@
     <!-- Above the square, as on TerminalNode: the corners carry the ports. -->
     <NodeConfigButton
       onclick={openConfigSidebar}
-      title={fd.words.configure({ data: props.data })}
+      title={words.configure({ data: props.data })}
       placement="top-center"
     />
   </div>

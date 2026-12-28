@@ -13,16 +13,37 @@
  * regardless of the consumer's locale, by design.
  */
 
-import { getContext, setContext } from 'svelte';
+import { getContext, hasContext, setContext } from 'svelte';
 import { defaultMessages } from './defaults.js';
+import { mergeMessages } from './merge.js';
 import type { Messages } from './types.js';
 
 const KEY = Symbol('flowdrop.messages');
 
 const defaultGetter: () => Messages = () => defaultMessages;
 
+/**
+ * A host's own whole tree can be from an older version, without the texts that
+ * came since. Those are then the English ones. One merge per tree.
+ */
+const completed = new WeakMap<Messages, Messages>();
+
+function complete(getter: () => Messages): () => Messages {
+  return () => {
+    const tree = getter();
+    if (tree === defaultMessages) return tree;
+    let whole = completed.get(tree);
+    if (!whole) {
+      whole = mergeMessages(defaultMessages, tree);
+      completed.set(tree, whole);
+      completed.set(whole, whole);
+    }
+    return whole;
+  };
+}
+
 export function setMessages(getter: () => Messages): void {
-  setContext(KEY, getter);
+  setContext(KEY, complete(getter));
 }
 
 /**
@@ -31,7 +52,7 @@ export function setMessages(getter: () => Messages): void {
  * no provider above it. The WebMCP confirm dialog is mounted this way.
  */
 export function messagesContext(getter: () => Messages): Map<unknown, unknown> {
-  return new Map([[KEY, getter]]);
+  return new Map([[KEY, complete(getter)]]);
 }
 
 /**
@@ -43,6 +64,11 @@ export function messagesContext(getter: () => Messages): Map<unknown, unknown> {
  */
 export function getMessages(): () => Messages {
   return getContext<() => Messages>(KEY) ?? defaultGetter;
+}
+
+/** Whether a provider stands above this component. Call it during initialisation. */
+export function hasMessages(): boolean {
+  return hasContext(KEY);
 }
 
 /**

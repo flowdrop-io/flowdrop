@@ -11,10 +11,12 @@
   import Icon from '../../icons/Icon.svelte';
   import { slide } from 'svelte/transition';
   import { isHiddenMessage, type PlaygroundMessageLevel } from '../../types/playground.js';
-  import { m } from '../../messages/index.js';
+  import { getMessages, m } from '../../messages/index.js';
   import { getInstance } from '../../stores/getInstance.svelte.js';
 
   const fd = getInstance();
+  // For the handlers: `m()` works only while the component is set up.
+  const getMsgs = getMessages();
 
   /**
    * Component props
@@ -101,7 +103,7 @@
   function ofStep(log: (typeof filteredLogs)[number]): string {
     if (!log.nodeId) return '';
     const label = log.metadata?.nodeLabel;
-    const { ofNode, ofNodeId } = m().logs;
+    const { ofNode, ofNodeId } = getMsgs().logs;
     return ` ${label ? ofNode({ label, id: log.nodeId }) : ofNodeId({ id: log.nodeId })}`;
   }
 
