@@ -728,4 +728,4 @@ export type {
 // ============================================================================
 
 export { defaultMessages, mergeMessages, setMessages } from '../messages/index.js';
-export type { Messages, MessagesOverride } from '../messages/index.js';
+export type { Messages, MessagesOverride, Term, Terms } from '../messages/index.js';

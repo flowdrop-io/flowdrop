@@ -24,8 +24,7 @@ type AnyFn = (...args: any[]) => unknown;
  *   - preserves function leaves with their original signature — overrides
  *     of parameterised messages MUST stay functions, because call sites
  *     invoke them with the params object,
- *   - widens string leaves to `string` so `as const` literal defaults
- *     (e.g. `'Cancel'`) accept arbitrary translations.
+ *   - takes any string for a string leaf.
  */
 export type DeepPartial<T> = T extends AnyFn
   ? T

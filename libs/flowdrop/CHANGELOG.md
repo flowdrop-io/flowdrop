@@ -18,6 +18,10 @@ Fixed.
 - **A navbar action can say that it is Save: `NavbarAction.role: 'save'`.** Ctrl/Cmd+S, the unsaved-changes mark and the
   main button of the narrow navbar follow it, wherever it stands in `navbarActions`. Without one, the first action is
   taken for Save, as before. (flowdrop_ui #3617762)
+- **A host can rename the things on the canvas in one place: `messages.terms`.** Singular and plural of step, note,
+  caption, item and wire. `{ terms: { step: { one: 'stage', many: 'stages' } } }` changes every English text that names
+  a step; a text the host replaces itself stays as written. For another language, replace the texts as before; the
+  terms are then used where things are counted ("2 steps and 1 note", see `messages.counted`). (flowdrop_ui #3617752)
 - **A backend can say that a node type does not run: `executable: false`.** Its nodes are then called items, not steps,
   and are not dimmed in Test mode for not having run. Without the field, notes and captions do not run and every other
   type does. `nodeKind()`, `nodeKindOf()` and `countNodeKinds()` in `@flowdrop/flowdrop/core` tell what a node is.

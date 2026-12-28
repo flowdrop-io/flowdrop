@@ -14,6 +14,11 @@
  *     are interchangeable per `DeepPartial` (see `./types.ts`).
  *   - Keys not present in the override fall through to the base.
  *
+ * `terms` are special: the English texts are built from them. So when the
+ * override renames one and the base is `defaultMessages`, the base is built anew
+ * with those terms before the host's own texts go on top. Any other base keeps its
+ * texts, since they may be another language's: pass `terms` and texts in one call.
+ *
  * Identity preservation: when a subtree of `partial` resolves to values that
  * are already `===` to the corresponding base values (string interning makes
  * this the common case for paraglide-style overrides — `p.save()` returns
@@ -25,6 +30,8 @@
  * they aren't read in render hotspots.
  */
 
+import { buildMessages, defaultMessages } from './defaults.js';
+import { defaultTerms, type Terms } from './terms.js';
 import type { Messages, MessagesOverride } from './types.js';
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
@@ -35,7 +42,20 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 
 export function mergeMessages(base: Messages, partial: MessagesOverride | undefined): Messages {
   if (partial === undefined) return base;
-  return mergeNode(base, partial) as Messages;
+  const start = base === defaultMessages ? englishFor(partial.terms) : base;
+  return mergeNode(start, partial) as Messages;
+}
+
+/** English trees by their terms, so an override that is written inline keeps its identity. */
+const englishByTerms = new Map<string, Messages>();
+
+function englishFor(override: MessagesOverride['terms']): Messages {
+  const terms = mergeNode(defaultTerms, override) as Terms;
+  if (terms === defaultTerms) return defaultMessages;
+  const key = JSON.stringify(terms);
+  let english = englishByTerms.get(key);
+  if (!english) englishByTerms.set(key, (english = buildMessages(terms)));
+  return english;
 }
 
 function mergeNode(base: unknown, partial: unknown): unknown {

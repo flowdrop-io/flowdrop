@@ -14,11 +14,29 @@
  *     site.
  *   - Leaves are either `string` or `(params) => string`. Nothing else.
  *
- * The `as const` assertion is load-bearing: without it, every string widens
- * to `string` and the `Messages` type loses its precision.
+ * The nouns for what is on the canvas (step, wire) come from `terms`; a text
+ * never spells them out, or a host's own word would not reach it. "Step" in
+ * another sense (a step of a turn's tool calls, "bigger steps") stays spelled out.
  */
 
-export const defaultMessages = {
+import { defaultTerms, englishCounted, wordsOf, type Terms } from './terms.js';
+
+/** The English texts, with the things on the canvas called by `terms`. */
+export function buildMessages(terms: Terms) {
+  return messagesFrom(terms, wordsOf(terms));
+}
+
+const messagesFrom = (
+  terms: Terms,
+  { step, steps, Step, Steps, wire, wires, Wire, Wires }: ReturnType<typeof wordsOf>
+) => ({
+  // What the things on the canvas are called. Replacing one here changes every
+  // English text that names it; a text the host replaces itself stays as it wrote it.
+  terms,
+
+  // How many of what: "2 steps and 1 note".
+  counted: englishCounted,
+
   common: {
     save: 'Save',
     cancel: 'Cancel',
@@ -347,7 +365,7 @@ export const defaultMessages = {
     unnamed: 'Bus',
     lines: (p: { count: number }) => (p.count === 1 ? '1 line' : `${p.count} lines`),
     // The switch beside the zoom buttons.
-    showWires: 'Show plain wires',
+    showWires: `Show plain ${wires}`,
     showBuses: 'Show buses',
     // Hints near the pointer while drawing a bus, and the toast for a bus too short to keep.
     drawStart: 'Press and drag to draw the bus',
@@ -361,17 +379,17 @@ export const defaultMessages = {
     unreadableBody: 'What is stored in metadata.buses cannot be read, so it is left as it is.',
     // Editing a bus: its menu, the name field and the points where wires meet it.
     rename: 'Rename',
-    unpinAll: 'Unpin all wires',
+    unpinAll: `Unpin all ${wires}`,
     delete: 'Delete bus',
     nameLabel: 'Bus name',
     nameEmpty: 'A bus needs a name',
-    confirmDelete: (p: { name: string }) => `Delete the bus “${p.name}”? Its wires stay.`,
+    confirmDelete: (p: { name: string }) => `Delete the bus “${p.name}”? Its ${wires} stay.`,
     endTip: 'Drag to make the bus longer or shorter',
-    pinTip: 'Drag to pin this wire in place',
+    pinTip: `Drag to pin this ${wire} in place`,
     pinnedTip: 'Pinned here. Double-click to unpin.',
     // Connecting: what is said when something is dropped on a bus.
     lineOn: (p: { line: string }) => `${p.line} is on the bus`,
-    lineOnBody: 'No wire is saved until something takes it.',
+    lineOnBody: `No ${wire} is saved until something takes it.`,
     lineAlready: (p: { line: string }) => `${p.line} is already on the bus`,
     dataOnly: 'Only data can go on a bus',
     dataOnlyBody: 'Wire trigger and tool outputs from port to port.',
@@ -390,13 +408,13 @@ export const defaultMessages = {
     nobody: 'nobody yet',
     remove: 'Remove',
     removeFromBus: 'Remove from bus',
-    removeWire: 'Remove wire',
+    removeWire: `Remove ${wire}`,
     takeOff: 'Take off the bus',
     wiresStay: (p: { count: number; why: string }) =>
       `${p.count} ${p.count === 1 ? 'stays' : 'stay'}: ${p.why.charAt(0).toLowerCase()}${p.why.slice(1)}`,
     unpin: 'Unpin',
     confirmRemoveWire: (p: { line: string; node: string }) =>
-      `Delete the wire that brings ${p.line} to ${p.node}?`,
+      `Delete the ${wire} that brings ${p.line} to ${p.node}?`,
     // Plugging a bus into a node.
     plugLabel: (p: { node: string }) => `Plug the bus into ${p.node}`,
     plugTip: 'Drag to the bus to plug it in',
@@ -404,7 +422,7 @@ export const defaultMessages = {
       p.count === 1 ? 'Plugged in 1 line' : `Plugged in ${p.count} lines`,
     nothingToPlug: 'Nothing to plug in',
     allLoop: 'Every line on the bus would loop.',
-    allTaken: 'Every line has its own wire to this node already.',
+    allTaken: `Every line has its own ${wire} to this node already.`,
     leftOut: (p: { lines: string }) => `Left out, would loop: ${p.lines}.`,
     configSet: (p: { label: string; value: string }) => `${p.label} set to ${p.value}.`,
     listTitle: (p: { node: string }) => `Lines for ${p.node}`,
@@ -423,8 +441,8 @@ export const defaultMessages = {
     alreadyOn: 'Already on the bus',
     whichBus: (p: { node: string }) => `Plug which bus into ${p.node}?`,
     // The wires of a bus, from its menu.
-    wires: 'Wires',
-    wiresTitle: (p: { name: string }) => `Wires on ${p.name}`,
+    wires: Wires,
+    wiresTitle: (p: { name: string }) => `${Wires} on ${p.name}`,
     wireTo: (p: { line: string; node: string; port: string }) => `${p.line} → ${p.node}.${p.port}`,
     wireFrom: (p: { line: string; node: string }) => `${p.line} from ${p.node}`,
     cableTo: (p: { node: string }) => `Cable to ${p.node}`,
@@ -448,7 +466,7 @@ export const defaultMessages = {
     partFirstEnd: 'First end',
     partLastEnd: 'Last end',
     partPiece: (p: { n: number; count: number }) => `Piece ${p.n} of ${p.count}`,
-    partWire: (p: { wire: string }) => `Wire point: ${p.wire}`,
+    partWire: (p: { wire: string }) => `${Wire} point: ${p.wire}`,
     // Said once, to a screen reader, after something happened.
     saidAdded: 'Bus added.',
     // An arrow while drawing or reshaping: how far in px (one of dx, dy) and the bus's length.
@@ -462,18 +480,18 @@ export const defaultMessages = {
     saidChanged: 'Bus changed.',
     saidPutBack: 'Bus put back.',
     saidRenamed: (p: { name: string }) => `Bus renamed to ${p.name}.`,
-    saidDeleted: 'Bus deleted. Its wires stay.',
+    saidDeleted: `Bus deleted. Its ${wires} stay.`,
     saidTaken: (p: { node: string; line: string }) => `${p.node} takes ${p.line}.`,
     saidLeftOut: (p: { node: string; line: string }) =>
-      `${p.line} to ${p.node} is off the bus. Its wire stays.`,
-    saidUnplugged: (p: { node: string }) => `${p.node} unplugged. Its wires stay.`,
+      `${p.line} to ${p.node} is off the bus. Its ${wire} stays.`,
+    saidUnplugged: (p: { node: string }) => `${p.node} unplugged. Its ${wires} stay.`,
     saidLineRemoved: (p: { line: string }) => `${p.line} taken off the bus.`,
-    saidWireRemoved: 'Wire removed.',
+    saidWireRemoved: `${Wire} removed.`,
     saidPutOn: (p: { count: number }) =>
-      p.count === 1 ? 'Wire put on the bus.' : `${p.count} wires put on the bus.`,
+      p.count === 1 ? `${Wire} put on the bus.` : `${p.count} ${wires} put on the bus.`,
     saidTakenOff: (p: { count: number }) =>
-      p.count === 1 ? 'Wire taken off the bus.' : `${p.count} wires taken off the bus.`,
-    saidPinned: 'Wire pinned.',
+      p.count === 1 ? `${Wire} taken off the bus.` : `${p.count} ${wires} taken off the bus.`,
+    saidPinned: `${Wire} pinned.`,
     saidUnpinned: 'Unpinned.'
   },
 
@@ -482,7 +500,7 @@ export const defaultMessages = {
     unnamed: 'Lanes',
     unnamedLane: 'Lane',
     lane: (p: { name: string; count: number }) =>
-      `${p.name}, ${p.count === 1 ? '1 step' : `${p.count} steps`}`,
+      `${p.name}, ${p.count} ${p.count === 1 ? step : steps}`,
     // The label at the pointer while cards are dragged.
     into: (p: { name: string }) => `Into ${p.name}`,
     out: 'Out of the lanes',
@@ -495,18 +513,18 @@ export const defaultMessages = {
     saidOut: 'Out of the lanes.',
     // Drawing lanes with the toolbox, by pointer or keys.
     penLabel: 'Draw lanes',
-    penStart: 'Drag around the steps, or click two corners',
+    penStart: `Drag around the ${steps}, or click two corners`,
     penRelease: 'Let go to finish',
     penSecond: 'Click the other corner',
     penKeys: 'Arrows move. Enter or Space places a corner. Esc cancels.',
     penSizing: 'Arrows size it. Shift takes bigger steps. Enter finishes. Esc cancels.',
     saidSize: (p: { width: number; height: number; count: number }) =>
-      `${p.width} by ${p.height}, ${p.count === 1 ? '1 step' : `${p.count} steps`}.`,
+      `${p.width} by ${p.height}, ${p.count} ${p.count === 1 ? step : steps}.`,
     saidCursor: (p: { x: number; y: number }) => `At ${p.x}, ${p.y}.`,
     overlap: 'Lanes cannot overlap',
     overlapBody: 'Keep clear of the lanes that are there.',
     tooSmall: 'That was too small',
-    tooSmallBody: 'Drag a box around the steps you want.',
+    tooSmallBody: `Drag a box around the ${steps} you want.`,
     saidAdded: 'Lanes added.',
     saidDropped: 'Drawing dropped.',
     // The parts of the lanes, their menus and what is said after a change.
@@ -532,13 +550,13 @@ export const defaultMessages = {
     removeLane: 'Remove lane',
     removeAll: 'Remove all lanes',
     removeSet: 'Remove lanes',
-    stepsStay: 'The steps stay',
-    confirmRemoveLane: (p: { name: string }) => `Remove the lane “${p.name}”? The steps stay.`,
-    confirmRemoveSet: (p: { name: string }) => `Remove the lanes “${p.name}”? The steps stay.`,
+    stepsStay: `The ${steps} stay`,
+    confirmRemoveLane: (p: { name: string }) => `Remove the lane “${p.name}”? The ${steps} stay.`,
+    confirmRemoveSet: (p: { name: string }) => `Remove the lanes “${p.name}”? The ${steps} stay.`,
     saidRenamed: (p: { name: string }) => `Renamed to ${p.name}.`,
     saidLaneAdded: 'Lane added.',
-    saidLaneRemoved: 'Lane removed. The steps stay.',
-    saidRemoved: 'Lanes removed. The steps stay.',
+    saidLaneRemoved: `Lane removed. The ${steps} stay.`,
+    saidRemoved: `Lanes removed. The ${steps} stay.`,
     saidOrder: (p: { name: string; n: number; count: number }) =>
       `${p.name} is now lane ${p.n} of ${p.count}.`,
     saidHeight: (p: { name: string; size: number }) => `${p.name} is ${p.size} high.`,
@@ -567,10 +585,10 @@ export const defaultMessages = {
     autoDone: 'Laid out anew',
     // Toast after a tidy that changed something. The body lists what improved, joined with " · ".
     done: 'Tidied up',
-    straightened: ({ n }: { n: number }) => `${n} wire${n !== 1 ? 's' : ''} straightened`,
+    straightened: ({ n }: { n: number }) => `${n} ${n === 1 ? wire : wires} straightened`,
     uncrossed: ({ n }: { n: number }) => `${n} crossing${n !== 1 ? 's' : ''} removed`,
     unbackward: ({ n }: { n: number }) =>
-      `${n} wire${n !== 1 ? 's' : ''} turned to flow left to right`,
+      `${n} ${n === 1 ? wire : wires} turned to flow left to right`,
     // `left` is what is still overlapping or too close afterwards (0 or absent: nothing).
     unoverlapped: ({ n, left }: { n: number; left?: number }) =>
       `${n} overlap${n !== 1 ? 's' : ''} fixed${left ? `, ${left} left` : ''}`,
@@ -579,16 +597,16 @@ export const defaultMessages = {
     // When something got worse: what it cost, one phrase each, joined with ", " into `tradeOff`.
     moreOverlaps: ({ n }: { n: number }) => `${n} more overlap${n !== 1 ? 's' : ''}`,
     moreSpacing: ({ n }: { n: number }) => `${n} more pair${n !== 1 ? 's' : ''} too close`,
-    morePassed: ({ n }: { n: number }) => `${n} more wire${n !== 1 ? 's' : ''} through a port`,
-    fewerStraight: ({ n }: { n: number }) => `${n} fewer straight wire${n !== 1 ? 's' : ''}`,
+    morePassed: ({ n }: { n: number }) => `${n} more ${n === 1 ? wire : wires} through a port`,
+    fewerStraight: ({ n }: { n: number }) => `${n} fewer straight ${n === 1 ? wire : wires}`,
     moreBackward: ({ n }: { n: number }) =>
-      `${n} more wire${n !== 1 ? 's' : ''} running right to left`,
+      `${n} more ${n === 1 ? wire : wires} running right to left`,
     moreCrossings: ({ n }: { n: number }) => `${n} more crossing${n !== 1 ? 's' : ''}`,
     tradeOff: ({ what }: { what: string }) => `but ${what}`,
     // Toast title when Tidy up refuses the graph (too many nodes).
     tooLarge: 'Too many nodes to tidy at once',
     unpassed: ({ n }: { n: number }) =>
-      `${n} wire${n !== 1 ? 's' : ''} no longer run${n !== 1 ? '' : 's'} through a port`,
+      `${n} ${n === 1 ? wire : wires} no longer run${n !== 1 ? '' : 's'} through a port`,
     undo: 'Undo',
     // One more phrase when drawn lanes changed size.
     lanesResized: 'lanes resized',
@@ -836,7 +854,7 @@ export const defaultMessages = {
     workflowCanvas: 'Workflow canvas',
     // The swap panel: connections with no row to map, and a swap that did not go through.
     swapLost: 'Connections that cannot be kept',
-    swapRefused: ({ error }: { error: string }) => `The step was not swapped. ${error}`,
+    swapRefused: ({ error }: { error: string }) => `The ${step} was not swapped. ${error}`,
     // The skip link at the start of the editor.
     skipToCanvas: 'Skip to the canvas',
     executionLogs: 'Execution logs sidebar',
@@ -887,7 +905,11 @@ export const defaultMessages = {
     helpBuild: 'Ask the AI to help build your workflow',
     // Empty-state shortcuts: the chip label is also the prompt sent.
     suggestionsLabel: 'Suggestions',
-    suggestions: ['Explain this workflow', 'Add error handling', 'Summarise what this does'],
+    suggestions: [
+      'Explain this workflow',
+      'Add error handling',
+      'Summarise what this does'
+    ] as readonly string[],
     placeholder: 'Describe a change…',
     send: 'Send message',
     // The run attached to the Assistant, above the composer.
@@ -1107,9 +1129,9 @@ export const defaultMessages = {
       needsRun: ({ name }: { name: string }) => `/${name} needs an active run`,
       signalPending: ({ signal }: { signal: string }) =>
         `A ${signal} is already pending for this run`,
-      pauseRequested: 'Pause requested — finishing the current step',
+      pauseRequested: `Pause requested — finishing the current ${step}`,
       resumeRequested: 'Resume requested',
-      cancelRequested: 'Cancel requested — finishing the current step',
+      cancelRequested: `Cancel requested — finishing the current ${step}`,
       refusedTerminal: ({ name }: { name: string }) => `Cannot ${name}: the run already finished`,
       refusedDuplicate: 'A signal is already pending for this run',
       refusedNotPaused: 'Nothing to resume — this run is not paused',
@@ -1177,10 +1199,10 @@ export const defaultMessages = {
     },
     // One row per turn that folds the node steps: "4 steps · 46 ms · 1 waiting".
     steps: {
-      summary: ({ count }: { count: number }) => `${count} ${count === 1 ? 'step' : 'steps'}`,
+      summary: ({ count }: { count: number }) => `${count} ${count === 1 ? step : steps}`,
       waiting: ({ count }: { count: number }) => `${count} waiting`,
       failed: ({ count }: { count: number }) => `${count} failed`,
-      tableLabel: 'Steps of this turn',
+      tableLabel: `${Steps} of this turn`,
       columnNode: 'Node',
       columnStatus: 'Status',
       columnCount: 'Runs',
@@ -1255,8 +1277,8 @@ export const defaultMessages = {
       staleRun: 'older version',
       currentRun: 'shown',
       moreActions: 'More actions',
-      showSteps: 'Expand steps by default',
-      showStepsHint: 'Each turn shows its steps open instead of one folded row',
+      showSteps: `Expand ${steps} by default`,
+      showStepsHint: `Each turn shows its ${steps} open instead of one folded row`,
       jsonView: 'JSON view',
       jsonViewHint: 'Edit the inputs as JSON',
       refresh: 'Refresh',
@@ -1743,13 +1765,13 @@ export const defaultMessages = {
     keepMine: 'Keep mine',
     loadTheirs: 'Load saved version',
     cancel: 'Cancel',
-    buses: 'Drawn buses or the wires on them',
-    swimlanes: 'Drawn lanes or the steps in them',
-    stepOnly: ({ label }: { label: string }) => `Step "${label}"`,
-    stepSettings: ({ label }: { label: string }) => `Step "${label}": settings changed`,
-    stepLabel: ({ label }: { label: string }) => `Step "${label}": name changed`,
-    stepPosition: ({ label }: { label: string }) => `Step "${label}": moved`,
-    wiresOnly: ({ n }: { n: number }) => (n === 1 ? '1 wire' : `${n} wires`),
+    buses: `Drawn buses or the ${wires} on them`,
+    swimlanes: `Drawn lanes or the ${steps} in them`,
+    stepOnly: ({ label }: { label: string }) => `${Step} "${label}"`,
+    stepSettings: ({ label }: { label: string }) => `${Step} "${label}": settings changed`,
+    stepLabel: ({ label }: { label: string }) => `${Step} "${label}": name changed`,
+    stepPosition: ({ label }: { label: string }) => `${Step} "${label}": moved`,
+    wiresOnly: ({ n }: { n: number }) => (n === 1 ? `1 ${wire}` : `${n} ${wires}`),
     name: ({ mine, theirs }: { mine: string; theirs: string }) =>
       `Workflow name: "${mine}" and "${theirs}"`,
     description: 'Workflow description changed',
@@ -1765,4 +1787,6 @@ export const defaultMessages = {
     compare: 'Compare',
     noRevision: 'Could not read the saved version, so your changes were not sent.'
   }
-} as const;
+});
+
+export const defaultMessages = buildMessages(defaultTerms);
