@@ -159,17 +159,17 @@ test.describe('Assistant in the left slot', () => {
     test.skip(testInfo.project.name === 'Mobile Chrome', 'Editor requires desktop-width viewport');
   });
 
-  test('Edit mode has Nodes | Assistant; Test mode has neither strip nor Assistant', async ({
+  test('Edit mode has Library | Assistant; Test mode has neither strip nor Assistant', async ({
     page
   }) => {
     await stubBackend(page);
     await gotoEditor(page);
 
-    await expect(leftTab(page, 'Nodes')).toHaveAttribute('aria-selected', 'true');
+    await expect(leftTab(page, 'Library')).toHaveAttribute('aria-selected', 'true');
     await expect(leftTab(page, 'Assistant')).toBeVisible();
     await leftTab(page, 'Assistant').click();
     await expect(page.getByTestId('assistant-attach')).toBeVisible();
-    await leftTab(page, 'Nodes').click();
+    await leftTab(page, 'Library').click();
     await expect(page.locator('.flowdrop-sidebar').first()).toBeVisible();
 
     await testButton(page).click();
@@ -179,7 +179,7 @@ test.describe('Assistant in the left slot', () => {
 
     // Back in Edit mode the strip is back.
     await editButton(page).click();
-    await expect(leftTab(page, 'Nodes')).toBeVisible();
+    await expect(leftTab(page, 'Library')).toBeVisible();
   });
 
   test('the empty Assistant offers suggestions; one sends its label as the prompt', async ({

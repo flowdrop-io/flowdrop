@@ -123,7 +123,7 @@ test('the whole sketch: from no bus to saved wires, and back and forth', async (
   await expect(page.getByTestId('bus-spare')).toHaveCount(0);
   await page.getByRole('button', { name: 'Merge takes 4 lines', exact: true }).click();
   await expect(
-    item(page, /^summary Would loop: Summarise depends on this node Add$/)
+    item(page, /^summary Would loop: Summarise depends on this step Add$/)
   ).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(menu(page)).toHaveCount(0);

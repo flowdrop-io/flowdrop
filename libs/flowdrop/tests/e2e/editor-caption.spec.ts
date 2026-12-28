@@ -9,7 +9,7 @@
 
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { assertStatusBar } from './helpers/editor-helpers';
+import { assertCanvas, assertStatusBar } from './helpers/editor-helpers';
 
 const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
 
@@ -52,22 +52,24 @@ test.describe('Caption node', () => {
 
   test('add from the pane menu, type, Enter: one undo step removes it', async ({ page }) => {
     await gotoCaptionEditor(page, 'caption=1');
-    await assertStatusBar(page, 2, 1);
+    await assertCanvas(page, 2, 1);
 
     await addCaptionFromMenu(page);
-    await assertStatusBar(page, 3, 1);
+    await assertCanvas(page, 3, 1);
+    // A caption is not a step: the tally stays.
+    await assertStatusBar(page, 2, 1);
 
     await page.keyboard.type('Inputs');
     await page.keyboard.press('Enter');
     await expect(editor(page)).toHaveCount(0);
     await expect(captionNode(page, 'Inputs')).toBeVisible();
-    await assertStatusBar(page, 3, 1);
+    await assertCanvas(page, 3, 1);
 
     // Focus is back on the node wrapper, not lost.
     await expect(page.locator('.svelte-flow__node').last()).toBeFocused();
 
     await page.keyboard.press(`${modifier}+z`);
-    await assertStatusBar(page, 2, 1);
+    await assertCanvas(page, 2, 1);
   });
 
   test('Escape on a new caption leaves no node and no undo step', async ({ page }) => {
@@ -76,29 +78,29 @@ test.describe('Caption node', () => {
     // One real history step first: delete a node.
     await page.locator('.svelte-flow__node').first().click();
     await page.keyboard.press('Backspace');
-    await assertStatusBar(page, 1, 0);
+    await assertCanvas(page, 1, 0);
 
     await addCaptionFromMenu(page);
-    await assertStatusBar(page, 2, 0);
+    await assertCanvas(page, 2, 0);
     await page.keyboard.type('never saved');
     await page.keyboard.press('Escape');
-    await assertStatusBar(page, 1, 0);
+    await assertCanvas(page, 1, 0);
 
     // The next undo reverts the delete: the cancelled caption added no step.
     await page.keyboard.press(`${modifier}+z`);
-    await assertStatusBar(page, 2, 1);
+    await assertCanvas(page, 2, 1);
   });
 
   test('an empty new caption is removed on blur', async ({ page }) => {
     await gotoCaptionEditor(page, 'caption=1');
     await addCaptionFromMenu(page);
-    await assertStatusBar(page, 3, 1);
+    await assertCanvas(page, 3, 1);
 
     const box = await page.locator('.svelte-flow__pane').boundingBox();
     if (!box) throw new Error('Canvas pane not found');
     await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.8);
     await expect(editor(page)).toHaveCount(0);
-    await assertStatusBar(page, 2, 1);
+    await assertCanvas(page, 2, 1);
   });
 
   test('the pane menu has no Add caption when the node types have no caption', async ({ page }) => {
@@ -169,7 +171,7 @@ test.describe('Caption node', () => {
     await expect(menu(page).getByRole('menuitem')).toHaveText([
       /Edit text/,
       /Duplicate/,
-      /Swap node/,
+      /Swap caption/,
       /Delete/
     ]);
     await menu(page)
@@ -180,7 +182,7 @@ test.describe('Caption node', () => {
 
   test('Backspace and arrow keys while typing do not delete or move the node', async ({ page }) => {
     await gotoCaptionEditor(page, 'workflow=caption');
-    await assertStatusBar(page, 3, 0);
+    await assertCanvas(page, 3, 0);
 
     const node = page.locator('.svelte-flow__node[data-id="caption-short"]');
     const before = await node.boundingBox();
@@ -191,7 +193,7 @@ test.describe('Caption node', () => {
     await page.keyboard.press('Delete');
     // "abc" -> Backspace -> "ab" -> caret before "b" -> Delete -> "a"
     await expect(editor(page)).toHaveText('a');
-    await assertStatusBar(page, 3, 0);
+    await assertCanvas(page, 3, 0);
 
     await page.keyboard.press('Enter');
     await expect(node).toContainText('a');

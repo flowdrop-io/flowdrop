@@ -9,6 +9,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import {
+  assertCanvas,
   assertStatusBar,
   gotoEditor,
   selectNode,
@@ -154,7 +155,7 @@ test.describe('Editor lock', () => {
     await page.waitForSelector('[data-testid="editor-test"]', { timeout: 15000 });
     await waitForEditor(page);
     await page.waitForSelector('.svelte-flow__node', { timeout: 15000 });
-    await assertStatusBar(page, 2, 1);
+    await assertCanvas(page, 2, 1);
 
     const box = await page.locator('.svelte-flow__pane').boundingBox();
     if (!box) throw new Error('Canvas pane not found');
@@ -180,12 +181,12 @@ test.describe('Editor lock', () => {
     await expect(
       page.locator('.svelte-flow__node').filter({ hasText: 'Half typed' })
     ).toBeVisible();
-    await assertStatusBar(page, 3, 1);
+    await assertCanvas(page, 3, 1);
   });
 
   test('a workflow file dropped on a locked editor is refused', async ({ page }) => {
     await gotoLocked(page);
-    await assertStatusBar(page, 2, 1);
+    await assertCanvas(page, 2, 1);
     await page.evaluate(() => {
       const data = new DataTransfer();
       data.items.add(
@@ -209,7 +210,7 @@ test.describe('Editor lock', () => {
       );
     });
     await page.waitForTimeout(500);
-    await assertStatusBar(page, 2, 1);
+    await assertCanvas(page, 2, 1);
   });
 
   test('a port name being typed when the lock arrives is saved', async ({ page }) => {
@@ -249,14 +250,14 @@ test.describe('Editor lock', () => {
       .getByRole('menuitem', { name: /Add caption/ })
       .click();
     await expect(page.getByRole('textbox', { name: 'Caption text' })).toBeFocused();
-    await assertStatusBar(page, 3, 1);
+    await assertCanvas(page, 3, 1);
 
     // Read-only is not a lock: the store would still accept the removal.
     await page.evaluate(() =>
       (window as never as { __setMode: (m: string) => void }).__setMode('readonly')
     );
     await page.getByRole('textbox', { name: 'Caption text' }).blur();
-    await assertStatusBar(page, 2, 1);
+    await assertCanvas(page, 2, 1);
   });
 
   test('a new caption with text is kept when the host turns the editor read-only meanwhile', async ({
@@ -286,6 +287,6 @@ test.describe('Editor lock', () => {
 
     await expect(page.getByRole('textbox', { name: 'Caption text' })).toHaveCount(0);
     await expect(page.locator('.svelte-flow__node').filter({ hasText: 'Hello' })).toBeVisible();
-    await assertStatusBar(page, 3, 1);
+    await assertCanvas(page, 3, 1);
   });
 });

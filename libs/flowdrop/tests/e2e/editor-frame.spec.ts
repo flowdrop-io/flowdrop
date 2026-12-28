@@ -45,8 +45,8 @@ test.describe('Editor frame', () => {
     await gotoEditor(page, 'simple');
 
     const controls = page.locator('.svelte-flow__controls');
-    await expect(controls.locator('.fd-zoom-status__count')).toHaveText('2 nodes');
-    await expect(canvasCountLocator(page)).toHaveAttribute('title', '2 nodes · 1 connection');
+    await expect(controls.locator('.fd-zoom-status__count')).toHaveText('2 steps');
+    await expect(canvasCountLocator(page)).toHaveAttribute('title', '2 steps · 1 wire');
   });
 
   test('minimap is 120×72 on a wide canvas', async ({ page }) => {

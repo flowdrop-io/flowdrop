@@ -9,7 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.22.0] - 2026-12-27
 
-**Upgrading (hosts).** Nothing has to change in code. A host whose Save is not the first navbar action should give it
+**Upgrading (hosts).** Nothing has to change in code. The editor now says step, note, caption and wire where it said node
+and connection. **Tests and scripts that find something by its text or accessible name need the new one:** "Delete
+node" is "Delete step", "2 nodes · 1 connection" is "2 steps · 1 wire", the sidebar tab "Nodes" is "Library". Ids, CSS
+classes, `data-testid`, events, commands and the API are as they were. A host whose Save is not the first navbar action should give it
 `role: 'save'`. A host or skin that sets `--fd-font-sans` without a skin `font` should read the note on the text font under
 Fixed.
 
@@ -55,8 +58,22 @@ Fixed.
 - **An icon that is not available shows a placeholder,** a dashed tile with a dot, where it was blank. The browser's
   console names the icon. (flowdrop_ui #3617761)
 
+- **The approval dialog of an agent's changes says the names on the canvas:** `Delete step "Fetch"` instead of
+  `Delete node http.1`, with the id behind it where two steps have the same name. The assistant's transcript says the same.
+  `approvalText()` in `@flowdrop/flowdrop/webmcp` gives these lines; `describeCommand()` is unchanged. A host that has its
+  own `gate` gets them as `lines` and `hint` of the request. (flowdrop_ui #3617752)
+- **Wires have names for a screen reader:** "Wire from Fetch to Summarize" instead of "Edge from http.1 to llm.1".
+  (flowdrop_ui #3617752)
+
 ### Changed
 
+- **The editor says step, note, caption and wire to people.** A node that can run is a step, an edge is a wire, and a note is
+  called a note: "Tidy note", "Delete 2 steps and 1 note". This holds for every panel, menu, dialog and accessible name.
+  Data, API, tools for agents and the console keep node and edge; the console's `help` says so. (flowdrop_ui #3617752)
+- **Notes and captions are not counted as steps** beside the zoom buttons and in the workflow settings.
+- **Texts that were fixed can be replaced through `messages`:** the library, the swap view, logs, the settings dialog, the
+  question before a delete, and the problems of the workflow interface, a repair and a swap. New branches: `terms`, `library`, `details`, `swap`,
+  `logs`, `settingsPanel`, `canvas`. A text that already had a key keeps it. (flowdrop_ui #3617752)
 - **A node type with `can.add: false` is not offered any more,** its nodes have no Duplicate entry, and `add_node`,
   `swap_node` and `duplicate_node` answer `FORBIDDEN`. Before, the sidebar listed it and the server refused the save.
 - **An `onUIAction` handler that returns `false` says that it refused,** and the `config` command then answers

@@ -148,7 +148,7 @@ for (const [workflow, lanes] of [
     const after = (await positions(page))[first];
     expect(after.x).toBeGreaterThan(before[first].x);
     await expect(page.locator('[aria-live="assertive"]').first()).toHaveText(
-      `Moved selected node right. New position, x: ${Math.trunc(after.x)}, y: ${Math.trunc(after.y)}`
+      `Moved right. New position, x: ${Math.trunc(after.x)}, y: ${Math.trunc(after.y)}`
     );
   });
 }

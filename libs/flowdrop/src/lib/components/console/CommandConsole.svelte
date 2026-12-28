@@ -210,7 +210,7 @@
       if (parseResult.command.type === 'help' && !parseResult.command.command) {
         outputEntries.push({
           type: 'formatted',
-          text: `${CONSOLE_HEADING}\n${formatHelp({ commands: [...CONSOLE_HELP] })}`
+          text: `${CONSOLE_HEADING}\n${formatHelp({ commands: [...CONSOLE_HELP] })}\n\n${m().layout.consoleWords}`
         });
       }
     } else {

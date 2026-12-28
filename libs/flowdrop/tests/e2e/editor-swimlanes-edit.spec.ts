@@ -244,7 +244,7 @@ test.describe('cards', () => {
     await expect(page.getByRole('textbox', { name: 'Caption text' })).toBeFocused();
     await page.keyboard.type('Orders');
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('group', { name: 'Sales, 2 steps' })).toBeAttached();
+    await expect(page.getByRole('group', { name: 'Sales, 1 step and 1 caption' })).toBeAttached();
     await undo(page);
     await expect(page.locator('.svelte-flow__node')).toHaveCount(5);
   });

@@ -330,7 +330,7 @@
   const captionNodeType: NodeMetadata = {
     node_type_id: 'caption',
     name: 'Caption',
-    description: 'Short high-contrast text that names or marks nearby nodes',
+    description: 'Short high-contrast text that names or marks what is near it',
     category: 'tools',
     version: '1.0.0',
     type: 'caption',

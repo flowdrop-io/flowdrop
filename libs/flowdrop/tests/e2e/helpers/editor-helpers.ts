@@ -88,11 +88,11 @@ export function canvasCountLocator(page: Page) {
  * Get the edge count from the tally beside the zoom controls.
  * SvelteFlow renders edges as SVG elements that may not be immediately
  * queryable via DOM selectors, so we read the count from the tally's
- * accessible name ("2 nodes · 1 connection"), which reflects the internal state.
+ * accessible name ("2 steps · 1 wire"), which reflects the internal state.
  */
 export async function getEdgeCount(page: Page): Promise<number> {
   const label = await canvasCountLocator(page).getAttribute('aria-label', { timeout: 5000 });
-  const match = label?.match(/(\d+)\s*connections?/);
+  const match = label?.match(/(\d+)\s*wires?/);
   return match ? parseInt(match[1], 10) : 0;
 }
 
@@ -109,16 +109,29 @@ export async function assertStatusBar(
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   await expect(canvasCountLocator(page)).toHaveAttribute(
     'aria-label',
-    `${plural(expectedNodes, 'node')} · ${plural(expectedEdges, 'connection')}`,
+    `${plural(expectedNodes, 'step')} · ${plural(expectedEdges, 'wire')}`,
     { timeout: 5000 }
   );
 }
 
-/** Assert the canvas shows the expected node count (any connection count) */
+/**
+ * Assert how many nodes stand on the canvas, notes and captions included, and
+ * how many wires. The tally counts only the steps.
+ */
+export async function assertCanvas(page: Page, nodes: number, wires: number): Promise<void> {
+  await expect(page.locator('.svelte-flow__node')).toHaveCount(nodes);
+  await expect(canvasCountLocator(page)).toHaveAttribute(
+    'aria-label',
+    new RegExp(` · ${wires} wires?$`),
+    { timeout: 5000 }
+  );
+}
+
+/** Assert the canvas shows the expected node count (any wire count) */
 export async function assertNodeCount(page: Page, expectedNodes: number): Promise<void> {
   await expect(canvasCountLocator(page)).toHaveAttribute(
     'aria-label',
-    new RegExp(`^${expectedNodes} nodes? · `),
+    new RegExp(`^${expectedNodes} steps? · `),
     { timeout: 5000 }
   );
 }

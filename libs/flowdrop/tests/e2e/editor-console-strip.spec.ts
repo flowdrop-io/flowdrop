@@ -74,7 +74,7 @@ test.describe('Left column width', () => {
 
     await page.getByRole('tab', { name: 'AI Assistant' }).click();
     await expect(divider).toHaveAttribute('aria-valuenow', '380');
-    await page.getByRole('tab', { name: 'Nodes' }).click();
+    await page.getByRole('tab', { name: 'Library' }).click();
     await expect(divider).toHaveAttribute('aria-valuenow', '330');
 
     await page.reload();

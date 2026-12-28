@@ -165,6 +165,19 @@ Every user-facing string flows through a typed `Messages` tree. Pass a callback 
 <App messages={() => ({ form: { schema: { save: 'Apply' } } })} />
 ```
 
+`mountFlowDropApp` and the other mount functions take the same tree as `messages`.
+
+The editor calls a node that can run a **step**, and an edge a **wire**; notes and captions keep their names, and a type with
+`executable: false` is an **item**. Rename them in one place:
+
+```js
+await mountFlowDropApp(container, {
+  messages: { terms: { step: { one: 'stage', many: 'stages' } } }
+});
+```
+
+The data, the API, the console and the tools of agents say `node` and `edge` as before.
+
 Wire the callback to your i18n library (paraglide-js, sveltekit-i18n, etc.) — locale changes propagate automatically. See the [i18n & Custom Messages guide](https://flowdrop.mintlify.app/guides/i18n) for the full shape and a paraglide-js worked example.
 
 ## Sub-Module Exports

@@ -162,7 +162,7 @@ test.describe('Swapping a node from the canvas', () => {
   /** Swap the node for a Text Input, from its canvas menu. */
   async function swapForTextInput(page: Page, nodeId: string) {
     await page.locator(`.svelte-flow__node[data-id="${nodeId}"]`).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: /Swap node/ }).click();
+    await page.getByRole('menuitem', { name: /Swap step/ }).click();
     const picker = page.locator('.swap-picker');
     await picker.getByPlaceholder(/search/i).fill('Text Input');
     await picker.getByRole('button', { name: /Text Input/ }).click();
@@ -173,7 +173,7 @@ test.describe('Swapping a node from the canvas', () => {
     await swapForTextInput(page, 'merge.1');
 
     const panel = page.locator('.swap-editor');
-    await expect(panel).toContainText('Connections that cannot be kept');
+    await expect(panel).toContainText('Wires that cannot be kept');
     await expect(panel).toContainText('will be lost');
     await panel.getByRole('button', { name: /Swap anyway/ }).click();
 

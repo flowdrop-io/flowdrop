@@ -149,7 +149,7 @@ test.describe('Tidy up around a drawn bus', () => {
       .locator(`.svelte-flow__node[data-id="${ids[0]}"]`)
       .dispatchEvent('click', { bubbles: true });
     await page.keyboard.up(modifier);
-    const broom = page.getByRole('button', { name: 'Tidy 2 nodes' });
+    const broom = page.getByRole('button', { name: 'Tidy 2 steps' });
     await broom.click();
     await expect.poll(() => positions(page)).not.toEqual(start);
     const after = await settled(page);

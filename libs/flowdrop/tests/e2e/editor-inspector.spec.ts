@@ -43,7 +43,7 @@ test.describe('Node inspector', () => {
     await gotoEditor(page, 'inspector');
     await open(page, 'note_settings.1');
     await expect(page.getByRole('tab', { name: 'Ports' })).toHaveCount(0);
-    await expect(page.getByRole('tablist', { name: 'Node tabs' })).toHaveCount(0);
+    await expect(page.getByRole('tablist', { name: 'Step tabs' })).toHaveCount(0);
   });
 
   test('the eye button hides and shows a port', async ({ page }) => {
@@ -74,7 +74,7 @@ test.describe('Node inspector', () => {
       await expect(locked).toHaveAttribute('aria-label', 'Trigger is always shown');
       await expect(row).not.toHaveClass(/--hidden/);
 
-      const hint = row.getByText('Always shown. The node type decides this port.');
+      const hint = row.getByText('Always shown. The step type decides this port.');
       await expect(hint).toHaveCount(0);
       await locked.click();
       await expect(hint).toBeVisible();
@@ -101,7 +101,7 @@ test.describe('Node inspector', () => {
 
     await blocked.click();
     await expect(
-      row.getByText('Connected (1). Remove its connection on the canvas to hide it.')
+      row.getByText('Connected (1). Remove its wire on the canvas to hide it.')
     ).toBeVisible();
     await expect(edge).toHaveCount(1);
     await expect(row).not.toHaveClass(/--hidden/);

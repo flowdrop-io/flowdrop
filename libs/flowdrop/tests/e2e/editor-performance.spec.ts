@@ -62,7 +62,7 @@ test.describe('Editor Performance — large graph', () => {
     if (await tally.count()) {
       await expect(tally).toHaveAttribute(
         'aria-label',
-        `${NODE_COUNT} nodes · ${NODE_COUNT - 1} connections`,
+        `${NODE_COUNT} steps · ${NODE_COUNT - 1} wires`,
         { timeout: 5000 }
       );
     }

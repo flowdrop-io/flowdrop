@@ -14,16 +14,27 @@ test.beforeEach(async ({ page }, testInfo) => {
   await setupEditorApiMocks(page);
 });
 
-/** The edges of the canvas that are lit, as `source>target`. */
+/** The wires of this page by the ids of their steps; a wire's own name has the names of the steps. */
+const NAMES: Record<string, string> = {
+  'read.1': 'Read article',
+  'merge.1': 'Merge',
+  'sum.1': 'Summarise',
+  'user.1': 'Load user',
+  'email.1': 'Send email'
+};
+
+/** The wires of the canvas that are lit, by name. */
 const lit = (page: Page) =>
   page
     .locator('.svelte-flow__edge[data-fd-lit]')
     .evaluateAll((edges) =>
-      edges.map((edge) => edge.getAttribute('aria-label')!.replace('Edge from ', '')).sort()
+      edges.map((edge) => edge.getAttribute('aria-label')!.replace('Wire from ', '')).sort()
     );
 
 const edge = (page: Page, from: string, to: string) =>
-  page.locator(`.svelte-flow__edge[aria-label="Edge from ${from} to ${to}"]`);
+  page.locator(
+    `.svelte-flow__edge[aria-label="Wire from ${NAMES[from] ?? from} to ${NAMES[to] ?? to}"]`
+  );
 
 /** A spot on a wire, on screen, where nothing else lies over it. */
 async function spot(page: Page, from: string, to: string): Promise<{ x: number; y: number }> {
@@ -53,7 +64,7 @@ async function open(page: Page, query: string): Promise<void> {
 const EMPTY = { x: 500, y: 800 };
 const away = (page: Page) => page.mouse.move(EMPTY.x, EMPTY.y);
 
-const FROM_TITLE = ['read.1 to email.1', 'read.1 to merge.1'];
+const FROM_TITLE = ['Read article to Merge', 'Read article to Send email'];
 
 test('a plain wire lights every wire of its output, without a bus', async ({ page }) => {
   await open(page, 'workflow=bus-plain');
@@ -135,7 +146,7 @@ test('a line is followed on every bus that carries it and on plain wires', async
   await open(page, 'workflow=bus-shared');
   const at = await spot(page, 'read.1', 'sum.1');
   await page.mouse.move(at.x, at.y);
-  await expect.poll(() => lit(page)).toEqual(['read.1 to sum.1']);
+  await expect.poll(() => lit(page)).toEqual(['Read article to Summarise']);
   await expect(page.getByTestId('bus')).toHaveCount(2);
   for (const bus of await page.getByTestId('bus').all()) {
     await expect(bus.locator('[data-lit]').first()).toBeAttached();

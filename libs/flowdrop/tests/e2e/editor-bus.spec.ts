@@ -71,7 +71,7 @@ test.describe('Drawn bus', () => {
     await gotoEditor(page, 'bus');
 
     await expect(edges(page)).toHaveCount(PLAIN);
-    await expect(tally(page)).toHaveAttribute('aria-label', `7 nodes · ${EDGES} connections`);
+    await expect(tally(page)).toHaveAttribute('aria-label', `7 steps · ${EDGES} wires`);
   });
 
   test('a wire starts at its port', async ({ page }) => {

@@ -112,7 +112,7 @@ test.describe('WebMCP editor tools', () => {
     const dialog = page.getByTestId('flowdrop-webmcp-confirm');
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText('WebMCP E2E');
-    await expect(dialog).toContainText('Add node text_input');
+    await expect(dialog).toContainText('Add step "Text Input"');
 
     // Nothing changed while the dialog is open.
     await expectNodeCount(page, 2);
@@ -181,7 +181,7 @@ test.describe('WebMCP editor tools', () => {
       ]
     });
     const dialog = page.getByTestId('flowdrop-webmcp-confirm');
-    await expect(dialog).toContainText('2 changes — adds 1 node, sets 1 config key.');
+    await expect(dialog).toContainText('2 changes — adds 1 step, sets 1 config key.');
     await expect(page.getByTestId('flowdrop-webmcp-remember')).toBeVisible();
     await page.getByTestId('flowdrop-webmcp-approve').click();
     expect((await awaitResult(page)).ok).toBe(true);

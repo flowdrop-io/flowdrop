@@ -31,8 +31,8 @@ test.describe('Canvas context menu', () => {
     await expect(menu(page).getByRole('menuitem')).toHaveText([
       /Configure/,
       /Duplicate/,
-      /Swap node/,
-      /Tidy node/,
+      /Swap step/,
+      /Tidy step/,
       /Hide unconnected ports/,
       /Show hidden ports/,
       /Delete/
@@ -69,15 +69,15 @@ test.describe('Canvas context menu', () => {
     await assertNodeCount(page, 2);
   });
 
-  test('Swap node opens the swap picker for that node', async ({ page }) => {
+  test('Swap step opens the swap picker for that node', async ({ page }) => {
     await gotoEditor(page, 'simple');
 
     await page.locator('.svelte-flow__node').first().click({ button: 'right' });
     await menu(page)
-      .getByRole('menuitem', { name: /Swap node/ })
+      .getByRole('menuitem', { name: /Swap step/ })
       .click();
     await expect(menu(page)).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Swap Node' })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('heading', { name: 'Swap step' })).toBeVisible({ timeout: 5000 });
   });
 
   test('Delete is drawn in the danger tone, with the key glyph beside it', async ({ page }) => {
@@ -107,7 +107,7 @@ test.describe('Canvas context menu', () => {
     await expect(second).toHaveClass(/selected/);
   });
 
-  test('two selected nodes offer "Delete 2 nodes"', async ({ page }) => {
+  test('two selected nodes offer "Delete 2 steps"', async ({ page }) => {
     await gotoEditor(page, 'simple');
     await assertStatusBar(page, 2, 1);
 
@@ -133,13 +133,13 @@ test.describe('Canvas context menu', () => {
     // After a box selection, xyflow overlays the selected nodes with a selection wrapper.
     await page.locator('.svelte-flow__selection-wrapper').click({ button: 'right' });
     await expect(menu(page).getByRole('menuitem')).toHaveText([
-      /Tidy 2 nodes/,
+      /Tidy 2 steps/,
       /Hide unconnected ports/,
       /Show hidden ports/,
-      /Delete 2 nodes/
+      /Delete 2 steps/
     ]);
 
-    await menu(page).getByRole('menuitem', { name: 'Delete 2 nodes' }).click();
+    await menu(page).getByRole('menuitem', { name: 'Delete 2 steps' }).click();
     await assertNodeCount(page, 0);
   });
 
@@ -220,8 +220,8 @@ test.describe('Canvas context menu', () => {
     await expect(menu(page).getByRole('menuitem')).toHaveText([
       /Configure/,
       /Duplicate/,
-      /Swap node/,
-      /Tidy node/,
+      /Swap step/,
+      /Tidy step/,
       /Hide unconnected ports/,
       /Show hidden ports/,
       /Delete/
