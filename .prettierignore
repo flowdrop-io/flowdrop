@@ -19,3 +19,6 @@ bun.lockb
 
 # Miscellaneous
 **/static/
+
+# Written by a script, and compared with its output in a test
+**/src/lib/icons/*Icons.ts
