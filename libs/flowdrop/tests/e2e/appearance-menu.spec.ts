@@ -76,6 +76,34 @@ test.describe('Appearance menu', () => {
     await expect(page.locator('.flowdrop-settings-modal[open]')).toBeVisible();
   });
 
+  test('the dialog opens again right after it closed', async ({ page }) => {
+    await open(page);
+    await page.keyboard.press('Control+,');
+    const dialog = page.locator('.flowdrop-settings-modal');
+    await expect(dialog).toBeVisible();
+
+    // The browser reports a close in a later task. Reopen before that one runs.
+    const states = await dialog.evaluate(async (el: HTMLDialogElement) => {
+      const key = (key: string, ctrlKey = false) =>
+        el.dispatchEvent(
+          new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true, cancelable: true })
+        );
+      const seen: boolean[] = [];
+      const settle = async () => {
+        for (let i = 0; i < 20; i++) await Promise.resolve();
+        seen.push(el.open);
+      };
+      key('Escape');
+      await settle();
+      key(',', true);
+      await settle();
+      await new Promise((done) => setTimeout(done, 100));
+      seen.push(el.open);
+      return seen;
+    });
+    expect(states).toEqual([false, true, true]);
+  });
+
   test('keyboard: the gear opens on Enter, arrows walk the choices, Escape closes', async ({
     page
   }) => {

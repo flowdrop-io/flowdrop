@@ -81,9 +81,10 @@
     if (started && event.target === dialogRef) onClose();
   }
 
-  // The native close event also fires for Escape.
+  // The native close event also fires for Escape. It comes a moment after the close:
+  // a dialog that was opened again by then stays open.
   function handleDialogClose(): void {
-    if (open) onClose();
+    if (open && !dialogRef?.open) onClose();
   }
 </script>
 

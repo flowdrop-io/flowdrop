@@ -91,6 +91,8 @@ Fixed.
 
 ### Fixed
 
+- **The settings and the run dialog stay open when they are opened again right after closing.** The browser reports a close
+  a moment later, and that report closed the dialog that had just been opened.
 - **The editor has one text font, in every theme.** Dialogs, panel titles, tabs, menus and form fields named a font of
   their own, so with a theme that names none (Classic, Minimal, Drafter) they differed from the rest of the editor. A
   component now names no text font: the theme does, or the page around the editor, and dialogs have the font of the

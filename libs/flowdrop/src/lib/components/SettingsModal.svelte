@@ -115,9 +115,11 @@
   }
 
   /**
-   * Handle native dialog close event
+   * Handle native dialog close event. The browser sends it a moment after the close:
+   * a dialog that was opened again by then stays open.
    */
   function handleDialogClose(): void {
+    if (dialogRef?.open) return;
     open = false;
     if (onClose) {
       onClose();
