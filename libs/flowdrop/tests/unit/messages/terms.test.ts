@@ -104,6 +104,9 @@ describe('the English texts', () => {
       // Not shown anywhere.
       'navigation.nodeConfigDescription',
       'interrupt.bubble.nodeIdTooltip',
+      // The border of the sidebar, and a console command.
+      'settingsPanel.sidebarCollapsedHelp',
+      'settingsPanel.assistantLayoutHelp',
       // The desktop bridge: a connection to a server, not a wire.
       'webmcp.bridge'
     ]);
@@ -123,7 +126,7 @@ describe('the English texts', () => {
         found.push(path);
     };
     walk(defaultMessages, '');
-    expect(found.filter((path) => ![...allowed].some((a) => path.startsWith(a)))).toEqual([]);
+    expect(found.filter((path) => ![...allowed].some((a) => path.startsWith(a))).join()).toBe('');
   });
 
   it('never spell out a step or a wire: a renamed term would not reach that text', () => {

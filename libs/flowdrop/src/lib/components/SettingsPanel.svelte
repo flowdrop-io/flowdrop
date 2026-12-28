@@ -109,7 +109,8 @@
   /**
    * JSON Schema definitions for each settings category
    */
-  const schemas: Record<SettingsCategory, ConfigSchema> = {
+  const texts = $derived(m().settingsPanel);
+  const schemas: Record<SettingsCategory, ConfigSchema> = $derived({
     theme: {
       type: 'object',
       properties: {
@@ -138,14 +139,13 @@
         snapToGrid: {
           type: 'boolean',
           title: 'Snap to grid',
-          description: 'Snap nodes to grid when dragging',
+          description: texts.snapToGridHelp,
           default: true
         },
         gridSize: {
           type: 'number',
           title: 'Grid size',
-          description:
-            'Grid cell size in pixels. Both sizes keep wires able to line up straight between nodes.',
+          description: texts.gridSizeHelp,
           oneOf: [
             { const: '10', title: '10 px' },
             { const: '20', title: '20 px' }
@@ -191,7 +191,7 @@
         proximityConnect: {
           type: 'boolean',
           title: 'Proximity connect',
-          description: 'Auto-connect compatible ports when dragging nodes near each other',
+          description: texts.proximityConnectHelp,
           default: false
         },
         proximityConnectDistance: {
@@ -205,8 +205,7 @@
         showNodeDescriptions: {
           type: 'boolean',
           title: 'Show descriptions',
-          description:
-            "Show each node's description under its title. Without it, descriptions appear when you hover a title or a port.",
+          description: texts.showDescriptionsHelp,
           default: false
         }
       }
@@ -217,7 +216,7 @@
         sidebarCollapsed: {
           type: 'boolean',
           title: 'Start with sidebar collapsed',
-          description: 'Start with the node library collapsed. Drag its edge to resize it.',
+          description: texts.sidebarCollapsedHelp,
           default: false
         },
         compactMode: {
@@ -240,9 +239,8 @@
         },
         configPlacement: {
           type: 'string',
-          title: 'Node settings placement',
-          description:
-            'Where node settings open in Edit mode. Workflow settings always open as a floating sheet.',
+          title: texts.configPlacement,
+          description: texts.configPlacementHelp,
           oneOf: [
             { const: 'sidebar', title: 'Right sidebar' },
             { const: 'modal', title: 'Modal window' },
@@ -283,11 +281,7 @@
         storeDraftsInBrowser: {
           type: 'boolean',
           title: 'Keep drafts in this browser',
-          description:
-            'Keep unsaved workflow drafts in browser storage so they survive page reloads. ' +
-            'Warning: drafts (including node configuration values) may stay stored on this ' +
-            'device even after the tab or browser is closed, until they are saved or cleared. ' +
-            'Turn off on shared devices.',
+          description: texts.storeDraftsHelp,
           default: true
         },
         undoHistoryLimit: {
@@ -301,7 +295,7 @@
         confirmDelete: {
           type: 'boolean',
           title: 'Confirm before deleting',
-          description: 'Show confirmation before deleting nodes',
+          description: texts.confirmDeleteHelp,
           default: true
         },
         chatMode: {
@@ -326,11 +320,7 @@
         chatAllowLayoutChanges: {
           type: 'boolean',
           title: 'AI Assistant layout changes',
-          description:
-            'Let the AI assistant re-arrange node positions (layout auto / layout beautify / layout node beautify, ' +
-            'and setting or tidying swimlanes). ' +
-            'Turn off to keep a hand-crafted layout — those commands are then skipped and ' +
-            'the rest of the batch still applies.',
+          description: texts.assistantLayoutHelp,
           default: true
         }
       }
@@ -368,7 +358,7 @@
         }
       }
     }
-  };
+  });
 
   /**
    * Get current values for a category from the store
@@ -507,14 +497,14 @@
   // Zoom levels (Editor): one row per tier below full, from editor.zoomTiers.
   // ---------------------------------------------------------------------------
 
-  const ZOOM_LABELS: Record<ZoomRowTier, { title: string; help: string }> = {
+  const ZOOM_LABELS: Record<ZoomRowTier, { title: string; help: string }> = $derived({
     outline: {
       title: 'Outline',
-      help: 'Zoomed out, a node keeps its title and shows ports as bars.'
+      help: texts.zoomOutlineHelp
     },
-    glyph: { title: 'Glyph', help: 'Zoomed further out, a node is its icon and title.' },
-    map: { title: 'Map', help: 'At the far end, a node is a coloured block with its icon.' }
-  };
+    glyph: { title: 'Glyph', help: texts.zoomGlyphHelp },
+    map: { title: 'Map', help: texts.zoomMapHelp }
+  });
 
   /** What a row had when it was switched off, so switching it back on restores it. */
   let rememberedBelow = $state<Partial<Record<ZoomRowTier, number>>>({});

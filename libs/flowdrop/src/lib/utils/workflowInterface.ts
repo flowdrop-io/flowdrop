@@ -13,6 +13,8 @@
  * @module utils/workflowInterface
  */
 
+import { defaultMessages } from '../messages/defaults.js';
+import type { Messages } from '../messages/types.js';
 import { isTriggerEventInput } from './reservedPorts.js';
 import type {
   ConfigProperty,
@@ -208,10 +210,12 @@ export function resolveInterface(workflow: Workflow): ResolvedInterfaceEntry[] {
   ];
 }
 
-const STATUS_MESSAGE: Record<Exclude<InterfaceEntryStatus, 'ok'>, (entry: string) => string> = {
+const STATUS_MESSAGE: Record<
+  Exclude<InterfaceEntryStatus, 'ok'>,
+  (entry: string, texts: Messages['workflowInterface']) => string
+> = {
   unbound: (entry) => `Interface entry "${entry}" has no bindings yet — a valid draft state.`,
-  dangling: (entry) =>
-    `Interface entry "${entry}" is bound to a node or port that no longer exists in this workflow.`,
+  dangling: (entry, texts) => texts.issueDangling({ entry }),
   'over-bound': (entry) =>
     `Interface entry "${entry}" has more than one binding; v1 requires exactly one per entry.`,
   hidden: (entry) =>
@@ -242,7 +246,11 @@ const STATUS_SEVERITY: Record<Exclude<InterfaceEntryStatus, 'ok'>, 'error' | 'wa
  * - a binding whose resolved port direction contradicts the entry's own
  *   direction (an "input" entry bound to a node's output port, or vice versa).
  */
-export function validateWorkflowInterface(workflow: Workflow): InterfaceIssue[] {
+export function validateWorkflowInterface(
+  workflow: Workflow,
+  messages: Messages = defaultMessages
+): InterfaceIssue[] {
+  const texts = messages.workflowInterface;
   if (!workflow.interface) return [];
 
   const issues: InterfaceIssue[] = [];
@@ -257,7 +265,7 @@ export function validateWorkflowInterface(workflow: Workflow): InterfaceIssue[] 
         direction,
         severity: STATUS_SEVERITY[status],
         code: `interface-${status}`,
-        message: STATUS_MESSAGE[status](entry.id)
+        message: STATUS_MESSAGE[status](entry.id, texts)
       });
     }
 
@@ -268,7 +276,11 @@ export function validateWorkflowInterface(workflow: Workflow): InterfaceIssue[] 
           direction,
           severity: 'error',
           code: 'interface-direction-mismatch',
-          message: `Interface ${direction} "${entry.id}" is bound to a node ${target.direction} port; the binding's direction must match the entry's.`
+          message: texts.issueDirection({
+            entry: entry.id,
+            direction,
+            port: target.direction
+          })
         });
       }
 
@@ -281,7 +293,7 @@ export function validateWorkflowInterface(workflow: Workflow): InterfaceIssue[] 
             direction,
             severity: 'error',
             code: 'interface-input-already-connected',
-            message: `Interface input "${entry.id}" is bound to a port that already has an incoming edge; the port would receive two sources for one value.`
+            message: texts.issueAlreadyWired({ entry: entry.id })
           });
         }
       }
@@ -528,12 +540,15 @@ export function rewriteInterfaceBindings(
 }
 
 /** Plain-prose explanation for a resolved entry's health, covering every status. */
-export function describeInterfaceEntryStatus(resolved: ResolvedInterfaceEntry): string {
+export function describeInterfaceEntryStatus(
+  resolved: ResolvedInterfaceEntry,
+  messages: Messages = defaultMessages
+): string {
   const { entry, status } = resolved;
   if (status === 'ok') {
     return `Interface entry "${entry.id}" is bound to an exposed port with a matching type — ready for callers.`;
   }
-  return STATUS_MESSAGE[status](entry.id);
+  return STATUS_MESSAGE[status](entry.id, messages.workflowInterface);
 }
 
 /**
@@ -1127,7 +1142,7 @@ export function playgroundChatIssues(
         severity: 'error',
         code: 'playground-reply-node-missing',
         reply,
-        message: `A reply prints port "${reply.port}" of node "${reply.node_id}", which is not in the workflow.`
+        message: `A reply prints port "${reply.port}" of step "${reply.node_id}", which is not in the workflow.`
       });
       continue;
     }
@@ -1137,7 +1152,7 @@ export function playgroundChatIssues(
         severity: 'error',
         code: 'playground-reply-port-missing',
         reply,
-        message: `A reply prints port "${reply.port}" of node "${node.data?.label ?? node.id}", which has no such output.`
+        message: `A reply prints port "${reply.port}" of step "${node.data?.label ?? node.id}", which has no such output.`
       });
     }
   }

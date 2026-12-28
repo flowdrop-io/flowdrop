@@ -70,7 +70,7 @@ describe('SwapMappingEditor: connections that have no row', () => {
     };
     const target = mountEditor({ ...stateFor({}), lostEdges: [lost] });
     expect(target.textContent).toContain('title');
-    expect(target.textContent).toContain('1 connection will be lost');
+    expect(target.textContent).toContain('1 wire will be lost');
     expect(target.textContent).not.toContain('No connections or config to map.');
   });
 });

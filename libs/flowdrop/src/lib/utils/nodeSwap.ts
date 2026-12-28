@@ -7,6 +7,8 @@
  * @module utils/nodeSwap
  */
 
+import { defaultMessages } from '../messages/defaults.js';
+import type { Messages } from '../messages/types.js';
 import type {
   WorkflowNode,
   WorkflowEdge,
@@ -999,11 +1001,15 @@ export function performSwap(
  * - No duplicate node IDs
  * - No duplicate edge IDs
  */
-export function validateSwapResult(result: SwapResult): WorkflowValidationResult {
+export function validateSwapResult(
+  result: SwapResult,
+  messages: Messages = defaultMessages
+): WorkflowValidationResult {
+  const texts = messages.swap;
   const nodeIds = new Set<string>();
   for (const node of result.updatedNodes) {
     if (nodeIds.has(node.id)) {
-      return { valid: false, error: `Duplicate node ID: "${node.id}"` };
+      return { valid: false, error: texts.duplicateStep({ id: node.id }) };
     }
     nodeIds.add(node.id);
   }
@@ -1011,20 +1017,20 @@ export function validateSwapResult(result: SwapResult): WorkflowValidationResult
   const edgeIds = new Set<string>();
   for (const edge of result.updatedEdges) {
     if (edgeIds.has(edge.id)) {
-      return { valid: false, error: `Duplicate edge ID: "${edge.id}"` };
+      return { valid: false, error: texts.duplicateWire({ id: edge.id }) };
     }
     edgeIds.add(edge.id);
 
     if (!nodeIds.has(edge.source)) {
       return {
         valid: false,
-        error: `Dangling edge "${edge.id}": source node "${edge.source}" not found`
+        error: texts.wireWithoutStart({ id: edge.id, at: edge.source })
       };
     }
     if (!nodeIds.has(edge.target)) {
       return {
         valid: false,
-        error: `Dangling edge "${edge.id}": target node "${edge.target}" not found`
+        error: texts.wireWithoutEnd({ id: edge.id, at: edge.target })
       };
     }
   }

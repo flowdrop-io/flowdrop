@@ -13,6 +13,7 @@
 <script lang="ts">
   import { editorTypeWord, firstNonNullType } from '$lib/utils/schemaType.js';
   import { setContext } from 'svelte';
+  import { m } from '$lib/messages/index.js';
   import Icon from '../icons/Icon.svelte';
   import type {
     ConfigSchema,
@@ -1001,7 +1002,9 @@
     <div class="config-form__empty-icon">
       <Icon icon="heroicons:cog-6-tooth" />
     </div>
-    <p class="config-form__empty-text">No configuration options available for this node.</p>
+    <p class="config-form__empty-text">
+      {m().details.noConfig({ kind: node ? fd.words.termFor(node) : undefined })}
+    </p>
     {#if configEditOptions?.externalEditLink && externalEditUsable}
       <button
         type="button"

@@ -681,7 +681,7 @@
          next to their own field; the rest are explained here. -->
   {#if status && FOOTER_STATUSES.has(status.status)}
     <p class="wf-interface__status wf-interface__status--{status.status}">
-      {describeInterfaceEntryStatus(status)}
+      {describeInterfaceEntryStatus(status, m())}
     </p>
   {/if}
   {#each footerIssues as issue (issue.code)}

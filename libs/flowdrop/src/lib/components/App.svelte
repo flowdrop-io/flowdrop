@@ -985,7 +985,9 @@
     }
 
     // Show loading toast (if toasts are enabled)
-    const loadingToast = features.showToasts ? apiToasts.loading('Loading node types') : null;
+    const loadingToast = features.showToasts
+      ? apiToasts.loading(mergedMessages.library.loading)
+      : null;
     try {
       error = null;
 
@@ -1027,9 +1029,9 @@
       }
 
       // Show error and set empty nodes array (no fallback to sample data)
-      error = `API Error: ${errorMessage}. No node types available.`;
+      error = mergedMessages.library.unavailable({ error: errorMessage });
       if (features.showToasts) {
-        apiToasts.error('Load node types', errorMessage);
+        apiToasts.error(mergedMessages.library.load, errorMessage);
       }
 
       // Set empty nodes array instead of fallback data
@@ -1330,7 +1332,7 @@
     const result = executeSwap(state.oldNode, state.newMetadata, preview, wf.nodes, wf.edges);
 
     // Post-swap validation
-    const validation = validateSwapResult(result);
+    const validation = validateSwapResult(result, mergedMessages);
     if (!validation.valid) {
       logger.error('Swap validation failed:', validation.error);
       swapError = validation.error ?? '';
@@ -1354,7 +1356,7 @@
     fd.workflow.swapNode({
       nodes: result.updatedNodes,
       edges: result.updatedEdges,
-      description: `Swap node: ${oldLabel} → ${newLabel}`,
+      description: mergedMessages.swap.historyEntry({ from: oldLabel, to: newLabel }),
       oldNodeId: state.oldNode.id,
       newNodeId: state.newNodeId,
       portMappings: preview.portMappings
@@ -1862,8 +1864,14 @@
         id: fd.workflow.current?.id,
         description: undefined as string | undefined,
         details: [
-          { label: 'Nodes', value: String(fd.workflow.current?.nodes?.length ?? 0) },
-          { label: 'Connections', value: String(fd.workflow.current?.edges?.length ?? 0) }
+          {
+            label: mergedMessages.details.steps,
+            value: String(fd.words.stepsIn(fd.workflow.current?.nodes ?? []))
+          },
+          {
+            label: mergedMessages.details.wires,
+            value: String(fd.workflow.current?.edges?.length ?? 0)
+          }
         ],
         configTitle: mergedMessages.navigation.workflowSettingsPanelSubtitle,
         marker: undefined

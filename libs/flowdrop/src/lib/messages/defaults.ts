@@ -739,6 +739,9 @@ const messagesFrom = (
 
   // The Doctor: the Problems indicator in the navbar, its popover and the badges on nodes.
   doctor: {
+    // A repair names something that is no longer there.
+    missingStep: ({ id }: { id: string }) => `The workflow has no ${step} "${id}".`,
+    missingWire: ({ id }: { id: string }) => `The workflow has no ${wire} "${id}".`,
     trigger: ({ count }: { count: number }) => (count === 1 ? '1 problem' : `${count} problems`),
     triggerTitle: 'Problems found in this workflow',
     checking: 'Checking...',
@@ -904,6 +907,88 @@ const messagesFrom = (
     configPoppedOut: 'Configuration is open in a larger window.',
     backToNodeSelection: `Back to ${step} selection`,
     loadSession: ({ name }: { name: string }) => `Load session: ${name}`
+  },
+
+  // The list of step types: the sidebar, the swap picker, loading it.
+  library: {
+    loading: `Loading ${step} types`,
+    load: `Load ${step} types`,
+    unavailable: ({ error }: { error: string }) =>
+      `API Error: ${error}. No ${step} types available.`,
+    empty: `No ${step} types available`,
+    emptyHint: `${Step} type definitions will appear here`,
+    search: `Search ${step} types`,
+    searchPlaceholder: `Search ${step} types…`,
+    noMatches: `No matching ${step} types found`
+  },
+
+  // The rows of the workflow's details, and the form of a node without settings.
+  details: {
+    steps: Steps,
+    wires: Wires,
+    // `kind` is the term of what is open: a step, a note, a caption or an item.
+    noConfig: ({ kind = step }: { kind?: string }) =>
+      `No configuration options available for this ${kind}.`
+  },
+
+  // The browser's question before a delete; `what` is all of it, counted by kind.
+  deleteQuestion: ({ what }: { what: string }) => `Delete ${what}?`,
+
+  // Swapping a step for one of another type.
+  swap: {
+    // The undo step a swap leaves.
+    historyEntry: ({ from, to }: { from: string; to: string }) => `Swap ${step}: ${from} → ${to}`,
+    dropWire: `(Drop ${wire})`,
+    nothingToMap: `No ${wires} or config to map.`,
+    wiresHeading: Wires,
+    carryOver: 'Carry over',
+    carryOverHelp: `keeps the value from your current ${step}.`,
+    useDefault: 'Use default',
+    useDefaultHelp: `resets to the new ${step}'s default value.`,
+    lost: ({ n }: { n: number }) => `${n} ${n === 1 ? wire : wires} will be lost`,
+    swapAnyway: ({ n }: { n: number }) =>
+      `Swap anyway — ${n} ${n === 1 ? wire : wires} will be lost`,
+    duplicateStep: ({ id }: { id: string }) => `Two ${steps} have the ID "${id}"`,
+    duplicateWire: ({ id }: { id: string }) => `Two ${wires} have the ID "${id}"`,
+    wireWithoutStart: ({ id, at }: { id: string; at: string }) =>
+      `The ${wire} "${id}" starts at a ${step} that is not there ("${at}")`,
+    wireWithoutEnd: ({ id, at }: { id: string; at: string }) =>
+      `The ${wire} "${id}" ends at a ${step} that is not there ("${at}")`
+  },
+
+  logs: {
+    // Behind a line of the exported log.
+    ofNode: ({ kind = step, label, id }: { kind?: string; label: string; id: string }) =>
+      `(${capitalized(kind)}: ${label}, ${id})`,
+    // The step has left the workflow, or this list does not know its name.
+    ofNodeId: ({ id }: { id: string }) => `(${Step}: ${id})`,
+    emptyForStep: `No logs available for this ${step}`,
+    columnStep: Step
+  },
+
+  // Rows of the editor settings that name what is on the canvas.
+  settingsPanel: {
+    snapToGridHelp: `Snap ${steps} and ${terms.note.many} to the grid when dragging`,
+    gridSizeHelp: `Grid cell size in pixels. Both sizes keep ${wires} able to line up straight between ${steps}.`,
+    proximityConnectHelp: `Auto-connect compatible ports when dragging ${steps} near each other`,
+    showDescriptionsHelp: `Show each ${step}'s description under its title. Without it, descriptions appear when you hover a title or a port.`,
+    sidebarCollapsedHelp: 'Start with the library collapsed. Drag its edge to resize it.',
+    configPlacement: `${Step} settings placement`,
+    configPlacementHelp: `Where ${step} settings open in Edit mode. Workflow settings always open as a floating sheet.`,
+    storeDraftsHelp:
+      'Keep unsaved workflow drafts in browser storage so they survive page reloads. ' +
+      `Warning: drafts (including the settings of ${steps}) may stay stored on this ` +
+      'device even after the tab or browser is closed, until they are saved or cleared. ' +
+      'Turn off on shared devices.',
+    confirmDeleteHelp: 'Show confirmation before deleting',
+    assistantLayoutHelp:
+      `Let the AI assistant re-arrange the ${steps} (layout auto / layout beautify / layout node beautify, ` +
+      'and setting or tidying swimlanes). ' +
+      'Turn off to keep a hand-crafted layout — those commands are then skipped and ' +
+      'the rest of the batch still applies.',
+    zoomOutlineHelp: `Zoomed out, a ${step} keeps its title and shows ports as bars.`,
+    zoomGlyphHelp: `Zoomed further out, a ${step} is its icon and title.`,
+    zoomMapHelp: `At the far end, a ${step} is a coloured block with its icon.`
   },
 
   chat: {
@@ -1412,6 +1497,21 @@ const messagesFrom = (
       direction: 'input' | 'output';
     }) => `Workflow ${direction} ${id}, ${type}`,
     tagTitle: ({ id, type }: { id: string; type: string }) => `${id} · ${type}`,
+    // What is wrong with an entry. `entry` is its id.
+    issueDangling: ({ entry }: { entry: string }) =>
+      `Interface entry "${entry}" is bound to a ${step} or port that no longer exists in this workflow.`,
+    issueDirection: ({
+      entry,
+      direction,
+      port
+    }: {
+      entry: string;
+      direction: string;
+      port: string;
+    }) =>
+      `Interface ${direction} "${entry}" is bound to an ${port} port of a ${step}; the binding's direction must match the entry's.`,
+    issueAlreadyWired: ({ entry }: { entry: string }) =>
+      `Interface input "${entry}" is bound to a port that already has an incoming ${wire}; the port would receive two sources for one value.`,
     // The popover on a hovered tag: what the name means and where it goes.
     tagTipInput: 'Workflow input',
     tagTipOutput: 'Workflow output',

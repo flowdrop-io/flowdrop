@@ -50,8 +50,8 @@ export function createBuiltinNodeComponents(): NodeComponentRegistration[] {
   return [
     {
       type: 'workflowNode',
-      displayName: 'Default (Standard Workflow Node)',
-      description: 'Full-featured workflow node with inputs/outputs display',
+      displayName: 'Default (Standard)',
+      description: 'Full card with its inputs and outputs',
       component: WorkflowNode,
       icon: 'mdi:vector-square',
       category: 'visual',
@@ -62,7 +62,7 @@ export function createBuiltinNodeComponents(): NodeComponentRegistration[] {
     {
       type: 'simple',
       displayName: 'Simple (Compact Layout)',
-      description: 'Compact node with header, icon, and description',
+      description: 'Compact card with header, icon and description',
       component: SimpleNode,
       icon: 'mdi:card-outline',
       category: 'visual',
@@ -73,7 +73,7 @@ export function createBuiltinNodeComponents(): NodeComponentRegistration[] {
     {
       type: 'square',
       displayName: 'Square (Minimal Icon)',
-      description: 'Minimal square node showing only an icon',
+      description: 'Small square with only an icon',
       component: SquareNode,
       icon: 'mdi:square',
       category: 'visual',
@@ -84,7 +84,7 @@ export function createBuiltinNodeComponents(): NodeComponentRegistration[] {
     {
       type: 'atom',
       displayName: 'Atom (Minimal Value/Transform)',
-      description: 'Low-chrome label-only node for constants and inline transforms',
+      description: 'Label only, for constants and inline transforms',
       component: AtomNode,
       icon: 'mdi:circle-small',
       category: 'visual',
@@ -95,7 +95,7 @@ export function createBuiltinNodeComponents(): NodeComponentRegistration[] {
     {
       type: 'tool',
       displayName: 'Tool (Agent Tool)',
-      description: 'Specialized node for agent tools with tool metadata',
+      description: 'Tool for an agent, with its tool details',
       component: ToolNode as Component<NodeComponentProps>,
       icon: 'mdi:tools',
       category: 'functional',
@@ -106,7 +106,7 @@ export function createBuiltinNodeComponents(): NodeComponentRegistration[] {
     {
       type: 'gateway',
       displayName: 'Gateway (Branching)',
-      description: 'Branching control flow node with multiple output branches',
+      description: 'Branches the flow over several outputs',
       component: GatewayNode,
       icon: 'mdi:source-branch',
       category: 'functional',
@@ -128,7 +128,7 @@ export function createBuiltinNodeComponents(): NodeComponentRegistration[] {
     {
       type: 'caption',
       displayName: 'Caption',
-      description: 'Short high-contrast text that names or marks nearby nodes',
+      description: 'Short high-contrast text that names or marks what is near it',
       component: CaptionNode,
       icon: 'mdi:format-title',
       category: 'layout',
@@ -140,7 +140,7 @@ export function createBuiltinNodeComponents(): NodeComponentRegistration[] {
     {
       type: 'terminal',
       displayName: 'Terminal (Start/End/Exit)',
-      description: 'Circular terminal node for workflow start, end, or exit points',
+      description: 'Circle for the start, end or exit of a workflow',
       component: TerminalNode,
       icon: 'mdi:circle-double',
       category: 'functional',
@@ -151,7 +151,7 @@ export function createBuiltinNodeComponents(): NodeComponentRegistration[] {
     {
       type: 'idea',
       displayName: 'Idea (Conceptual Flow)',
-      description: 'Conceptual idea node for BPMN-like flow diagrams',
+      description: 'Idea for conceptual, BPMN-like diagrams',
       component: IdeaNode,
       icon: 'mdi:lightbulb-outline',
       category: 'layout',

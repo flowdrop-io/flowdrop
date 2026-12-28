@@ -139,7 +139,7 @@
     const logText = filteredLogs
       .map(
         (log) =>
-          `[${formatTimestamp(log.timestamp)}] ${log.level.toUpperCase()}: ${log.message}${log.nodeId ? ` (Node: ${log.nodeId})` : ''}`
+          `[${formatTimestamp(log.timestamp)}] ${log.level.toUpperCase()}: ${log.message}${log.nodeId ? ` ${m().logs.ofNodeId({ id: log.nodeId })}` : ''}`
       )
       .join('\n');
 
@@ -230,7 +230,7 @@
             {#if log.nodeId}
               <div class="logs-sidebar__log-node">
                 <Icon icon="mdi:graph" />
-                Node: {log.nodeId}
+                {m().logs.columnStep}: {log.nodeId}
               </div>
             {/if}
           </div>
@@ -241,7 +241,7 @@
         <Icon icon="mdi:file-document-outline" class="logs-sidebar__empty-icon" />
         <p class="logs-sidebar__empty-text">
           {#if props.selectedNode}
-            No logs available for this node
+            {m().logs.emptyForStep}
           {:else}
             No execution logs yet
           {/if}

@@ -6,6 +6,7 @@
 
 <script lang="ts">
   import type { NodePort } from '../types/index.js';
+  import { m } from '$lib/messages/index.js';
   import Select from './primitives/Select.svelte';
   import type { SelectOption } from '../utils/selectOptions.js';
   import type { EditablePortMapping, MatchQuality } from '../utils/nodeSwap.js';
@@ -39,7 +40,7 @@
   const DROP = '__drop__';
 
   const options = $derived<SelectOption[]>([
-    { value: DROP, label: '(Drop connection)' },
+    { value: DROP, label: m().swap.dropWire },
     ...availablePorts.map((port) => {
       const inUse = usedPortIds.has(port.id) && port.id !== mapping.selectedNewPortId;
       return {

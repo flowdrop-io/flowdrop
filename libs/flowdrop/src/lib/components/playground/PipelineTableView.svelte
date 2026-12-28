@@ -59,6 +59,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Icon from '../../icons/Icon.svelte';
+  import { m } from '$lib/messages/index.js';
   import { createPipelineDataFetcher, resolveStatus } from './pipelineViewUtils.svelte.js';
   import { getStatusTextColor } from '$lib/utils/nodeStatus.js';
   import { formatMicroseconds } from '$lib/utils/duration.js';
@@ -202,7 +203,7 @@
         <thead class="pipeline-table__thead">
           <tr>
             <th class="pipeline-table__th pipeline-table__th--expand"></th>
-            <th class="pipeline-table__th">Node</th>
+            <th class="pipeline-table__th">{m().logs.columnStep}</th>
             <th class="pipeline-table__th">Type</th>
             <th class="pipeline-table__th">Status</th>
             <th class="pipeline-table__th pipeline-table__th--duration">Duration</th>

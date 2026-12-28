@@ -374,7 +374,8 @@ export class DoctorStore {
       }
       const applied = applyDoctorOperations(
         { nodes: this.#workflow.nodes, edges: this.#workflow.edges },
-        result.operations
+        result.operations,
+        this.#messages()
       );
       if (!applied.ok) {
         this.#notice = { kind: 'failed', problemId: problem.id, message: applied.message };

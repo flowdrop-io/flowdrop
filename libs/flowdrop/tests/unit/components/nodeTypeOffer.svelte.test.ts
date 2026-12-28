@@ -86,7 +86,7 @@ describe('sidebar', () => {
   it('says that there is nothing when every type is hidden', () => {
     const root = render(NodeSidebar, { nodes: [types[2]] });
     expect(root.querySelector('.flowdrop-node-item')).toBeNull();
-    expect(root.textContent).toContain('No node types available');
+    expect(root.textContent).toContain('No step types available');
   });
 });
 

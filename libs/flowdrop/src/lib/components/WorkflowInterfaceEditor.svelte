@@ -118,7 +118,7 @@
   }
 
   const resolved = $derived(resolveInterface(workflow));
-  const issues = $derived(validateWorkflowInterface(workflow));
+  const issues = $derived(validateWorkflowInterface(workflow, m()));
   // One read-only `event:<node-id>` per trigger node (MAN-26).
   const reserved = $derived(reservedInputs(workflow));
 

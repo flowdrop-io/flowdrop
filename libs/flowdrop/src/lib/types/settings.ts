@@ -513,14 +513,14 @@ export const SETTINGS_FIELD_SCHEMA: SettingsFieldSchemaMap = {
     showMinimap: { type: 'boolean', label: 'Show minimap' },
     defaultZoom: { type: 'number', label: 'Default zoom', description: '1 is 100%', minimum: 0 },
     fitViewOnLoad: { type: 'boolean', label: 'Fit workflow to view on load' },
-    proximityConnect: { type: 'boolean', label: 'Connect nodes by proximity' },
+    proximityConnect: { type: 'boolean', label: 'Connect steps by proximity' },
     proximityConnectDistance: {
       type: 'number',
       label: 'Proximity distance',
       description: 'In pixels',
       minimum: 0
     },
-    showNodeDescriptions: { type: 'boolean', label: 'Show node descriptions' },
+    showNodeDescriptions: { type: 'boolean', label: 'Show step descriptions' },
     zoomTiers: {
       type: 'object',
       label: 'Zoom tiers',
@@ -587,7 +587,7 @@ export const SETTINGS_FIELD_SCHEMA: SettingsFieldSchemaMap = {
       enum: ['tools', 'dsl'] satisfies BehaviorSettings['chatMode'][]
     },
     chatAutoRetry: { type: 'boolean', label: 'Retry failed assistant changes' },
-    chatAllowLayoutChanges: { type: 'boolean', label: 'Let the assistant move nodes' }
+    chatAllowLayoutChanges: { type: 'boolean', label: 'Let the assistant move steps' }
   },
   api: {
     timeout: {

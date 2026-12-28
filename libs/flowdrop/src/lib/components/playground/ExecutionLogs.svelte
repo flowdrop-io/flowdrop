@@ -11,6 +11,7 @@
   import Icon from '../../icons/Icon.svelte';
   import { slide } from 'svelte/transition';
   import { isHiddenMessage, type PlaygroundMessageLevel } from '../../types/playground.js';
+  import { m } from '../../messages/index.js';
   import { getInstance } from '../../stores/getInstance.svelte.js';
 
   const fd = getInstance();
@@ -96,6 +97,14 @@
     }
   }
 
+  /** " (Step: Fetch, http.1)" behind an exported line, or nothing for a line of the run itself. */
+  function ofStep(log: (typeof filteredLogs)[number]): string {
+    if (!log.nodeId) return '';
+    const label = log.metadata?.nodeLabel;
+    const { ofNode, ofNodeId } = m().logs;
+    return ` ${label ? ofNode({ label, id: log.nodeId }) : ofNodeId({ id: log.nodeId })}`;
+  }
+
   /**
    * Export logs to file
    */
@@ -103,7 +112,7 @@
     const logText = filteredLogs
       .map(
         (log) =>
-          `[${formatTimestamp(log.timestamp)}] [${(log.metadata?.level ?? 'info').toUpperCase()}] ${log.content}${log.nodeId ? ` (Node: ${log.nodeId})` : ''}`
+          `[${formatTimestamp(log.timestamp)}] [${(log.metadata?.level ?? 'info').toUpperCase()}] ${log.content}${ofStep(log)}`
       )
       .join('\n');
 
@@ -229,7 +238,10 @@
                 {log.content}
               </span>
               {#if log.nodeId}
-                <span class="execution-logs__entry-node" title="Node: {log.nodeId}">
+                <span
+                  class="execution-logs__entry-node"
+                  title="{m().logs.columnStep}: {log.nodeId}"
+                >
                   {log.metadata?.nodeLabel ?? log.nodeId}
                 </span>
               {/if}

@@ -26,7 +26,7 @@ const TYPE_DISPLAY_NAMES: Record<NodeType, string> = {
   tool: 'Tool (specialized for agent tools)',
   gateway: 'Gateway (branching control flow)',
   terminal: 'Terminal (start/end/exit)',
-  default: 'Default (standard workflow node)'
+  default: 'Default (standard)'
 };
 
 /**
@@ -256,8 +256,8 @@ export function createNodeTypeConfigProperty(
 
   return {
     type: 'string' as const,
-    title: 'Node Type',
-    description: 'Choose the visual representation for this node',
+    title: 'Appearance',
+    description: 'Choose how this step looks',
     default: primaryType,
     oneOf
   };

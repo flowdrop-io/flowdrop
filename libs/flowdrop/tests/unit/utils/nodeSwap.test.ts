@@ -1574,7 +1574,7 @@ describe('validateSwapResult', () => {
 
     const validation = validateSwapResult(result);
     expect(validation.valid).toBe(false);
-    expect(validation.error).toContain('Dangling');
+    expect(validation.error).toContain('ends at a step that is not there');
   });
 
   it('should pass for clean result', () => {
@@ -1595,7 +1595,7 @@ describe('validateSwapResult', () => {
 
     const validation = validateSwapResult(result);
     expect(validation.valid).toBe(false);
-    expect(validation.error).toContain('Duplicate node');
+    expect(validation.error).toContain('Two steps have the ID');
   });
 
   it('should catch duplicate edge IDs', () => {
@@ -1609,7 +1609,7 @@ describe('validateSwapResult', () => {
 
     const validation = validateSwapResult(result);
     expect(validation.valid).toBe(false);
-    expect(validation.error).toContain('Duplicate edge');
+    expect(validation.error).toContain('Two wires have the ID');
   });
 });
 

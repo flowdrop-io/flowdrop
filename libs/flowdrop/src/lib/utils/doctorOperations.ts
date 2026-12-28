@@ -9,6 +9,8 @@
  * @module utils/doctorOperations
  */
 
+import { defaultMessages } from '../messages/defaults.js';
+import type { Messages } from '../messages/types.js';
 import type { Workflow, WorkflowEdge, WorkflowNode } from '../types/index.js';
 import type { DoctorOperation } from '../types/doctor.js';
 
@@ -128,7 +130,8 @@ function assign(target: Bag, { patch, unset }: { patch: Bag; unset: string[] }):
  */
 export function applyDoctorOperations(
   input: DoctorApplyInput,
-  operations: unknown
+  operations: unknown,
+  messages: Messages = defaultMessages
 ): DoctorApplyResult {
   if (!Array.isArray(operations)) {
     return {
@@ -176,23 +179,23 @@ export function applyDoctorOperations(
   let playground: Workflow['playground'] = undefined;
   const touched = { interface: false, playground: false };
 
-  const missing = (what: string, id: string): DoctorApplyResult => ({
+  const missing = (what: 'missingStep' | 'missingWire', id: string): DoctorApplyResult => ({
     ok: false,
     reason: 'missing-target',
-    message: `The workflow has no ${what} "${id}".`
+    message: messages.doctor[what]({ id })
   });
 
   for (const raw of operations as DoctorOperation[]) {
     switch (raw.op) {
       case 'removeEdge': {
         const at = find(edges, raw.edgeId);
-        if (at === -1) return missing('edge', raw.edgeId);
+        if (at === -1) return missing('missingWire', raw.edgeId);
         edges.splice(at, 1);
         break;
       }
       case 'removeNode': {
         const at = find(nodes, raw.nodeId);
-        if (at === -1) return missing('node', raw.nodeId);
+        if (at === -1) return missing('missingStep', raw.nodeId);
         nodes.splice(at, 1);
         break;
       }
@@ -204,7 +207,7 @@ export function applyDoctorOperations(
         break;
       case 'updateNodeConfig': {
         const at = find(nodes, raw.nodeId);
-        if (at === -1) return missing('node', raw.nodeId);
+        if (at === -1) return missing('missingStep', raw.nodeId);
         const node = ownNode(at);
         const config = { ...(node.data.config as Bag | undefined) };
         assign(config, patchOf(raw as unknown as Bag)!);
@@ -213,7 +216,7 @@ export function applyDoctorOperations(
       }
       case 'updateNodeData': {
         const at = find(nodes, raw.nodeId);
-        if (at === -1) return missing('node', raw.nodeId);
+        if (at === -1) return missing('missingStep', raw.nodeId);
         const node = ownNode(at);
         const data = { ...node.data } as Bag;
         assign(data, patchOf(raw as unknown as Bag)!);
@@ -224,7 +227,7 @@ export function applyDoctorOperations(
       }
       case 'updateNode': {
         const at = find(nodes, raw.nodeId);
-        if (at === -1) return missing('node', raw.nodeId);
+        if (at === -1) return missing('missingStep', raw.nodeId);
         const node = ownNode(at);
         const data = node.data;
         assign(node as unknown as Bag, patchOf(raw as unknown as Bag)!);
@@ -234,7 +237,7 @@ export function applyDoctorOperations(
       }
       case 'updateEdge': {
         const at = find(edges, raw.edgeId);
-        if (at === -1) return missing('edge', raw.edgeId);
+        if (at === -1) return missing('missingWire', raw.edgeId);
         assign(ownEdge(at) as unknown as Bag, patchOf(raw as unknown as Bag)!);
         break;
       }

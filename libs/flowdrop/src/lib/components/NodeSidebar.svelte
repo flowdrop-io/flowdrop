@@ -242,8 +242,8 @@
                 <line x1="12" y1="22.08" x2="12" y2="12" />
               </svg>
             </div>
-            <h3 class="flowdrop-hero__title">No node types available</h3>
-            <p class="flowdrop-hero__description">Node type definitions will appear here</p>
+            <h3 class="flowdrop-hero__title">{m().library.empty}</h3>
+            <p class="flowdrop-hero__description">{m().library.emptyHint}</p>
           {/if}
         </div>
       </div>

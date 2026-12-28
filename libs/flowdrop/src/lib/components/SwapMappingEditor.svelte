@@ -208,7 +208,7 @@
 
   {#if isTrivial}
     <div class="swap-editor__trivial">
-      <p>No connections or config to map.</p>
+      <p>{m().swap.nothingToMap}</p>
       {@render dynamicPortNote()}
     </div>
   {:else}
@@ -217,7 +217,7 @@
       {#if connectionCount > 0}
         <div class="swap-editor__section-heading">
           <Icon icon="heroicons:arrows-right-left" />
-          Connections
+          {m().swap.wiresHeading}
         </div>
 
         {#if inputMappings.length > 0}
@@ -266,8 +266,10 @@
           Configuration
         </div>
         <p class="swap-editor__help">
-          <strong>Carry over</strong> keeps the value from your current node.
-          <strong>Use default</strong> resets to the new node's default value.
+          <strong>{m().swap.carryOver}</strong>
+          {m().swap.carryOverHelp}
+          <strong>{m().swap.useDefault}</strong>
+          {m().swap.useDefaultHelp}
         </p>
 
         {#each localState.configMappings as mapping (mapping.key)}
@@ -283,7 +285,7 @@
   {#if hasDataLoss}
     <div class="swap-editor__warning" role="alert">
       <Icon icon="heroicons:exclamation-triangle" />
-      <span>{droppedCount} connection{droppedCount !== 1 ? 's' : ''} will be lost</span>
+      <span>{m().swap.lost({ n: droppedCount })}</span>
     </div>
   {/if}
 
@@ -304,9 +306,7 @@
       class:swap-editor__btn--danger={hasDataLoss}
       onclick={handleConfirm}
       type="button"
-      aria-label={hasDataLoss
-        ? `Swap anyway — ${droppedCount} connections will be lost`
-        : 'Confirm swap'}
+      aria-label={hasDataLoss ? m().swap.swapAnyway({ n: droppedCount }) : 'Confirm swap'}
     >
       {hasDataLoss ? 'Swap Anyway' : 'Confirm Swap'}
     </button>

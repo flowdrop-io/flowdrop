@@ -85,7 +85,7 @@
     >
       <Icon icon="heroicons:arrow-left" />
     </button>
-    <h2 class="swap-picker__title">Swap Node</h2>
+    <h2 class="swap-picker__title">{m().layout.swapNode}</h2>
   </div>
 
   <!-- Current node info -->
@@ -112,8 +112,8 @@
   <div class="swap-picker__search">
     <Input
       type="text"
-      placeholder="Search node types..."
-      aria-label="Search node types"
+      placeholder={m().library.searchPlaceholder}
+      aria-label={m().library.search}
       value={searchInput}
       oninput={(e) => (searchInput = e.currentTarget.value)}
     >
@@ -127,7 +127,7 @@
   <div class="swap-picker__list">
     {#if filteredNodes.length === 0}
       <div class="swap-picker__empty">
-        <p>No matching node types found</p>
+        <p>{m().library.noMatches}</p>
       </div>
     {:else}
       {#each categories as category (category)}

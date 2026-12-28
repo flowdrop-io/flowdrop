@@ -1369,21 +1369,9 @@
   }): Promise<boolean> {
     // If confirmDelete setting is enabled, show confirmation dialog
     if (getBehaviorSettings().confirmDelete) {
-      const nodeCount = params.nodes.length;
-      const edgeCount = params.edges.length;
-
-      // Build a descriptive message
-      let message = 'Are you sure you want to delete ';
-      const parts: string[] = [];
-
-      if (nodeCount > 0) {
-        parts.push(`${nodeCount} node${nodeCount > 1 ? 's' : ''}`);
-      }
-      if (edgeCount > 0) {
-        parts.push(`${edgeCount} connection${edgeCount > 1 ? 's' : ''}`);
-      }
-
-      message += parts.join(' and ') + '?';
+      const message = getMsgs().deleteQuestion({
+        what: fd.words.count(params.nodes, params.edges.length)
+      });
 
       // Show native confirmation dialog
       const confirmed = window.confirm(message);
