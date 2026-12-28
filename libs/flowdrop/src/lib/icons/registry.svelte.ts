@@ -42,8 +42,9 @@ export function registerIcons(collections: IconCollection | IconCollection[]): v
   for (const collection of Array.isArray(collections) ? collections : [collections]) {
     // What it answers does not tell: it says yes to a set it then leaves out for one bad icon.
     const added = collection ? addCollection(collection) : false;
+    const start = collection?.provider ? `@${collection.provider}:` : '';
     const refused = Object.keys(collection?.icons ?? {}).filter(
-      (name) => !getIcon(`${collection.prefix}:${name}`)
+      (name) => !getIcon(`${start}${collection.prefix}:${name}`)
     );
     if (!added || refused.length > 0) {
       // eslint-disable-next-line no-console -- a mistake of the host, which the logger would keep quiet

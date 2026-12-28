@@ -170,3 +170,11 @@ it('says when a collection is refused, and still adds the others', () => {
   expect(show({ icon: 'whole-set:fine' }).querySelector('svg path')).not.toBeNull();
   warn.mockRestore();
 });
+
+it('takes a collection of another provider without a warning', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  registerIcons({ prefix: 'acme', provider: 'own', icons: { a: { body: '<path/>' } } });
+  expect(warn).not.toHaveBeenCalled();
+  expect(show({ icon: '@own:acme:a' }).querySelector('svg path')).not.toBeNull();
+  warn.mockRestore();
+});

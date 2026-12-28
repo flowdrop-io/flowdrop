@@ -18,6 +18,11 @@ export type NodeKindCounts = Partial<Record<NodeKind, number>>;
 export interface NodeKindOptions {
   /** The type as the backend lists it now: newer than the copy saved with a node, so its `executable` counts. */
   type?: NodeMetadata;
+  /**
+   * The instance's node component registry (e.g. `fd.nodes`). With it the look is
+   * the one on the canvas; without it, the configured one is trusted.
+   */
+  registry?: NodeComponentRegistry;
 }
 
 /**
@@ -29,7 +34,7 @@ export interface NodeKindOptions {
  */
 export function nodeKind(
   metadata: NodeMetadata | null | undefined,
-  options: NodeKindOptions & {
+  options: Pick<NodeKindOptions, 'type'> & {
     /** The look it is drawn with. Default: the type's first look. */
     look?: string;
   } = {}
@@ -41,14 +46,6 @@ export function nodeKind(
   return executable === false ? 'item' : 'step';
 }
 
-interface RegistryOption {
-  /**
-   * The instance's node component registry (e.g. `fd.nodes`). With it the look is
-   * the one on the canvas; without it, the configured one is trusted.
-   */
-  registry?: NodeComponentRegistry;
-}
-
 /**
  * The kind of a node in a workflow.
  *
@@ -56,7 +53,7 @@ interface RegistryOption {
  */
 export function nodeKindOf(
   node: Pick<WorkflowNode, 'data'>,
-  { registry, type }: NodeKindOptions & RegistryOption = {}
+  { registry, type }: NodeKindOptions = {}
 ): NodeKind {
   const metadata = node.data?.metadata;
   const configured = node.data?.config?.nodeType;
@@ -71,7 +68,7 @@ export function nodeKindOf(
 /** How many nodes of each kind there are. */
 export function countNodeKinds(
   nodes: Iterable<Pick<WorkflowNode, 'data'>>,
-  options: RegistryOption = {}
+  options: Pick<NodeKindOptions, 'registry'> = {}
 ): NodeKindCounts {
   const counts: NodeKindCounts = {};
   for (const node of nodes) {

@@ -4,6 +4,8 @@
  */
 export interface IconCollection {
   prefix: string;
+  /** The Iconify provider the icons belong to; their names then start with `@provider:`. */
+  provider?: string;
   icons: Record<string, IconData>;
   /** Other names for icons of this collection. */
   aliases?: Record<string, IconAlias>;

@@ -81,18 +81,13 @@ describe('mergeMessages', () => {
     expect(result.greet({ name: 'A' })).toBe('Hi A!');
   });
 
-  it('still merges when callers force a string into a function slot at runtime', () => {
-    // The public `DeepPartial` type forbids string-for-function overrides
-    // because call sites invoke parameterised messages with their params.
-    // This test pins the merge behaviour for the cast-around-types case so
-    // we know what consumers who bypass TS will get: the string replaces
-    // the function wholesale, and any subsequent call site will throw.
+  it('wraps a string given for a function, so that call sites can still call it', () => {
     const original = ({ name }: { name: string }) => `Hello, ${name}`;
     const base = { greet: original } as unknown as Messages;
     const partial = { greet: 'Hi there' } as unknown as MessagesOverride;
 
-    const result = mergeMessages(base, partial) as unknown as { greet: string };
-    expect(result.greet).toBe('Hi there');
+    const result = mergeMessages(base, partial) as unknown as { greet: typeof original };
+    expect(result.greet({ name: 'Ada' })).toBe('Hi there');
   });
 
   it('does not treat arrays as plain object branches', () => {

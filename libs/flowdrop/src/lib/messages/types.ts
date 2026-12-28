@@ -21,13 +21,12 @@ type AnyFn = (...args: any[]) => unknown;
 /**
  * A recursive partial that:
  *   - allows skipping any key at any level,
- *   - preserves function leaves with their original signature — overrides
- *     of parameterised messages MUST stay functions, because call sites
- *     invoke them with the params object,
+ *   - takes for a function leaf a function of the same signature, or a plain string
+ *     that does without the parameters (`mergeMessages` wraps it),
  *   - takes any string for a string leaf.
  */
 export type DeepPartial<T> = T extends AnyFn
-  ? T
+  ? T | string
   : T extends string
     ? string
     : T extends object

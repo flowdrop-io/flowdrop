@@ -580,7 +580,7 @@
   // pipeline speaks as the playground does.
   const outerMessages = hasMessages() ? getMessages() : null;
   let mergedMessages = $derived(
-    messagesOverride === undefined && outerMessages
+    !messagesOverride && outerMessages
       ? outerMessages()
       : mergeMessages(
           defaultMessages,
@@ -595,7 +595,7 @@
   const words = getNodeWords(fd, () => mergedMessages);
   const releaseMessages = fd.provideMessages(
     () => mergedMessages,
-    untrack(() => messagesOverride) === undefined ? 'fallback' : 'editor'
+    untrack(() => messagesOverride) ? 'editor' : 'fallback'
   );
   // Do not leave the instance holding a getter into this destroyed component.
   onDestroy(releaseMessages);

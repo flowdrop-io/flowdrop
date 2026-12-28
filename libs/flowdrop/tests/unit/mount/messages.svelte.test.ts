@@ -105,6 +105,23 @@ describe('the mount option `messages`', () => {
     expect(el.querySelector('[aria-label="Anordnen"]')).not.toBeNull();
   });
 
+  it.each([[[]], [null], [{ terms: { step: 'Schritt' } }]])(
+    'opens with %j from a backend',
+    async (json) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const el = host();
+      const app = await mountFlowDropApp(el, {
+        ...base,
+        instanceId: `texts-bad-${JSON.stringify(json).length}`,
+        messages: json as unknown as MessagesOverride
+      });
+      mounted.push(app);
+      await settle();
+      expect(el.querySelector(`[aria-label="${defaultMessages.tidy.auto}"]`)).not.toBeNull();
+      warn.mockRestore();
+    }
+  );
+
   it('a playground gets them too', async () => {
     const app = await mountPlayground(host(), {
       workflowId: 'wf',
