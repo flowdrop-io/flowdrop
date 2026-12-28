@@ -80,6 +80,7 @@ import { dispatchUIAction } from './commands/uiActionTarget.js';
 import { validateCommand } from './commands/validate.js';
 import type { Command, CommandResult } from './commands/types.js';
 export type { NavbarAction, NavbarBranding };
+import { provideMountMessages, type MessagesOption } from './messages/index.js';
 import type { ContextMenuOptions } from './editor/contextMenu.js';
 export type { HostHooks, WebMCPHandle, WebMCPMountOptions };
 export type {
@@ -115,6 +116,13 @@ export interface FlowDropMountOptions {
   showNavbar?: boolean;
   /** Disable the node sidebar */
   disableSidebar?: boolean;
+  /**
+   * The texts of the editor, as a partial tree or a getter for one. What is left
+   * out stays English. `terms` renames a step, a note, a wire. A plain object also
+   * works from JSON (`drupalSettings`); a text that takes parameters is a function
+   * and needs script. See `defaultMessages` for the whole tree.
+   */
+  messages?: MessagesOption;
   /**
    * Show the toolbox on the left edge of the canvas (Move view, Select area,
    * Bus, Lanes). Only an editable canvas in Edit mode has it. @default true
@@ -827,6 +835,7 @@ export async function mountFlowDropApp(
     showNavbar = false,
     disableSidebar,
     showToolbox,
+    messages,
     configPlacement,
     consolePlacement,
     mode,
@@ -965,6 +974,7 @@ export async function mountFlowDropApp(
       showNavbar,
       disableSidebar,
       showToolbox,
+      messages,
       configPlacement,
       consolePlacement,
       mode,
@@ -1419,6 +1429,8 @@ export async function mountWorkflowEditor(
     contextMenu?: ContextMenuOptions;
     /** Show the canvas toolbox — see {@link FlowDropMountOptions.showToolbox}. @default true */
     showToolbox?: boolean;
+    /** The texts of the editor — see {@link FlowDropMountOptions.messages}. */
+    messages?: MessagesOption;
     /**
      * Open the editor locked: the workflow is read-only, nothing can change it
      * (canvas, undo), and a banner above the canvas lists `reasons` (plain text,
@@ -1442,6 +1454,7 @@ export async function mountWorkflowEditor(
     builtinEditors,
     contextMenu,
     showToolbox,
+    messages,
     lock,
     onLockAction,
     features
@@ -1473,9 +1486,13 @@ export async function mountWorkflowEditor(
     () => features?.workflowInterface !== false
   );
 
+  // Only `App` merges and provides the messages by itself.
+  const texts = provideMountMessages(fd, messages);
+
   // Create the Svelte component
   const svelteApp = mount(WorkflowEditor, {
     target: container,
+    context: texts.context,
     props: {
       instance: fd,
       endpointConfig: config,
@@ -1499,6 +1516,7 @@ export async function mountWorkflowEditor(
       for (const cancel of [...pendingRuns]) cancel();
       unsubscribeLockAction?.();
       withdrawWorkflowInterface();
+      texts.release();
       releaseInstance(fd, isDefault);
       unmount(svelteApp);
       releaseLock(fd, isDefault);

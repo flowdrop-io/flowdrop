@@ -45,6 +45,7 @@
  */
 
 import { mount, unmount } from 'svelte';
+import { provideMountMessages, type MessagesOption } from '../messages/index.js';
 import Playground from '../components/playground/Playground.svelte';
 import PlaygroundModal from '../components/playground/PlaygroundModal.svelte';
 import PlaygroundStudio from '../components/playground/PlaygroundStudio.svelte';
@@ -119,6 +120,12 @@ export interface PlaygroundMountOptions {
    * `X-CSRF-Token`. Omit for unauthenticated backends.
    */
   authProvider?: AuthProvider;
+
+  /**
+   * The texts of the playground, as a partial tree or a getter for one. What is
+   * left out stays English. The same option as the editor's `messages`.
+   */
+  messages?: MessagesOption;
 
   /**
    * Playground-specific configuration options
@@ -330,7 +337,7 @@ function buildMountedPlayground(
   config: PlaygroundConfig,
   fd: FlowDropInstance,
   isDefault: boolean,
-  releaseColorScheme: () => void,
+  releaseMount: () => void,
   onSessionStatusChange?: (
     status: PlaygroundSessionStatus,
     previousStatus: PlaygroundSessionStatus
@@ -349,7 +356,7 @@ function buildMountedPlayground(
       if (destroyed) return;
       destroyed = true;
       unsubscribeStatus?.();
-      releaseColorScheme();
+      releaseMount();
       // Stops this instance's own polling and clears its session state. On the
       // page-default instance that is the legacy singleton service, so a mount
       // that owns the default keeps the old behavior; any other mount runs on
@@ -438,6 +445,7 @@ export async function mountPlayground(
     height,
     width,
     settings: initialSettings,
+    messages,
     onClose,
     onSessionStatusChange,
     instanceId
@@ -464,6 +472,7 @@ export async function mountPlayground(
   });
 
   const { fd, isDefault } = acquirePlaygroundInstance(instanceId);
+  const texts = provideMountMessages(fd, messages);
 
   let targetContainer = container;
 
@@ -477,6 +486,7 @@ export async function mountPlayground(
   if (mode === 'modal') {
     svelteApp = mount(PlaygroundModal, {
       target: targetContainer,
+      context: texts.context,
       props: {
         isOpen: true,
         instance: fd,
@@ -496,6 +506,7 @@ export async function mountPlayground(
   } else {
     svelteApp = mount(Playground, {
       target: targetContainer,
+      context: texts.context,
       props: {
         instance: fd,
         workflowId,
@@ -516,7 +527,10 @@ export async function mountPlayground(
     config,
     fd,
     isDefault,
-    releaseColorScheme,
+    () => {
+      releaseColorScheme();
+      texts.release();
+    },
     onSessionStatusChange
   );
 }
@@ -578,6 +592,7 @@ export async function mountPlaygroundStudio(
     minChatWidth,
     initialPipelineWidth,
     settings: initialSettings,
+    messages,
     onClose,
     onSessionNavigate,
     onSessionStatusChange,
@@ -604,11 +619,13 @@ export async function mountPlaygroundStudio(
   });
 
   const { fd, isDefault } = acquirePlaygroundInstance(instanceId);
+  const texts = provideMountMessages(fd, messages);
 
   sizeContainer(container, height, width);
 
   const svelteApp = mount(PlaygroundStudio, {
     target: container,
+    context: texts.context,
     props: {
       instance: fd,
       workflowId,
@@ -633,7 +650,10 @@ export async function mountPlaygroundStudio(
     config,
     fd,
     isDefault,
-    releaseColorScheme,
+    () => {
+      releaseColorScheme();
+      texts.release();
+    },
     onSessionStatusChange
   );
 }
@@ -715,6 +735,7 @@ export async function mountPlaygroundApp(
     minChatWidth,
     initialPipelineWidth,
     settings: initialSettings,
+    messages,
     onClose,
     onSessionNavigate,
     onSessionStatusChange,
@@ -743,11 +764,13 @@ export async function mountPlaygroundApp(
   });
 
   const { fd, isDefault } = acquirePlaygroundInstance(instanceId);
+  const texts = provideMountMessages(fd, messages);
 
   sizeContainer(container, height, width);
 
   const svelteApp = mount(PlaygroundApp, {
     target: container,
+    context: texts.context,
     props: {
       instance: fd,
       workflowId,
@@ -779,7 +802,10 @@ export async function mountPlaygroundApp(
     config,
     fd,
     isDefault,
-    releaseColorScheme,
+    () => {
+      releaseColorScheme();
+      texts.release();
+    },
     onSessionStatusChange
   );
 }

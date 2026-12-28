@@ -18,6 +18,10 @@ Fixed.
 - **A navbar action can say that it is Save: `NavbarAction.role: 'save'`.** Ctrl/Cmd+S, the unsaved-changes mark and the
   main button of the narrow navbar follow it, wherever it stands in `navbarActions`. Without one, the first action is
   taken for Save, as before. (flowdrop_ui #3617762)
+- **`messages` is an option of every mount function:** `mountFlowDropApp`, `mountWorkflowEditor` and the playground mounts.
+  A plain object works, also from JSON such as `drupalSettings`; a text that takes parameters is a function and needs
+  script. The approval dialog of an agent's changes uses the editor's texts too, unless `webmcp.messages` is given.
+  (flowdrop_ui #3617752)
 - **A host can rename the things on the canvas in one place: `messages.terms`.** Singular and plural of step, note,
   caption, item and wire. `{ terms: { step: { one: 'stage', many: 'stages' } } }` changes every English text that names
   a step; a text the host replaces itself stays as written. For another language, replace the texts as before; the

@@ -11,3 +11,5 @@ export { setMessages, getMessages, messagesContext, m } from './context.js';
 export { countTerms, defaultTerms } from './terms.js';
 export type { Term, Terms, TermCounts } from './terms.js';
 export type { Messages, MessagesOverride, DeepPartial } from './types.js';
+export { provideMountMessages } from './mounted.svelte.js';
+export type { MessagesOption } from './mounted.svelte.js';

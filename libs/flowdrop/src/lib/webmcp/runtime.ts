@@ -316,7 +316,8 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
     createApprovalGate(options.approval ?? 'confirm', {
       container: options.container,
       editorName,
-      messages: options.messages,
+      // The editor's own texts, unless the host gives the dialog others.
+      messages: options.messages ?? instance.messages,
       rememberEdits: options.rememberEdits,
       skinScope: () => instance.skinScope
     });
