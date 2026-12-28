@@ -18,6 +18,9 @@ Fixed.
 - **A navbar action can say that it is Save: `NavbarAction.role: 'save'`.** Ctrl/Cmd+S, the unsaved-changes mark and the
   main button of the narrow navbar follow it, wherever it stands in `navbarActions`. Without one, the first action is
   taken for Save, as before. (flowdrop_ui #3617762)
+- **A backend can say that a node type does not run: `executable: false`.** Its nodes are then called items, not steps,
+  and are not dimmed in Test mode for not having run. Without the field, notes and captions do not run and every other
+  type does. `nodeKind()`, `nodeKindOf()` and `countNodeKinds()` in `@flowdrop/flowdrop/core` tell what a node is.
 - **A backend can hide a node type and put a word on it.** `palette: { hidden: true }` leaves the type out of the
   sidebar, the swap picker, console suggestions and the `list_types` and `search_types` tools. `marker`, with a `label`
   and optionally a `tone` and a `message`, shows a word such as "Deprecated" or "Beta" wherever the type is listed and in

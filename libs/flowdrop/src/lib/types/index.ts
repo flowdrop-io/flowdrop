@@ -923,6 +923,14 @@ export interface NodeMetadata {
    */
   can?: Record<string, boolean>;
   /**
+   * Whether nodes of this type can run. A node that can is called a *step* in the
+   * editor's texts; one that cannot is a note, a caption or, for a host's own
+   * type, an *item*. Absent: a type drawn as `note` or `caption` cannot, every
+   * other can. A tool that only an agent calls can run. It changes words and
+   * counts, not what the engine does.
+   */
+  executable?: boolean;
+  /**
    * How the type is offered. `hidden: true` leaves it out of every list to add
    * or swap from: the sidebar, the swap picker, `list_types` and `search_types`.
    * It is not forbidden (that is `can.add`): nodes in a workflow keep working,

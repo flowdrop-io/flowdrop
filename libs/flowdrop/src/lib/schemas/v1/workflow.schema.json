@@ -678,6 +678,10 @@
           },
           "description": "What the current user may do with this type. `add: false` means a new node of\nthis type is refused: the type is not offered, and agents are told `FORBIDDEN`.\nNodes already in a workflow keep working.\n"
         },
+        "executable": {
+          "type": "boolean",
+          "description": "Whether nodes of this type can run. The editor calls a node that can a step, and\none that cannot a note, a caption or an item. When absent, types drawn as `note`\nor `caption` cannot run and every other type can. A tool that only an agent calls\ncan run. It changes words and counts, not what the engine does.\n"
+        },
         "palette": {
           "type": "object",
           "description": "How the type is offered when adding a node or swapping to another type.",

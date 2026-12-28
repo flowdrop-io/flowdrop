@@ -364,6 +364,10 @@ export {
   getAllNodeTypes
 } from '../utils/nodeTypes.js';
 
+// What a node is to the person reading: step, note, caption or item
+export { nodeKind, nodeKindOf, countNodeKinds } from '../utils/nodeKind.js';
+export type { NodeKind, NodeKindCounts } from '../utils/nodeKind.js';
+
 // Connection utilities (including loopback edge detection)
 export {
   isLoopbackEdge,

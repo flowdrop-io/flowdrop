@@ -24,6 +24,7 @@
   import { shouldShowNodeStatus } from '../utils/nodeWrapper.js';
   import { toPillStatus } from '../utils/nodeStatus.js';
   import { resolveComponentName } from '../utils/nodeTypes.js';
+  import { nodeKind } from '../utils/nodeKind.js';
   import { provideNodeGear } from '../utils/nodeGear.js';
   import { hidesPanel } from '../utils/nodeOffer.js';
   import { m } from '../messages/index.js';
@@ -97,18 +98,16 @@
   );
 
   /**
-   * Test mode with a run on screen: a node that has no status in that run is
+   * Test mode with a run on screen: a step that has no status in that run is
    * dimmed (by `--fd-node-dim-opacity`, 1 unless a theme sets it); hover and
-   * selection bring it back.
+   * selection bring it back. What cannot run is never dimmed for not running.
    */
-  let isAnnotation = $derived(
-    resolvedComponentName === 'note' || resolvedComponentName === 'caption'
-  );
+  let canRun = $derived(nodeKind(data.metadata, resolvedComponentName) === 'step');
   let dimmed = $derived(
     fd.editedNodes.visible &&
       Object.keys(fd.playground.nodeStatuses).length > 0 &&
       !shouldShowStatus &&
-      !isAnnotation
+      canRun
   );
 
   /**

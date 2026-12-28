@@ -644,6 +644,13 @@ NodeMetadata:
         Nodes already in a workflow keep working.
       example:
         add: true
+    executable:
+      type: boolean
+      description: |
+        Whether nodes of this type can run. The editor calls a node that can a step, and
+        one that cannot a note, a caption or an item. When absent, types drawn as `note`
+        or `caption` cannot run and every other type can. A tool that only an agent calls
+        can run. It changes words and counts, not what the engine does.
     palette:
       type: object
       description: How the type is offered when adding a node or swapping to another type.
