@@ -33,7 +33,8 @@ import { themeScope } from '../utils/themeScope.svelte.js';
 /** What the gate needs to know about the call it is asking approval for. */
 export interface GateRequest extends WebMCPApprovalRequest {
   /**
-   * Dialog lines, one per command. Defaults to `commands.map(describeCommand)`;
+   * Dialog lines, one per command. The tool runtime sends them with the names on
+   * the canvas (`approvalText`). Without them: `commands.map(describeCommand)`;
    * `save` and `run` have no commands to describe, so the gate fills in their
    * line itself when this is omitted.
    */

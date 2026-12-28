@@ -44,6 +44,8 @@ export {
   COMPOSITE_VERBS
 } from './descriptors.js';
 export type { BuildDescriptorsOptions } from './descriptors.js';
+export { approvalText } from './approvalLines.js';
+export type { ApprovalLinesContext, ApprovalText } from './approvalLines.js';
 export { validateToolArgs, VALIDATOR_KEYWORDS } from './validate.js';
 export { ToolArgumentError } from './types.js';
 export { createFakeModelContext } from './fake.js';

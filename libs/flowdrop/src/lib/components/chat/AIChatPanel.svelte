@@ -297,6 +297,7 @@
    */
   function appliedDetail(preview: ToolPreview | null, outcome: { message?: string }): string {
     if (preview && preview.commands.length > 0) {
+      if (preview.text) return preview.text.summary ?? preview.text.lines[0];
       if (preview.commands.length === 1) return describeCommand(preview.commands[0]);
       return summarizeCommands(preview.commands, messages().webmcp) ?? '';
     }

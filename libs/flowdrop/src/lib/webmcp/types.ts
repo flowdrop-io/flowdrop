@@ -19,6 +19,7 @@ import type { Command, UIAction } from '../commands/types.js';
 import type { NodeMetadata } from '../types/index.js';
 import type { FlowDropInstance } from '../stores/instanceContainer.svelte.js';
 import type { ApprovalGate } from './gate.js';
+import type { ApprovalText } from './approvalLines.js';
 import type { MessagesOverride } from '../messages/types.js';
 
 // ============================================================================
@@ -372,6 +373,8 @@ export interface ToolPreview {
    * that asks at all (`approval: 'auto'` never does).
    */
   asks: boolean;
+  /** What the commands do, in the words and names of the editor as it was before they ran. */
+  text?: ApprovalText;
 }
 
 export interface ToolRuntimeOptions {

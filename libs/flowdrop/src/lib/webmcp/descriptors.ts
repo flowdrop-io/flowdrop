@@ -1354,8 +1354,14 @@ export function describeCommand(command: Command): string {
  * One sentence saying what a list of commands does, for the approval dialog's hint and the chat transcript:
  * "3 changes — adds 2 nodes, connects 1 edge. Applied together, undone together."
  * Returns `undefined` for a single command, whose one line already says it all.
+ *
+ * @param what - What is added and deleted, counted by kind ("2 steps and 1 note"). Without it all count as steps.
  */
-export function summarizeCommands(commands: Command[], m: Messages['webmcp']): string | undefined {
+export function summarizeCommands(
+  commands: Command[],
+  m: Messages['webmcp'],
+  what: { adds?: string; deletes?: string } = {}
+): string | undefined {
   if (commands.length < 2) return undefined;
   let adds = 0;
   let deletes = 0;
@@ -1386,8 +1392,8 @@ export function summarizeCommands(commands: Command[], m: Messages['webmcp']): s
     }
   }
   const parts: string[] = [];
-  if (adds) parts.push(m.summaryAdds({ count: adds }));
-  if (deletes) parts.push(m.summaryDeletes({ count: deletes }));
+  if (adds) parts.push(m.summaryAdds({ count: adds, what: what.adds }));
+  if (deletes) parts.push(m.summaryDeletes({ count: deletes, what: what.deletes }));
   if (connects) parts.push(m.summaryConnects({ count: connects }));
   if (disconnects) parts.push(m.summaryDisconnects({ count: disconnects }));
   if (configs) parts.push(m.summaryConfigs({ count: configs }));

@@ -179,7 +179,7 @@ describe('createToolRuntime', () => {
       tool: 'save',
       title: 'The assistant wants to change Runtime'
     });
-    expect(request.mock.calls[0][1]).toEqual({
+    expect(request.mock.calls[0][1]).toMatchObject({
       tool: 'add_node',
       title: 'The assistant wants to change Runtime'
     });
@@ -187,7 +187,10 @@ describe('createToolRuntime', () => {
     const plain = vi.fn(async () => true);
     const { runtime: bare } = setup({ gate: { ...gate, request: plain } });
     await bare.runTool('add_node', { nodeTypeId: 'text_input' });
-    expect(plain).toHaveBeenCalledWith(expect.anything(), { tool: 'add_node' });
+    expect(plain).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.not.objectContaining({ title: expect.anything() })
+    );
   });
 
   it('answers DETACHED after dispose and disposes once', async () => {

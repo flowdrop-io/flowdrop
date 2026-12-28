@@ -160,7 +160,7 @@ describe('attachWebMCP — registration', () => {
     await h2?.ready;
     await runtime.call('flowdrop_add_node', { nodeTypeId: 'text_input' });
     expect(request).toHaveBeenCalledTimes(1);
-    expect(request.mock.calls[0][1]).toEqual({ tool: 'add_node' });
+    expect(request.mock.calls[0][1]).toMatchObject({ tool: 'add_node' });
     h2?.detach();
     expect(other.approvalGate).toBe(shared);
     expect(shared.dispose).not.toHaveBeenCalled();
@@ -446,7 +446,7 @@ describe('attachWebMCP — confirm dialog', () => {
 
     expect(dialog()).not.toBeNull();
     expect(dialog()?.textContent).toContain('Newsletter');
-    expect(dialog()?.textContent).toContain('Add node text_input');
+    expect(dialog()?.textContent).toContain('Add step "Text Input"');
 
     click('flowdrop-webmcp-approve');
     const out = await pending;
@@ -507,7 +507,7 @@ describe('attachWebMCP — confirm dialog', () => {
     });
     await tick();
     expect(dialog()?.textContent).toContain('Fit view');
-    expect(dialog()?.textContent).toContain('Add node text_input');
+    expect(dialog()?.textContent).toContain('Add step "Text Input"');
     click('flowdrop-webmcp-approve');
     expect((await pending).ok).toBe(true);
   });
@@ -991,7 +991,7 @@ describe('attachWebMCP — batch summary and remembered edits', () => {
     expect(dialog()?.textContent).toContain(
       '4 changes — adds 2 steps, connects 1 wire, sets 1 config key.'
     );
-    expect(dialog()?.textContent).toContain('Add node text_input');
+    expect(dialog()?.textContent).toContain('Add step "Text Input"');
     click('flowdrop-webmcp-approve');
     expect((await pending).ok).toBe(true);
   });

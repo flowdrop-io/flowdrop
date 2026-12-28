@@ -104,6 +104,8 @@ describe('the English texts', () => {
       // Not shown anywhere.
       'navigation.nodeConfigDescription',
       'interrupt.bubble.nodeIdTooltip',
+      // The console keeps the words of its commands, and says so.
+      'layout.consoleWords',
       // The border of the sidebar, and a console command.
       'settingsPanel.sidebarCollapsedHelp',
       'settingsPanel.assistantLayoutHelp',

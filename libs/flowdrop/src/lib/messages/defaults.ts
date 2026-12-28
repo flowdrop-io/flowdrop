@@ -876,6 +876,8 @@ const messagesFrom = (
     zoomLevelsHelp: `Draw simpler ${steps} as you zoom out. The full ${step} shows above the first level that is on.`,
     searchComponents: 'Search components',
     commandConsole: 'Command Console (`)',
+    // Under the console's help: its commands use the words of the graph.
+    consoleWords: `${Steps} and ${terms.note.many} are nodes here; ${wires} are edges.`,
     // The slim strip along the canvas's bottom edge that opens the Console.
     consoleStrip: 'Console',
     consoleStripHint: 'Press ` to toggle the Console',
@@ -1792,6 +1794,23 @@ const messagesFrom = (
     saveHint: 'Writes the workflow to the server. This cannot be undone from the editor.',
     runLine: ({ name }: { name: string }) => `Run “${name}” on the server`,
     runHint: 'Starts a run of the saved workflow. Unsaved changes are not part of it.',
+    // One line per command that names a node or a wire. `name` is quoted, `kind` a term.
+    lineAdd: ({
+      kind,
+      name,
+      lane,
+      position
+    }: {
+      kind: string;
+      name: string;
+      lane?: string;
+      position?: { x: number; y: number };
+    }) =>
+      `Add ${kind} ${name}${lane === undefined ? '' : ` to lane "${lane}"`}${position ? ` at (${position.x}, ${position.y})` : ''}`,
+    lineDelete: ({ kind, name }: { kind: string; name: string }) => `Delete ${kind} ${name}`,
+    lineList: ({ what }: { what: string }) => `List ${what}`,
+    lineEmptyLane: 'empty',
+    lineDisconnectAll: ({ name }: { name: string }) => `Remove every ${wire} of ${name}`,
     /**
      * One clause per kind of change; joined into the batch summary. `what` is what is added or
      * deleted, counted by kind ("2 steps and 1 note"); `count` is all of it.

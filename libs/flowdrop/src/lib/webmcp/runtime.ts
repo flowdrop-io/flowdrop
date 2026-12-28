@@ -26,7 +26,9 @@ import { getBehaviorSettings } from '../stores/settingsStore.svelte.js';
 import { errorDetails } from '../api/enhanced-client.js';
 import { buildToolDescriptors } from './descriptors.js';
 import { validateToolArgs } from './validate.js';
-import { createApprovalGate, GateBusyError, type ApprovalGate } from './gate.js';
+import { approvalText } from './approvalLines.js';
+import { defaultMessages, mergeMessages, type Messages } from '../messages/index.js';
+import { createApprovalGate, GateBusyError, type ApprovalGate, type GateRequest } from './gate.js';
 import {
   ToolArgumentError,
   type HostEnvelope,
@@ -322,10 +324,28 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
       skinScope: () => instance.skinScope
     });
   const ownsGate = !options.gate;
-  const gateRequest = (tool: string) => {
+  const gateRequest = (tool: string, commands: Command[] = []): GateRequest => {
     const title = options.dialogTitle?.(editorName());
-    return title === undefined ? { tool } : { tool, title };
+    const text = commands.length > 0 ? textOf(commands) : undefined;
+    return {
+      tool,
+      ...(title !== undefined && { title }),
+      ...(text && { lines: text.lines }),
+      ...(text?.summary !== undefined && { hint: text.summary })
+    };
   };
+  const messages = (): Messages => {
+    const own = options.messages ?? instance.messages;
+    return mergeMessages(defaultMessages, typeof own === 'function' ? own() : own);
+  };
+  /** Ask before the commands run: afterwards a deleted step has no name. */
+  const textOf = (commands: Command[]) =>
+    approvalText(commands, {
+      workflow: instance.workflow.current,
+      nodeTypes: nodeTypes(),
+      messages: messages(),
+      registry: instance.nodes
+    });
 
   const onUIAction: ((action: UIAction) => unknown) | undefined = options.onUIAction;
   const descriptors = buildToolDescriptors({
@@ -385,7 +405,7 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
     if (needsApproval(commands)) {
       let approved: boolean;
       try {
-        approved = await gate.request(commands, gateRequest(descriptor.verb));
+        approved = await gate.request(commands, gateRequest(descriptor.verb, commands));
       } catch (err) {
         if (err instanceof GateBusyError) return errorResult('BUSY', err.message);
         throw err;
@@ -628,7 +648,8 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
       skipped,
       mutating,
       consequential: false,
-      asks: gate.asks && mutating && !gate.editsPreApproved && !isReadOnly()
+      asks: gate.asks && mutating && !gate.editsPreApproved && !isReadOnly(),
+      ...(mutating && commands.length > 0 && { text: textOf(commands) })
     };
   }
 
