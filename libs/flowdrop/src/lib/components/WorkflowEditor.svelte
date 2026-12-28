@@ -47,7 +47,14 @@
   import { duplicateNodeData, duplicatePosition } from '../utils/duplicateNode.js';
   import { resolveComponentName } from '../utils/nodeTypes.js';
   import { keepUnchangedEdges, keepUnchangedNodes } from '../utils/unchangedNodes.js';
+  import { nodeCanvasLabel } from '../utils/workflowInterface.js';
   import { nodeAriaLabel } from '../utils/nodeAriaLabel.js';
+  import {
+    canvasTexts,
+    createWireNamer,
+    roleAttributes,
+    withoutRole
+  } from '../utils/canvasNames.js';
   import { decideInlineCommit } from '../utils/captionText.js';
   import FlowDropZone from './FlowDropZone.svelte';
   import EdgeRefresher from './EdgeRefresher.svelte';
@@ -441,6 +448,20 @@
     y: 0
   });
 
+  /** The wires as the canvas gets them: named by the steps they join, not by their ids. */
+  const wireNamer = createWireNamer();
+  const namedEdges = $derived.by(() => {
+    const byId = new Map(flowNodes.map((node) => [node.id, node]));
+    return wireNamer.named(
+      flowEdges,
+      (id) => {
+        const node = byId.get(id);
+        return node ? nodeCanvasLabel(node) : id;
+      },
+      getMsgs()
+    );
+  });
+
   // ---------------------------------------------------------------------------
   // Helper: derive flowNodes/flowEdges from a Workflow object
   // ---------------------------------------------------------------------------
@@ -464,6 +485,7 @@
         fd.words.kindOf(node),
         getMsgs().terms
       ),
+      domAttributes: node.domAttributes ?? roleAttributes(fd.words.termFor(node)),
       data: {
         ...node.data,
         onConfigOpen: props.openConfigSidebar,
@@ -526,7 +548,7 @@
     const updatedWorkflow = WorkflowOperationsHelper.updateWorkflow(
       storeValue,
       // A node that did not change stays the store's object, and so keeps its identity.
-      keepUnchangedNodes(flowNodes, storeValue.nodes),
+      keepUnchangedNodes(flowNodes.map(withoutRole), storeValue.nodes),
       keepUnchangedEdges(unhideBusEdges(flowEdges, storeValue.edges), storeValue.edges)
     );
     fd.workflow.updateWorkflow(updatedWorkflow);
@@ -2661,7 +2683,10 @@
           <SvelteFlow
             id={fd.id}
             bind:nodes={flowNodes}
-            bind:edges={() => flowEdges, (edges) => (flowEdges = deselectHidden(edges))}
+            bind:edges={
+              () => namedEdges, (edges) => (flowEdges = deselectHidden(wireNamer.unnamed(edges)))
+            }
+            ariaLabelConfig={canvasTexts(getMsgs())}
             {nodeTypes}
             {edgeTypes}
             {defaultEdgeOptions}

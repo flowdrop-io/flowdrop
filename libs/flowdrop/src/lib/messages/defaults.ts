@@ -909,6 +909,17 @@ const messagesFrom = (
     loadSession: ({ name }: { name: string }) => `Load session: ${name}`
   },
 
+  // What a screen reader hears on the canvas.
+  canvas: {
+    selectHelp: `Press enter or space to select a ${step}. Press delete to remove it and escape to cancel.`,
+    selectAndMoveHelp: `Press enter or space to select a ${step}. You can then use the arrow keys to move the ${step} around. Press delete to remove it and escape to cancel.`,
+    moved: ({ direction, x, y }: { direction: string; x: number; y: number }) =>
+      `Moved ${direction}. New position, x: ${x}, y: ${y}`,
+    wireHelp: `Press enter or space to select a ${wire}. You can then press delete to remove it or escape to cancel.`,
+    wire: ({ from, to }: { from: string; to: string }) => `${Wire} from ${from} to ${to}`,
+    port: 'Port'
+  },
+
   // The list of step types: the sidebar, the swap picker, loading it.
   library: {
     loading: `Loading ${step} types`,
@@ -1486,17 +1497,6 @@ const messagesFrom = (
   // WorkflowInterfaceEditor — the canonical panel for authoring a workflow's
   // public contract (`Workflow.interface`). See `.claude/plans/workflow-interface.md`.
   workflowInterface: {
-    // The tag drawn beside a published port, on the canvas and in the Ports tab.
-    tagAria: ({
-      id,
-      type,
-      direction
-    }: {
-      id: string;
-      type: string;
-      direction: 'input' | 'output';
-    }) => `Workflow ${direction} ${id}, ${type}`,
-    tagTitle: ({ id, type }: { id: string; type: string }) => `${id} · ${type}`,
     // What is wrong with an entry. `entry` is its id.
     issueDangling: ({ entry }: { entry: string }) =>
       `Interface entry "${entry}" is bound to a ${step} or port that no longer exists in this workflow.`,
@@ -1512,6 +1512,17 @@ const messagesFrom = (
       `Interface ${direction} "${entry}" is bound to an ${port} port of a ${step}; the binding's direction must match the entry's.`,
     issueAlreadyWired: ({ entry }: { entry: string }) =>
       `Interface input "${entry}" is bound to a port that already has an incoming ${wire}; the port would receive two sources for one value.`,
+    // The tag drawn beside a published port, on the canvas and in the Ports tab.
+    tagAria: ({
+      id,
+      type,
+      direction
+    }: {
+      id: string;
+      type: string;
+      direction: 'input' | 'output';
+    }) => `Workflow ${direction} ${id}, ${type}`,
+    tagTitle: ({ id, type }: { id: string; type: string }) => `${id} · ${type}`,
     // The popover on a hovered tag: what the name means and where it goes.
     tagTipInput: 'Workflow input',
     tagTipOutput: 'Workflow output',
