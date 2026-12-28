@@ -457,7 +457,13 @@
       ...node,
       // Its own object: sharing the store's would hide a position a host writes in place.
       ...(node.position && { position: { ...node.position } }),
-      ariaLabel: nodeAriaLabel(getMsgs().nodes.graph, componentName, title ?? node.id),
+      ariaLabel: nodeAriaLabel(
+        getMsgs().nodes.graph,
+        componentName,
+        title ?? node.id,
+        fd.words.kindOf(node),
+        getMsgs().terms
+      ),
       data: {
         ...node.data,
         onConfigOpen: props.openConfigSidebar,
@@ -1800,7 +1806,14 @@
     const from = positionsOf(flowNodes);
     // A beautify that changes nothing writes nothing, so it leaves no undo entry.
     const result = executeCommand({ type: 'beautify_node', nodeId: ids[0] }, context);
-    announceTidy(layoutData(result), from, getMsgs().tidy.nodeAlreadyTidy);
+    const node = flowNodes.find((n) => n.id === ids[0]);
+    const other = node && fd.words.kindOf(node) !== 'step' ? fd.words.termFor(node) : null;
+    const { nodeAlreadyTidy, otherAlreadyTidy } = getMsgs().tidy;
+    announceTidy(
+      layoutData(result),
+      from,
+      other ? otherAlreadyTidy({ kind: other }) : nodeAlreadyTidy
+    );
   }
 
   function positionsOf(nodes: readonly WorkflowNodeType[]): Map<string, { x: number; y: number }> {
@@ -1964,6 +1977,7 @@
     };
     const entries = resolveContextMenuEntries(ctx, props.contextMenu, getMsgs().contextMenu, {
       editsInPlace: nodeEditsInPlace,
+      words: fd.words,
       nodeEntries: (node) => [...busEntries(node.id, clientX, clientY), ...laneEntries([node])],
       selectionEntries: laneEntries
     });
@@ -2808,12 +2822,13 @@
               {/if}
             {/if}
             <CanvasZoomControls
-              nodeCount={flowNodes.length}
+              nodeCount={fd.words.stepsIn(flowNodes)}
               edgeCount={flowEdges.length}
               {hasCycles}
               onfit={() => canvasControllerRef?.canvasFitView()}
               ontidy={canvasEditable ? () => tidyLayout() : undefined}
               tidyCount={tidyGroup.length}
+              tidyWhat={fd.words.count(flowNodes.filter((n) => tidyGroup.includes(n.id)))}
               onautolayout={canvasEditable ? autoLayout : undefined}
               {busesShown}
               onbuses={hasBuses ? () => (busesShown = !busesShown) : undefined}

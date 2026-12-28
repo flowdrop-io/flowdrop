@@ -156,6 +156,7 @@
   selected={props.selected}
   {geometry}
   title={displayTitle}
+  configTitle={fd.words.configure({ data: props.data })}
   {kindLine}
   description={displayDescription}
   icon={getNodeIcon(fd.categories, props.data.metadata.icon, props.data.metadata.category)}

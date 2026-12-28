@@ -382,7 +382,7 @@ describe('WorkflowPlaygroundSettings: editing', () => {
 
   it('says so when no node exposes an output port', () => {
     const { target } = render(makeWorkflow({ nodes: [], playground: { chat: null } }));
-    expect(target.textContent).toContain('No node has an exposed output port yet');
+    expect(target.textContent).toContain('No step has an exposed output port yet');
   });
 
   it('toggles sub-workflow replies', () => {
@@ -541,7 +541,7 @@ describe('WorkflowPlaygroundSettings: problems', () => {
     );
     expect(target.textContent).toContain('ghost · text');
     expect(target.textContent).toContain(
-      'The reply "ghost · text" is on a node that is no longer in the workflow.'
+      'The reply "ghost · text" is on a step that is no longer in the workflow.'
     );
     expect(checkboxFor(target, 'ghost · text').checked).toBe(true);
   });
@@ -553,7 +553,7 @@ describe('WorkflowPlaygroundSettings: problems', () => {
       })
     );
     expect(target.textContent).toContain(
-      'The reply "n1 · nope" is on an output the node no longer has.'
+      'The reply "n1 · nope" is on an output the step no longer has.'
     );
   });
 });

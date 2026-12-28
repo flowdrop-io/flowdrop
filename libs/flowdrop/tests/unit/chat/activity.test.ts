@@ -15,8 +15,8 @@ const fallback = (tool: string, phase: 'running' | 'done') =>
 
 describe('toolVerb', () => {
   it('names a known tool in both tenses', () => {
-    expect(toolVerb('search_types', 'running', verbs, fallback)).toBe('Searching node types');
-    expect(toolVerb('search_types', 'done', verbs, fallback)).toBe('Searched node types');
+    expect(toolVerb('search_types', 'running', verbs, fallback)).toBe('Searching step types');
+    expect(toolVerb('search_types', 'done', verbs, fallback)).toBe('Searched step types');
     expect(toolVerb('list_nodes', 'done', verbs, fallback)).toBe('Read workflow');
   });
 

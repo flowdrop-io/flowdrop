@@ -78,7 +78,7 @@
     emptyNote,
     processing = false,
     error = false,
-    configTitle = 'Configure node',
+    configTitle = m().nodes.configure,
     onconfig
   }: Props = $props();
 

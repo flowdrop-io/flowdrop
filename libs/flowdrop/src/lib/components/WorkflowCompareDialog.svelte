@@ -39,11 +39,13 @@
   const only = (n: number) => m().compare.wiresOnly({ n });
 
   const mineLines = $derived([
-    ...comparison.nodesOnlyMine.map((n) => m().compare.stepOnly({ label: n.label })),
+    ...comparison.nodesOnlyMine.map((n) => m().compare.stepOnly({ label: n.label, kind: n.kind })),
     ...(comparison.edgesOnlyMine > 0 ? [only(comparison.edgesOnlyMine)] : [])
   ]);
   const theirLines = $derived([
-    ...comparison.nodesOnlyTheirs.map((n) => m().compare.stepOnly({ label: n.label })),
+    ...comparison.nodesOnlyTheirs.map((n) =>
+      m().compare.stepOnly({ label: n.label, kind: n.kind })
+    ),
     ...(comparison.edgesOnlyTheirs > 0 ? [only(comparison.edgesOnlyTheirs)] : [])
   ]);
   const bothLines = $derived([
@@ -54,10 +56,10 @@
     ...comparison.nodesChanged.flatMap((n) =>
       n.what.map((w) =>
         w === 'settings'
-          ? m().compare.stepSettings({ label: n.label })
+          ? m().compare.stepSettings({ label: n.label, kind: n.kind })
           : w === 'label'
-            ? m().compare.stepLabel({ label: n.label })
-            : m().compare.stepPosition({ label: n.label })
+            ? m().compare.stepLabel({ label: n.label, kind: n.kind })
+            : m().compare.stepPosition({ label: n.label, kind: n.kind })
       )
     ),
     ...(comparison.interfaceChanged ? [m().compare.interface] : []),

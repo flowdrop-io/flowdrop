@@ -17,6 +17,7 @@
 import { canvasCardSizes } from '../helpers/laneSizes.js';
 import { defaultMessages, type Messages } from '../messages/index.js';
 import type { NodeMetadata } from '../types/index.js';
+import { createNodeWords, type NodeWords } from '../utils/nodeWords.js';
 import type { HostHooks } from '../webmcp/types.js';
 import type { ApprovalGate } from '../webmcp/gate.js';
 import { HistoryService, historyService } from '../services/historyService.js';
@@ -262,6 +263,8 @@ export interface FlowDropInstance {
    * strings from here instead of `defaultMessages`.
    */
   readonly messages: () => Messages;
+  /** What this editor calls its nodes: "note", "2 steps and 1 note". */
+  readonly words: NodeWords;
   /** Register the getter `messages()` reads. `App` does this while it is mounted. */
   setMessages(get: () => Messages): void;
   /**
@@ -425,6 +428,7 @@ export function createFlowDropInstance(options: CreateInstanceOptions = {}): Flo
   ];
 
   let readMessages: () => Messages = () => defaultMessages;
+  let words: NodeWords | undefined;
 
   const instance: FlowDropInstance = {
     id,
@@ -465,6 +469,7 @@ export function createFlowDropInstance(options: CreateInstanceOptions = {}): Flo
       loadWorkflow: (id) => api.client.loadWorkflow(id),
       schedule: () => doctor.schedule(),
       messages: () => readMessages(),
+      termFor: (node) => instance.words.termFor(node),
       sizesOf: (nodes) => canvasCardSizes({ measureNode: measureNodeFn }, nodes)
     }),
     approvalGate: null,
@@ -518,6 +523,13 @@ export function createFlowDropInstance(options: CreateInstanceOptions = {}): Flo
       measureNodeFn = fn;
     },
     messages: () => readMessages(),
+    get words() {
+      return (words ??= createNodeWords({
+        registry: instance.nodes,
+        nodeTypes: () => instance.nodeTypes.current,
+        messages: () => readMessages()
+      }));
+    },
     setMessages(get) {
       readMessages = get;
     },

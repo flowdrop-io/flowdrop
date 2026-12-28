@@ -33,15 +33,15 @@ afterEach(() => {
 describe('CanvasZoomControls node count', () => {
   it('shows the node count with the full tally as title and accessible name', () => {
     const el = render({ nodeCount: 6, edgeCount: 5 }).querySelector('.fd-zoom-status__count');
-    expect(el?.textContent?.trim()).toBe('6 nodes');
-    expect(el?.getAttribute('title')).toBe('6 nodes · 5 connections');
-    expect(el?.getAttribute('aria-label')).toBe('6 nodes · 5 connections');
+    expect(el?.textContent?.trim()).toBe('6 steps');
+    expect(el?.getAttribute('title')).toBe('6 steps · 5 wires');
+    expect(el?.getAttribute('aria-label')).toBe('6 steps · 5 wires');
   });
 
   it('uses singular forms', () => {
     const el = render({ nodeCount: 1, edgeCount: 1 }).querySelector('.fd-zoom-status__count');
-    expect(el?.textContent?.trim()).toBe('1 node');
-    expect(el?.getAttribute('aria-label')).toBe('1 node · 1 connection');
+    expect(el?.textContent?.trim()).toBe('1 step');
+    expect(el?.getAttribute('aria-label')).toBe('1 step · 1 wire');
   });
 
   it('sits in the zoom control group, beside the zoom buttons', () => {

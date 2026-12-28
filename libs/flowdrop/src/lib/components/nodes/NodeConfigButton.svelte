@@ -15,6 +15,7 @@
 
 <script lang="ts">
   import CogIcon from '../icons/CogIcon.svelte';
+  import { m } from '$lib/messages/index.js';
   import { nodeGearHidden } from '../../utils/nodeGear.js';
 
   interface Props {
@@ -30,7 +31,7 @@
     placement?: 'corner' | 'top-center';
   }
 
-  let { onclick, title = 'Configure node', placement = 'corner' }: Props = $props();
+  let { onclick, title = m().nodes.configure, placement = 'corner' }: Props = $props();
   const hidden = nodeGearHidden();
 </script>
 

@@ -13,7 +13,6 @@
 -->
 
 <script lang="ts">
-  import { m } from '$lib/messages/index.js';
   import { Position, Handle } from '@xyflow/svelte';
   import type {
     ConfigValues,
@@ -354,7 +353,7 @@
   <!-- Config button at top -->
   <NodeConfigButton
     onclick={openConfigSidebar}
-    title={m().nodes.configure}
+    title={fd.words.configure({ data: props.data })}
     placement="top-center"
   />
 

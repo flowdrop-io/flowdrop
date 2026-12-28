@@ -13,7 +13,6 @@
 -->
 
 <script lang="ts">
-  import { m } from '$lib/messages/index.js';
   import { Position, Handle } from '@xyflow/svelte';
   import type {
     ConfigValues,
@@ -245,7 +244,7 @@
   {/if}
 
   <!-- Config button -->
-  <NodeConfigButton onclick={openConfigSidebar} title={m().nodes.configure} />
+  <NodeConfigButton onclick={openConfigSidebar} title={fd.words.configure({ data: props.data })} />
 </div>
 
 <!-- Output Handles: 1 port centered at 40px; N ports at 20px start, 40px gap -->

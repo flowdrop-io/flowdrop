@@ -1,9 +1,9 @@
 <!--
   @component
   The corner control of the canvas: zoom in, zoom out, fit the view, the "Tidy up" broom and "Auto layout" (when the
-  canvas offers them), the switch between buses and plain wires (when the workflow has a bus) and a read-only count of what is on the canvas ("6 nodes").
+  canvas offers them), the switch between buses and plain wires (when the workflow has a bus) and a read-only count of what is on the canvas ("6 steps").
 
-  The full "6 nodes · 6 connections" is the count's title and accessible name. A cycle warning appears next to the
+  The full "6 steps · 6 wires" is the count's title and accessible name. A cycle warning appears next to the
   count when the graph loops. When the WebMCP desktop bridge is installed and offers tools, its button is the
   group's last segment, behind a divider (`WebMCPBridgeMenu`).
 
@@ -21,9 +21,9 @@
   import WebMCPBridgeMenu from './WebMCPBridgeMenu.svelte';
 
   interface Props {
-    /** Number of nodes on the canvas. */
+    /** Number of steps on the canvas. A note is not one. */
     nodeCount: number;
-    /** Number of connections (edges) on the canvas. */
+    /** Number of wires on the canvas. */
     edgeCount: number;
     /** Whether the graph contains a cycle. */
     hasCycles?: boolean;
@@ -33,6 +33,8 @@
     ontidy?: () => void;
     /** How many selected nodes Tidy up is limited to; 0 for the whole graph. */
     tidyCount?: number;
+    /** Those nodes counted by kind ("2 steps and 1 note"). */
+    tidyWhat?: string;
     /** Lay out the whole graph anew. No button without it (read-only canvas). */
     onautolayout?: () => void;
     /** Whether the buses are drawn, or plain wires in their place. */
@@ -48,6 +50,7 @@
     onfit,
     ontidy,
     tidyCount = 0,
+    tidyWhat,
     onautolayout,
     busesShown = true,
     onbuses
@@ -63,7 +66,9 @@
   const getMsgs = getMessages();
   const msg = $derived(getMsgs().canvasStatus);
   const tidyLabel = $derived(
-    tidyCount ? getMsgs().contextMenu.tidyNodes({ n: tidyCount }) : getMsgs().tidy.button
+    tidyCount
+      ? getMsgs().contextMenu.tidyNodes({ n: tidyCount, what: tidyWhat })
+      : getMsgs().tidy.button
   );
   const tidyTitle = $derived(`${tidyLabel} (${getMsgs().contextMenu.shortcutTidyLayout})`);
   const busesLabel = $derived(busesShown ? getMsgs().bus.showWires : getMsgs().bus.showBuses);

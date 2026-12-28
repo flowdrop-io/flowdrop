@@ -45,7 +45,7 @@
 <script lang="ts">
   import { useStore } from '@xyflow/svelte';
   import Icon from '../icons/Icon.svelte';
-  import type { WorkflowSwimlanes } from '../types/index.js';
+  import type { WorkflowNode, WorkflowSwimlanes } from '../types/index.js';
   import type { SetTags } from '../utils/swimlanes/tags.js';
   import { LANE_STRIP, LANE_TITLE, swimlanesBox } from '../utils/swimlanes/geometry.js';
   import { m } from '../messages/index.js';
@@ -77,6 +77,10 @@
       set.lanes.slice(0, i + 1).reduce((sum, lane) => sum + lane.size, LANE_TITLE)
     )
   );
+
+  /** What a lane holds, counted by kind; its ids can name nodes that are gone. */
+  const inWords = (ids: readonly string[]) =>
+    fd.words.count(flow.nodes.filter((n) => ids.includes(n.id)) as WorkflowNode[]);
 
   const holds = (kind: LaneGrab['kind'], laneId?: string) =>
     edit?.held?.kind === kind && (!('laneId' in edit.held) || edit.held.laneId === laneId);
@@ -154,7 +158,11 @@
       class:fd-swimlanes__lane--last={i === set.lanes.length - 1}
       class:fd-swimlanes__lane--group={group}
       role="group"
-      aria-label={msg.lane({ name: lane.label || msg.unnamedLane, count: lane.nodes.length })}
+      aria-label={msg.lane({
+        name: lane.label || msg.unnamedLane,
+        count: lane.nodes.length,
+        what: inWords(lane.nodes)
+      })}
       style:height="{lane.size}px"
       data-testid="swimlane"
     >

@@ -22,6 +22,7 @@
   import { coverCanvas, isCanvasKey, keepInView } from '../helpers/busDom.js';
   import { canvasCardSizes } from '../helpers/laneSizes.js';
   import { m } from '../messages/index.js';
+  import type { WorkflowNode } from '../types/index.js';
   import { showInfo } from '../services/toastService.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
   import { arrowStep } from '../utils/bus/keyboard.js';
@@ -177,9 +178,11 @@
     if (start) {
       end = by(end ?? start);
       keepInView(flow.domNode, flow.viewport, setViewport, [end.x, end.y]);
-      const count = found?.joins.length ?? 0;
+      const joins = found?.joins ?? [];
+      const count = joins.length;
+      const what = fd.words.count(flow.nodes.filter((n) => joins.includes(n.id)) as WorkflowNode[]);
       const { width, height } = penBox(start, end);
-      return say(refused ? msg.overlap : msg.saidSize({ width, height, count }));
+      return say(refused ? msg.overlap : msg.saidSize({ width, height, count, what }));
     }
     // The first arrow only shows the cursor, in the middle.
     cursor = cursor ? by(cursor) : middle();

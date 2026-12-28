@@ -97,7 +97,7 @@ describe('a type without a config panel', () => {
 });
 
 describe('buildDefaultContextMenuEntries', () => {
-  it('Tidy node: offered on a node and a selection only when the editor provides it', () => {
+  it('Tidy step: offered on a node and a selection only when the editor provides it', () => {
     const ctx = makeCtx('node', [node('a')]);
     expect(ids(buildDefaultContextMenuEntries(ctx))).not.toContain('tidy-node');
 
@@ -110,7 +110,7 @@ describe('buildDefaultContextMenuEntries', () => {
       'separator-node',
       'delete'
     ]);
-    expect(entries[2]).toMatchObject({ label: 'Tidy node', shortcut: '⇧S', icon: 'mdi:broom' });
+    expect(entries[2]).toMatchObject({ label: 'Tidy step', shortcut: '⇧S', icon: 'mdi:broom' });
     runContextMenuEntry(entries[2], ctx);
     expect(ctx.actions.tidyNodes).toHaveBeenCalledWith(['a']);
 
@@ -118,7 +118,7 @@ describe('buildDefaultContextMenuEntries', () => {
     many.actions.tidyNodes = vi.fn();
     const selection = buildDefaultContextMenuEntries(many);
     expect(ids(selection)).toEqual(['tidy-node', 'separator-selection', 'delete']);
-    expect(selection[0]).toMatchObject({ label: 'Tidy 2 nodes' });
+    expect(selection[0]).toMatchObject({ label: 'Tidy 2 steps' });
     runContextMenuEntry(selection[0], many);
     expect(many.actions.tidyNodes).toHaveBeenCalledWith(['a', 'b']);
   });
@@ -167,7 +167,7 @@ describe('buildDefaultContextMenuEntries', () => {
     const ctx = makeCtx('selection', [node('a'), node('b'), node('c')]);
     const entries = buildDefaultContextMenuEntries(ctx);
     expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({ id: 'delete', label: 'Delete 3 nodes' });
+    expect(entries[0]).toMatchObject({ id: 'delete', label: 'Delete 3 steps' });
     runContextMenuEntry(entries[0], ctx);
     expect(ctx.actions.deleteNodes).toHaveBeenCalledWith(['a', 'b', 'c']);
   });
@@ -188,8 +188,8 @@ describe('buildDefaultContextMenuEntries', () => {
   });
 
   it('plural label: two nodes', () => {
-    expect(defaultMessages.contextMenu.deleteNodes({ n: 2 })).toBe('Delete 2 nodes');
-    expect(defaultMessages.contextMenu.deleteNodes({ n: 1 })).toBe('Delete 1 node');
+    expect(defaultMessages.contextMenu.deleteNodes({ n: 2 })).toBe('Delete 2 steps');
+    expect(defaultMessages.contextMenu.deleteNodes({ n: 1 })).toBe('Delete 1 step');
   });
 
   it('pane: no entries yet', () => {

@@ -13,6 +13,7 @@
 
 import type { XYPosition } from '@xyflow/svelte';
 import type { NodeMetadata, WorkflowNode } from '../types/index.js';
+import type { NodeWords } from '../utils/nodeWords.js';
 import { defaultMessages } from '../messages/defaults.js';
 import { hidesPanel, mayAdd, offeredTypes } from '../utils/nodeOffer.js';
 import { logger } from '../utils/logger.js';
@@ -113,6 +114,8 @@ type ContextMenuMessages = typeof defaultMessages.contextMenu;
 export interface DefaultEntriesOptions {
   /** Whether a node edits its text in place (its registration sets `editsInPlace`). Default: never. */
   editsInPlace?: (node: WorkflowNode) => boolean;
+  /** What the nodes are called: `fd.words`. Without it the menu calls all of them steps. */
+  words?: Pick<NodeWords, 'kindOf' | 'termFor' | 'count'>;
   /** More entries for a single node's menu, above Delete: the editor's bus entries. */
   nodeEntries?: (node: WorkflowNode) => ContextMenuEntry[];
   /** More entries for a selection's menu, above Delete. */
@@ -137,8 +140,8 @@ export function isSeparator(entry: ContextMenuEntry): entry is { id: string; sep
 
 /**
  * The built-in entries for a menu: node -> Configure (or Edit text for a node
- * that edits in place), Duplicate, Swap node (when offered), Tidy node (when offered), separator, Delete;
- * selection (2+ nodes) -> Tidy n nodes (when offered), separator, Delete n nodes; pane -> Add caption
+ * that edits in place), Duplicate, Swap step (when offered), Tidy step (when offered), separator, Delete;
+ * selection (2+ nodes) -> Tidy n steps (when offered), separator, Delete n steps; pane -> Add caption
  * when the node types include a caption, and Tidy up when offered.
  *
  * @param messages - the `contextMenu` message branch (`m().contextMenu` in a component)
@@ -193,7 +196,9 @@ export function buildDefaultContextMenuEntries(
         };
     const swap = ctx.actions.swapNode;
     // A caption is edited in place and has no ports: nothing to tidy.
-    const straighten = inPlace ? [] : [...tidyEntry(ctx, messages), ...portEntries(ctx, messages)];
+    const straighten = inPlace
+      ? []
+      : [...tidyEntry(ctx, messages, options), ...portEntries(ctx, messages)];
     // No panel for this type: no entry that opens one, as there is no gear.
     const noPanel = !inPlace && hidesPanel(ctx.nodes[0], ctx.nodeTypes);
     // The server would refuse a second one of a type that may not be added.
@@ -215,7 +220,10 @@ export function buildDefaultContextMenuEntries(
             {
               id: 'swap',
               icon: 'mdi:swap-horizontal',
-              label: messages.swap,
+              label:
+                options.words && options.words.kindOf(ctx.nodes[0]) !== 'step'
+                  ? messages.swapOther({ kind: options.words.termFor(ctx.nodes[0]) })
+                  : messages.swap,
               run: (c: ContextMenuContext) => c.actions.swapNode?.(c.nodes[0].id)
             } satisfies ContextMenuEntry
           ]
@@ -236,7 +244,7 @@ export function buildDefaultContextMenuEntries(
 
   if (ctx.target === 'selection' && ctx.nodes.length > 1) {
     const straighten = [
-      ...tidyEntry(ctx, messages),
+      ...tidyEntry(ctx, messages, options),
       ...portEntries(ctx, messages),
       ...(options.selectionEntries?.(ctx.nodes) ?? [])
     ];
@@ -246,7 +254,10 @@ export function buildDefaultContextMenuEntries(
       {
         id: 'delete',
         icon: 'mdi:trash-can-outline',
-        label: messages.deleteNodes({ n: ctx.nodes.length }),
+        label: messages.deleteNodes({
+          n: ctx.nodes.length,
+          what: options.words?.count(ctx.nodes)
+        }),
         shortcut: messages.shortcutDelete,
         danger: true,
         run: (c) => c.actions.deleteNodes(c.nodes.map((n) => n.id))
@@ -257,15 +268,24 @@ export function buildDefaultContextMenuEntries(
   return [];
 }
 
-/** The "Tidy node" entry ("Tidy n nodes" on a selection), when the editor offers it. */
-function tidyEntry(ctx: ContextMenuContext, messages: ContextMenuMessages): ContextMenuEntry[] {
+/** The "Tidy step" entry ("Tidy n steps" on a selection), when the editor offers it. */
+function tidyEntry(
+  ctx: ContextMenuContext,
+  messages: ContextMenuMessages,
+  { words }: DefaultEntriesOptions
+): ContextMenuEntry[] {
   if (!ctx.actions.tidyNodes) return [];
   const ids = ctx.nodes.map((n) => n.id);
   return [
     {
       id: 'tidy-node',
       icon: 'mdi:broom',
-      label: ids.length > 1 ? messages.tidyNodes({ n: ids.length }) : messages.tidyNode,
+      label:
+        ids.length > 1
+          ? messages.tidyNodes({ n: ids.length, what: words?.count(ctx.nodes) })
+          : words && words.kindOf(ctx.nodes[0]) !== 'step'
+            ? messages.tidyOther({ kind: words.termFor(ctx.nodes[0]) })
+            : messages.tidyNode,
       shortcut: messages.shortcutTidyNode,
       run: (c) => c.actions.tidyNodes?.(c.nodes.map((n) => n.id))
     }

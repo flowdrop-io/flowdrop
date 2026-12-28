@@ -47,6 +47,8 @@ export interface SaveConflictDeps {
   /** Asks the Doctor to check the editor's workflow again. */
   schedule: () => void;
   messages: () => Messages;
+  /** What a node is called, for the comparison: "step", "note". */
+  termFor?: (node: WorkflowNode) => string;
   /** The canvas's card sizes; without it they are estimates. */
   sizesOf?: SizesOf;
 }
@@ -182,7 +184,11 @@ export class SaveConflictStore {
       const loaded = await this.#load();
       if (this.dismissStale() || !loaded || !mine) return;
       this.theirs = loaded;
-      this.comparison = compareWorkflows(mine, asLoaded(loaded, this.#deps.sizesOf ?? cardSizes));
+      this.comparison = compareWorkflows(
+        mine,
+        asLoaded(loaded, this.#deps.sizesOf ?? cardSizes),
+        this.#deps.termFor
+      );
     } finally {
       this.#busy = false;
     }

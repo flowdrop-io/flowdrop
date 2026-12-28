@@ -13,7 +13,6 @@
 -->
 
 <script lang="ts">
-  import { m } from '$lib/messages/index.js';
   import { Position, Handle } from '@xyflow/svelte';
   import type {
     ConfigValues,
@@ -234,7 +233,7 @@
     <!-- Above the square, as on TerminalNode: the corners carry the ports. -->
     <NodeConfigButton
       onclick={openConfigSidebar}
-      title={m().nodes.configure}
+      title={fd.words.configure({ data: props.data })}
       placement="top-center"
     />
   </div>

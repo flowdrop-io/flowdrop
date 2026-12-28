@@ -2316,7 +2316,7 @@
     tab={activeWorkflowSettingsTab}
     onTabChange={(t) => (workflowSettingsTab = t)}
     workflowId={fd.workflow.current?.id}
-    nodeCount={fd.workflow.current?.nodes?.length ?? 0}
+    nodeCount={fd.words.stepsIn(fd.workflow.current?.nodes ?? [])}
     connectionCount={fd.workflow.current?.edges?.length ?? 0}
     {onClose}
     general={workflowConfigFormEl}

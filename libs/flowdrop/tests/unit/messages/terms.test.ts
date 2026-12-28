@@ -99,6 +99,33 @@ describe('the English texts', () => {
     'workflowInterface.composerStep'
   ]);
 
+  it('do not say node, edge or connection', () => {
+    const allowed = new Set([
+      // Not shown anywhere.
+      'navigation.nodeConfigDescription',
+      'interrupt.bubble.nodeIdTooltip',
+      // The desktop bridge: a connection to a server, not a wire.
+      'webmcp.bridge'
+    ]);
+    const found: string[] = [];
+    const walk = (value: unknown, path: string): void => {
+      if (value && typeof value === 'object') {
+        for (const [key, child] of Object.entries(value))
+          walk(child, path ? `${path}.${key}` : key);
+        return;
+      }
+      // Of a function only its texts, without what is filled in.
+      const text =
+        typeof value === 'function'
+          ? [...String(value).matchAll(/`(?:[^`\\]|\\.)*`|"[^"]*"|'[^']*'/g)].join(' ')
+          : String(value);
+      if (/\b(nodes?|edges?|connections?)\b/i.test(text.replace(/\$\{[^}]*\}/g, '')))
+        found.push(path);
+    };
+    walk(defaultMessages, '');
+    expect(found.filter((path) => ![...allowed].some((a) => path.startsWith(a)))).toEqual([]);
+  });
+
   it('never spell out a step or a wire: a renamed term would not reach that text', () => {
     const found: string[] = [];
     const walk = (value: unknown, path: string): void => {
@@ -107,7 +134,7 @@ describe('the English texts', () => {
           walk(child, path ? `${path}.${key}` : key);
         return;
       }
-      const text = String(value).replace(/\$\{[^}]*\}/g, '');
+      const text = String(value).replace(/\$\{[^}]*\}|kind = step/g, '');
       if (/\b(steps?|wires?)\b/i.test(text)) found.push(path);
     };
     const { terms: _t, ...texts } = mergeMessages(defaultMessages, {

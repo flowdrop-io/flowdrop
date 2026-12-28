@@ -19,7 +19,7 @@
  * another sense (a step of a turn's tool calls, "bigger steps") stays spelled out.
  */
 
-import { defaultTerms, englishCounted, wordsOf, type Terms } from './terms.js';
+import { capitalized, defaultTerms, englishCounted, wordsOf, type Terms } from './terms.js';
 
 /** The English texts, with the things on the canvas called by `terms`. */
 export function buildMessages(terms: Terms) {
@@ -55,12 +55,12 @@ const messagesFrom = (
       shown: 'Shown on the canvas',
       hidden: 'Hidden from the canvas',
       locked: ({ port }: { port: string }) => `${port} is always shown`,
-      lockedHint: 'Always shown. The node type decides this port.',
+      lockedHint: `Always shown. The ${step} type decides this port.`,
       wired: ({ port }: { port: string }) => `${port} is connected and can't be hidden`,
       wiredHint: ({ n }: { n: number }) =>
         n === 1
-          ? 'Connected (1). Remove its connection on the canvas to hide it.'
-          : `Connected (${n}). Remove its connections on the canvas to hide it.`,
+          ? `Connected (1). Remove its ${wire} on the canvas to hide it.`
+          : `Connected (${n}). Remove its ${wires} on the canvas to hide it.`,
       published: ({ port }: { port: string }) =>
         `${port} is on the workflow interface and can't be hidden`,
       publishedHint: 'On the workflow interface. Remove it from the interface to hide it.',
@@ -85,7 +85,7 @@ const messagesFrom = (
       // An array a sibling field names an item of (`x-item-ref`), e.g. a default branch.
       makeDefault: 'Make default',
       defaultBadge: 'default',
-      noDefault: 'No default: the node fails when nothing matches',
+      noDefault: `No default: the ${step} fails when nothing matches`,
       defaultFromInput: 'Default: set by input',
       defaultDangling: ({ name }: { name: string }) =>
         `The default "${name}" matches no item. Make one of the items the default.`,
@@ -276,7 +276,7 @@ const messagesFrom = (
       errorRetry: 'Error - Click to Retry',
       retry: 'Retry',
       cancel: 'Cancel',
-      fromWorkflow: 'From workflow node',
+      fromWorkflow: `From workflow ${step}`,
       nodeIdTooltip: ({ id }: { id: string }) => `Node ID: ${id}`
     }
   },
@@ -321,9 +321,10 @@ const messagesFrom = (
     workflowSettingsGeneralTab: 'General',
     workflowSettingsInterfaceTab: 'Interface',
     workflowSettingsPlaygroundTab: 'Playground',
-    // The one muted line under the tabs: "6 nodes · 6 connections".
+    // The one muted line under the tabs: "6 steps · 6 wires".
+    // `nodes` counts what can run: a note is not a step.
     workflowCounts: ({ nodes, connections }: { nodes: number; connections: number }) =>
-      `${nodes} ${nodes === 1 ? 'node' : 'nodes'} · ${connections} ${connections === 1 ? 'connection' : 'connections'}`,
+      `${nodes} ${nodes === 1 ? step : steps} · ${connections} ${connections === 1 ? wire : wires}`,
     nodeConfigDescription: 'Node configuration',
     closeSettings: 'Close settings',
     closeConfigModal: 'Close configuration modal',
@@ -349,12 +350,12 @@ const messagesFrom = (
     }
   },
 
-  // The node count (and cycle warning) beside the canvas zoom controls.
+  // The step count (and cycle warning) beside the canvas zoom controls. Notes are not counted.
   canvasStatus: {
-    nodeCount: ({ n }: { n: number }) => `${n} node${n !== 1 ? 's' : ''}`,
+    nodeCount: ({ n }: { n: number }) => `${n} ${n === 1 ? step : steps}`,
     // Title / accessible name of the count: the full tally.
     summary: ({ nodes, edges }: { nodes: number; edges: number }) =>
-      `${nodes} node${nodes !== 1 ? 's' : ''} · ${edges} connection${edges !== 1 ? 's' : ''}`,
+      `${nodes} ${nodes === 1 ? step : steps} · ${edges} ${edges === 1 ? wire : wires}`,
     cycles: 'Cycles detected',
     cyclesTitle: 'The workflow contains a cycle'
   },
@@ -392,7 +393,7 @@ const messagesFrom = (
     lineOnBody: `No ${wire} is saved until something takes it.`,
     lineAlready: (p: { line: string }) => `${p.line} is already on the bus`,
     dataOnly: 'Only data can go on a bus',
-    dataOnlyBody: 'Wire trigger and tool outputs from port to port.',
+    dataOnlyBody: 'Connect trigger and tool outputs from port to port.',
     eventInput: 'This input only takes a trigger',
     portUnknown: 'Its port is not known',
     // The list an input dropped on a bus opens.
@@ -400,7 +401,7 @@ const messagesFrom = (
     noLines: 'No lines yet.',
     noLinesHint: 'Drop an output on the bus first.',
     from: (p: { node: string }) => `from ${p.node}`,
-    wouldLoop: (p: { node: string }) => `Would loop: ${p.node} depends on this node`,
+    wouldLoop: (p: { node: string }) => `Would loop: ${p.node} depends on this ${step}`,
     takenHere: 'Already taken here',
     // The lines of a bus, in its menu and on a plugged node.
     linesHeading: 'Lines',
@@ -422,7 +423,7 @@ const messagesFrom = (
       p.count === 1 ? 'Plugged in 1 line' : `Plugged in ${p.count} lines`,
     nothingToPlug: 'Nothing to plug in',
     allLoop: 'Every line on the bus would loop.',
-    allTaken: `Every line has its own ${wire} to this node already.`,
+    allTaken: `Every line has its own ${wire} to this ${step} already.`,
     leftOut: (p: { lines: string }) => `Left out, would loop: ${p.lines}.`,
     configSet: (p: { label: string; value: string }) => `${p.label} set to ${p.value}.`,
     listTitle: (p: { node: string }) => `Lines for ${p.node}`,
@@ -499,8 +500,9 @@ const messagesFrom = (
   swimlanes: {
     unnamed: 'Lanes',
     unnamedLane: 'Lane',
-    lane: (p: { name: string; count: number }) =>
-      `${p.name}, ${p.count} ${p.count === 1 ? step : steps}`,
+    // `what` is what the lane holds, counted by kind ("2 steps and 1 note"); `count` is all of it.
+    lane: (p: { name: string; count: number; what?: string }) =>
+      `${p.name}, ${p.what ?? `${p.count} ${p.count === 1 ? step : steps}`}`,
     // The label at the pointer while cards are dragged.
     into: (p: { name: string }) => `Into ${p.name}`,
     out: 'Out of the lanes',
@@ -518,8 +520,8 @@ const messagesFrom = (
     penSecond: 'Click the other corner',
     penKeys: 'Arrows move. Enter or Space places a corner. Esc cancels.',
     penSizing: 'Arrows size it. Shift takes bigger steps. Enter finishes. Esc cancels.',
-    saidSize: (p: { width: number; height: number; count: number }) =>
-      `${p.width} by ${p.height}, ${p.count} ${p.count === 1 ? step : steps}.`,
+    saidSize: (p: { width: number; height: number; count: number; what?: string }) =>
+      `${p.width} by ${p.height}, ${p.what ?? `${p.count} ${p.count === 1 ? step : steps}`}.`,
     saidCursor: (p: { x: number; y: number }) => `At ${p.x}, ${p.y}.`,
     overlap: 'Lanes cannot overlap',
     overlapBody: 'Keep clear of the lanes that are there.',
@@ -581,7 +583,7 @@ const messagesFrom = (
     button: 'Tidy up',
     // The button beside it (`layout auto`): its accessible name, its tooltip and the toast afterwards.
     auto: 'Auto layout',
-    autoTitle: 'Auto layout: place every node and bus anew',
+    autoTitle: `Auto layout: place every ${step} and bus anew`,
     autoDone: 'Laid out anew',
     // Toast after a tidy that changed something. The body lists what improved, joined with " · ".
     done: 'Tidied up',
@@ -603,8 +605,8 @@ const messagesFrom = (
       `${n} more ${n === 1 ? wire : wires} running right to left`,
     moreCrossings: ({ n }: { n: number }) => `${n} more crossing${n !== 1 ? 's' : ''}`,
     tradeOff: ({ what }: { what: string }) => `but ${what}`,
-    // Toast title when Tidy up refuses the graph (too many nodes).
-    tooLarge: 'Too many nodes to tidy at once',
+    // Toast title when Tidy up refuses the graph (too many steps).
+    tooLarge: `Too many ${steps} to tidy at once`,
     unpassed: ({ n }: { n: number }) =>
       `${n} ${n === 1 ? wire : wires} no longer run${n !== 1 ? '' : 's'} through a port`,
     undo: 'Undo',
@@ -613,8 +615,10 @@ const messagesFrom = (
     // Toast when nothing would improve: nothing moved.
     alreadyTidy: 'Layout is already tidy',
     alreadyTidyBody: 'Nothing would improve, so nothing moved.',
-    nodeAlreadyTidy: 'Node is already tidy',
-    nodesAlreadyTidy: 'Nodes are already tidy'
+    nodeAlreadyTidy: `${Step} is already tidy`,
+    // The same for a note, a caption or an item; `kind` is its term.
+    otherAlreadyTidy: ({ kind }: { kind: string }) => `${capitalized(kind)} is already tidy`,
+    nodesAlreadyTidy: 'Everything here is already tidy'
   },
 
   contextMenu: {
@@ -622,14 +626,20 @@ const messagesFrom = (
     menuLabel: 'Canvas actions',
     configure: 'Configure',
     delete: 'Delete',
-    deleteNodes: ({ n }: { n: number }) => `Delete ${n} node${n !== 1 ? 's' : ''}`,
+    // `what` is the selection counted by kind ("2 steps and 1 note"); `n` is all of it.
+    deleteNodes: ({ n, what }: { n: number; what?: string }) =>
+      `Delete ${what ?? `${n} ${n === 1 ? step : steps}`}`,
     addCaption: 'Add caption',
     editText: 'Edit text',
     duplicate: 'Duplicate',
-    swap: 'Swap node',
+    swap: `Swap ${step}`,
     // Tidies the node(s): column, port order, straight wires, free space (`layout node beautify`).
-    tidyNode: 'Tidy node',
-    tidyNodes: ({ n }: { n: number }) => `Tidy ${n} nodes`,
+    tidyNode: `Tidy ${step}`,
+    // Swap and Tidy on a note, a caption or an item; `kind` is its term.
+    swapOther: ({ kind }: { kind: string }) => `Swap ${kind}`,
+    tidyOther: ({ kind }: { kind: string }) => `Tidy ${kind}`,
+    tidyNodes: ({ n, what }: { n: number; what?: string }) =>
+      `Tidy ${what ?? `${n} ${n === 1 ? step : steps}`}`,
     // The pane menu's "Tidy up" (the whole graph).
     tidyLayout: 'Tidy up',
     // Hide / show ports of the node(s). These change which ports are exposed (as the Ports
@@ -656,7 +666,7 @@ const messagesFrom = (
   connectTo: {
     title: ({ port }: { port: string }) => `Connect ${port} to…`,
     searchLabel: 'Search ports',
-    searchPlaceholder: 'Search by node, port or type…',
+    searchPlaceholder: `Search by ${step}, port or type…`,
     listLabelInput: 'Input ports to connect to',
     listLabelOutput: 'Output ports to connect from',
     groupCompatible: 'Compatible',
@@ -665,7 +675,7 @@ const messagesFrom = (
     connected: 'Connected',
     // An input that already receives a wire; connecting adds another.
     wired: 'Wired',
-    noPorts: 'No other node has a port to connect to.',
+    noPorts: `No other ${step} has a port to connect to.`,
     noMatches: 'No ports match your search.',
     popoverLabel: 'Connect to a port',
     // Screen-reader text for rows that are only marked visually.
@@ -810,12 +820,12 @@ const messagesFrom = (
 
   // The inspector tabs of a node in Test mode, and the Last run tab.
   nodeInspector: {
-    tabsLabel: 'Node tabs',
+    tabsLabel: `${Step} tabs`,
     config: 'Config',
     ports: 'Ports',
     execution: 'Execution',
     lastRun: 'Last run',
-    notRun: 'This node has not run in the run you are viewing.',
+    notRun: `This ${step} has not run in the run you are viewing.`,
     running: 'Running now…',
     waiting: 'Waiting for a decision in the conversation.',
     noRunShown: 'No run to show yet. Send a message or run the workflow.',
@@ -849,19 +859,18 @@ const messagesFrom = (
     componentsSidebar: 'Components sidebar',
     // Palette item: click or Enter adds the node.
     addNode: ({ name }: { name: string }) => `Add ${name}`,
-    // Edit mode's left slot: Nodes | Assistant.
-    nodesTab: 'Nodes',
+    // Edit mode's left slot: Library | Assistant. Not "Steps": it holds notes and captions too.
+    nodesTab: 'Library',
     workflowCanvas: 'Workflow canvas',
     // The swap panel: connections with no row to map, and a swap that did not go through.
-    swapLost: 'Connections that cannot be kept',
+    swapLost: `${Wires} that cannot be kept`,
     swapRefused: ({ error }: { error: string }) => `The ${step} was not swapped. ${error}`,
     // The skip link at the start of the editor.
     skipToCanvas: 'Skip to the canvas',
     executionLogs: 'Execution logs sidebar',
     settingsCategories: 'Settings categories',
     zoomLevelsTitle: 'Zoom levels',
-    zoomLevelsHelp:
-      'Draw simpler nodes as you zoom out. The full node shows above the first level that is on.',
+    zoomLevelsHelp: `Draw simpler ${steps} as you zoom out. The full ${step} shows above the first level that is on.`,
     searchComponents: 'Search components',
     commandConsole: 'Command Console (`)',
     // The slim strip along the canvas's bottom edge that opens the Console.
@@ -880,20 +889,20 @@ const messagesFrom = (
     showPlayground: 'Show Playground',
     hidePlayground: 'Hide Playground',
     // Test mode: the node library as a popover (N).
-    nodeLibrary: 'Node library',
+    nodeLibrary: 'Library',
     closePlaygroundModal: 'Close playground modal',
     closeLogsSidebar: 'Close logs sidebar',
     closeConfigPanel: 'Close panel',
     closeConsole: 'Close console',
-    swapNode: 'Swap node',
-    swapNodeTitle: 'Swap node type',
+    swapNode: `Swap ${step}`,
+    swapNodeTitle: `Swap ${step} type`,
     popOutConfig: 'Pop out configuration',
     popOutConfigTitle: 'Pop out to a larger window',
     dockConfig: 'Dock configuration back to sidebar',
     dockConfigTitle: 'Dock back to sidebar',
     dockConfigButton: 'Dock back to sidebar',
     configPoppedOut: 'Configuration is open in a larger window.',
-    backToNodeSelection: 'Back to node selection',
+    backToNodeSelection: `Back to ${step} selection`,
     loadSession: ({ name }: { name: string }) => `Load session: ${name}`
   },
 
@@ -944,18 +953,18 @@ const messagesFrom = (
       /** A tool's label while it runs and once it is done, by tool id. */
       verbs: {
         list_nodes: { running: 'Reading workflow', done: 'Read workflow' },
-        list_edges: { running: 'Reading connections', done: 'Read connections' },
-        list_types: { running: 'Listing node types', done: 'Listed node types' },
-        describe_type: { running: 'Reading node type', done: 'Read node type' },
-        search_types: { running: 'Searching node types', done: 'Searched node types' },
+        list_edges: { running: `Reading ${wires}`, done: `Read ${wires}` },
+        list_types: { running: `Listing ${step} types`, done: `Listed ${step} types` },
+        describe_type: { running: `Reading ${step} type`, done: `Read ${step} type` },
+        search_types: { running: `Searching ${step} types`, done: `Searched ${step} types` },
         get_config: { running: 'Reading config', done: 'Read config' },
         info: { running: 'Reading workflow info', done: 'Read workflow info' },
         view: { running: 'Viewing', done: 'Viewed' },
-        add_node: { running: 'Adding node', done: 'Added node' },
-        delete_node: { running: 'Deleting node', done: 'Deleted node' },
-        rename_node: { running: 'Renaming node', done: 'Renamed node' },
-        move_node: { running: 'Moving node', done: 'Moved node' },
-        swap_node: { running: 'Swapping node', done: 'Swapped node' },
+        add_node: { running: 'Adding to the workflow', done: 'Added to the workflow' },
+        delete_node: { running: 'Deleting from the workflow', done: 'Deleted from the workflow' },
+        rename_node: { running: 'Renaming', done: 'Renamed' },
+        move_node: { running: 'Moving', done: 'Moved' },
+        swap_node: { running: `Swapping ${step}`, done: `Swapped ${step}` },
         set_config: { running: 'Setting config', done: 'Set config' },
         connect: { running: 'Connecting', done: 'Connected' },
         disconnect_ports: { running: 'Disconnecting', done: 'Disconnected' },
@@ -973,7 +982,7 @@ const messagesFrom = (
         auto_layout: { running: 'Arranging layout', done: 'Arranged layout' },
         beautify_layout: { running: 'Tidying layout', done: 'Tidied layout' },
         inspect_node_layout: { running: 'Inspecting layout', done: 'Inspected layout' },
-        beautify_node: { running: 'Tidying node', done: 'Tidied node' },
+        beautify_node: { running: 'Tidying', done: 'Tidied' },
         batch: { running: 'Applying changes', done: 'Applied changes' },
         save: { running: 'Saving', done: 'Saved' },
         run: { running: 'Starting run', done: 'Started run' },
@@ -1036,8 +1045,8 @@ const messagesFrom = (
       /** Deterministic warning under the reply when one or more tool calls failed this turn. */
       failedSummary: ({ count }: { count: number }) =>
         count === 1
-          ? 'One tool call failed during this turn. Check the steps above before relying on the reply.'
-          : `${count} tool calls failed during this turn. Check the steps above before relying on the reply.`
+          ? 'One tool call failed during this turn. Check the actions above before relying on the reply.'
+          : `${count} tool calls failed during this turn. Check the actions above before relying on the reply.`
     },
     // CommandPreview labels.
     commandPreview: {
@@ -1203,7 +1212,7 @@ const messagesFrom = (
       waiting: ({ count }: { count: number }) => `${count} waiting`,
       failed: ({ count }: { count: number }) => `${count} failed`,
       tableLabel: `${Steps} of this turn`,
-      columnNode: 'Node',
+      columnNode: Step,
       columnStatus: 'Status',
       columnCount: 'Runs',
       columnDuration: 'Time',
@@ -1225,7 +1234,7 @@ const messagesFrom = (
       withInputs: ({ names }: { names: string }) => `Ran with ${names}`
     },
     messageTooltips: {
-      nodeId: ({ id }: { id: string }) => `Node ID: ${id}`,
+      nodeId: ({ id }: { id: string }) => `ID: ${id}`,
       executionDuration: 'Execution duration',
       // The node link above a reply: jumps to the node on request.
       showNodeLastRun: ({ label }: { label: string }) => `Show ${label} and its last run`
@@ -1315,7 +1324,9 @@ const messagesFrom = (
 
   nodes: {
     // Tooltip and accessible name of the gear on a node card.
-    configure: 'Configure node',
+    configure: `Configure ${step}`,
+    // The gear on an item, a host's own type that cannot run; `kind` is its term.
+    configureOther: ({ kind }: { kind: string }) => `Configure ${kind}`,
     configureTool: 'Configure tool',
     configureIdea: 'Configure idea',
     notes: {
@@ -1343,16 +1354,19 @@ const messagesFrom = (
     // landmark. The `name`/`title` parameter is the rendered display
     // string (already localised by the workflow author or fallback).
     graph: {
-      workflowNode: ({ name }: { name: string }) => `Workflow node: ${name}`,
-      gatewayNode: ({ title }: { title: string }) => `Gateway node: ${title}`,
-      ideaNode: ({ title }: { title: string }) => `Idea node: ${title}`,
+      workflowNode: ({ name }: { name: string }) => `${Step}: ${name}`,
+      gatewayNode: ({ title }: { title: string }) => `Gateway: ${title}`,
+      ideaNode: ({ title }: { title: string }) => `Idea: ${title}`,
+      // A note, a caption or an item; `kind` is its term.
+      otherNode: ({ kind, name }: { kind: string; name: string }) =>
+        `${capitalized(kind)}: ${name}`,
       connectInputPort: ({ name }: { name: string }) => `Connect to ${name} input port`,
       connectOutputPort: ({ name }: { name: string }) => `Connect from ${name} output port`,
       connectBranch: ({ name }: { name: string }) => `Connect from ${name} branch`,
       // Node card tooltips: the title popover and the port tooltips.
       portRequired: 'Required',
-      execIn: 'Runs when the previous node completes',
-      execOut: 'Fires when this node completes',
+      execIn: `Runs when the previous ${step} completes`,
+      execOut: `Fires when this ${step} completes`,
       configureHint: 'Double-click to configure',
       publishedAs: ({ name }: { name: string }) => `Published as: ${name}`
     }
@@ -1376,7 +1390,7 @@ const messagesFrom = (
     // consistent with status icons elsewhere); the wrapper text is localized.
     overlay: {
       tooltip: ({ status }: { status: string }) => status,
-      ariaLabel: ({ status }: { status: string }) => `Node execution status: ${status}`,
+      ariaLabel: ({ status }: { status: string }) => `${Step} status: ${status}`,
       // Hover detail on the status pill: how many runs sit behind it.
       runs: ({ count }: { count: number }) => `${count} runs`,
       edited: 'edited',
@@ -1403,7 +1417,7 @@ const messagesFrom = (
     tagTipOutput: 'Workflow output',
     tagTipReserved: 'Trigger event',
     tagTipInputBody: ({ port, node }: { port: string; node: string }) =>
-      `Whoever runs this workflow (the API, a Run workflow node, an agent or the Playground) passes a value under this name. It fills ${port} on ${node}.`,
+      `Whoever runs this workflow (the API, a Run workflow ${step}, an agent or the Playground) passes a value under this name. It fills ${port} on ${node}.`,
     tagTipOutputBody: ({ port, node }: { port: string; node: string }) =>
       `Whoever runs this workflow gets ${port} from ${node} back under this name.`,
     tagTipReservedBody:
@@ -1412,7 +1426,7 @@ const messagesFrom = (
     tagTipMismatch: ({ declared, port }: { declared: string; port: string }) =>
       `Declared ${declared}, but the port is ${port}`,
     tagTipEditHint: 'Double-click to rename · right-click for more',
-    tagTipReservedHint: 'Derived from the trigger node · read-only',
+    tagTipReservedHint: 'Derived from the trigger · read-only',
     // The read-only tag beside a trigger's event input (derived, MAN-26).
     reservedTagAria: ({ id, type }: { id: string; type: string }) =>
       `Trigger event input ${id}, ${type}, read-only`,
@@ -1431,7 +1445,7 @@ const messagesFrom = (
     inputsHeading: 'Inputs',
     reservedInputsHeading: 'Trigger events',
     reservedInputsHint:
-      'Each trigger fills its own event input when it fires. Derived from the trigger nodes; callers cannot supply them.',
+      'Each trigger fills its own event input when it fires. Derived from the triggers; callers cannot supply them.',
     outputsHeading: 'Outputs',
     addInput: 'Add input',
     addOutput: 'Add output',
@@ -1515,12 +1529,12 @@ const messagesFrom = (
     composerBindNo: 'No, add a custom entry',
     composerBindNoHint: 'Start with an empty entry. Bind it later, or leave it unbound.',
     composerSearchLabel: 'Search ports',
-    composerSearchPlaceholder: 'Search by node, port or type…',
+    composerSearchPlaceholder: `Search by ${step}, port or type…`,
     composerListLabelInput: 'Exposed input ports',
     composerListLabelOutput: 'Exposed output ports',
     composerGroupFree: 'Available',
     composerGroupTaken: 'Connected or already published',
-    composerNoPorts: 'No exposed ports to bind yet. Expose a port on a node first.',
+    composerNoPorts: `No exposed ports to bind yet. Expose a port on a ${step} first.`,
     composerNoMatches: 'No ports match your search.',
     composerConnected: 'Connected',
     composerPublishedAs: ({ id }: { id: string }) => `Published as ${id}`,
@@ -1553,7 +1567,7 @@ const messagesFrom = (
     sessionIdLabel: 'Session ID goes to',
     messageIdLabel: 'Message ID goes to',
     repliesLabel: 'Print as replies',
-    repliesNone: 'No node has an exposed output port yet.',
+    repliesNone: `No ${step} has an exposed output port yet.`,
     subWorkflowReplies: 'Also print what sub-workflows reply',
     halfSet:
       'Nothing will print. The run completes and the chat stays silent. Pick at least one reply.',
@@ -1566,9 +1580,9 @@ const messagesFrom = (
       inputDuplicate: ({ field, id, other }: { field: string; id: string; other: string }) =>
         `${field}: the input "${id}" is already picked under "${other}".`,
       replyNodeMissing: ({ reply }: { reply: string }) =>
-        `The reply "${reply}" is on a node that is no longer in the workflow.`,
+        `The reply "${reply}" is on a ${step} that is no longer in the workflow.`,
       replyPortMissing: ({ reply }: { reply: string }) =>
-        `The reply "${reply}" is on an output the node no longer has.`
+        `The reply "${reply}" is on an output the ${step} no longer has.`
     }
   },
 
@@ -1667,20 +1681,23 @@ const messagesFrom = (
     saveHint: 'Writes the workflow to the server. This cannot be undone from the editor.',
     runLine: ({ name }: { name: string }) => `Run “${name}” on the server`,
     runHint: 'Starts a run of the saved workflow. Unsaved changes are not part of it.',
-    /** One clause per kind of change; joined into the batch summary. */
-    summaryAdds: ({ count }: { count: number }) =>
-      `adds ${count} ${count === 1 ? 'node' : 'nodes'}`,
-    summaryDeletes: ({ count }: { count: number }) =>
-      `deletes ${count} ${count === 1 ? 'node' : 'nodes'}`,
+    /**
+     * One clause per kind of change; joined into the batch summary. `what` is what is added or
+     * deleted, counted by kind ("2 steps and 1 note"); `count` is all of it.
+     */
+    summaryAdds: ({ count, what }: { count: number; what?: string }) =>
+      `adds ${what ?? `${count} ${count === 1 ? step : steps}`}`,
+    summaryDeletes: ({ count, what }: { count: number; what?: string }) =>
+      `deletes ${what ?? `${count} ${count === 1 ? step : steps}`}`,
     summaryConnects: ({ count }: { count: number }) =>
-      `connects ${count} ${count === 1 ? 'edge' : 'edges'}`,
+      `connects ${count} ${count === 1 ? wire : wires}`,
     summaryDisconnects: ({ count }: { count: number }) =>
-      `removes ${count} ${count === 1 ? 'edge' : 'edges'}`,
+      `removes ${count} ${count === 1 ? wire : wires}`,
     summaryConfigs: ({ count }: { count: number }) =>
       `sets ${count} config ${count === 1 ? 'key' : 'keys'}`,
     summaryOther: ({ count }: { count: number }) =>
       `${count} other ${count === 1 ? 'change' : 'changes'}`,
-    /** `{count} changes — adds 2 nodes, connects 1 edge. Applied together, undone together.` */
+    /** `{count} changes — adds 2 steps, connects 1 wire. Applied together, undone together.` */
     batchSummary: ({ count, parts }: { count: number; parts: string }) =>
       `${count} changes — ${parts}. Applied together, undone together.`,
     rememberEdits:
@@ -1767,10 +1784,15 @@ const messagesFrom = (
     cancel: 'Cancel',
     buses: `Drawn buses or the ${wires} on them`,
     swimlanes: `Drawn lanes or the ${steps} in them`,
-    stepOnly: ({ label }: { label: string }) => `${Step} "${label}"`,
-    stepSettings: ({ label }: { label: string }) => `${Step} "${label}": settings changed`,
-    stepLabel: ({ label }: { label: string }) => `${Step} "${label}": name changed`,
-    stepPosition: ({ label }: { label: string }) => `${Step} "${label}": moved`,
+    // `kind` is the term of what it is: a step, a note, a caption or an item.
+    stepOnly: ({ label, kind = step }: { label: string; kind?: string }) =>
+      `${capitalized(kind)} "${label}"`,
+    stepSettings: ({ label, kind = step }: { label: string; kind?: string }) =>
+      `${capitalized(kind)} "${label}": settings changed`,
+    stepLabel: ({ label, kind = step }: { label: string; kind?: string }) =>
+      `${capitalized(kind)} "${label}": name changed`,
+    stepPosition: ({ label, kind = step }: { label: string; kind?: string }) =>
+      `${capitalized(kind)} "${label}": moved`,
     wiresOnly: ({ n }: { n: number }) => (n === 1 ? `1 ${wire}` : `${n} ${wires}`),
     name: ({ mine, theirs }: { mine: string; theirs: string }) =>
       `Workflow name: "${mine}" and "${theirs}"`,

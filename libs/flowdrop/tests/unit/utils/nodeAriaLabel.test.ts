@@ -6,12 +6,12 @@ const graph = defaultMessages.nodes.graph;
 
 describe('nodeAriaLabel', () => {
   it('names gateway and idea nodes by their kind', () => {
-    expect(nodeAriaLabel(graph, 'gatewayNode', 'Route')).toBe('Gateway node: Route');
-    expect(nodeAriaLabel(graph, 'ideaNode', 'Maybe')).toBe('Idea node: Maybe');
+    expect(nodeAriaLabel(graph, 'gatewayNode', 'Route')).toBe('Gateway: Route');
+    expect(nodeAriaLabel(graph, 'ideaNode', 'Maybe')).toBe('Idea: Maybe');
   });
 
   it('falls back to the workflow-node label for every other component', () => {
-    expect(nodeAriaLabel(graph, 'workflowNode', 'Fetch')).toBe('Workflow node: Fetch');
-    expect(nodeAriaLabel(graph, 'terminalNode', 'Start')).toBe('Workflow node: Start');
+    expect(nodeAriaLabel(graph, 'workflowNode', 'Fetch')).toBe('Step: Fetch');
+    expect(nodeAriaLabel(graph, 'terminalNode', 'Start')).toBe('Step: Start');
   });
 });

@@ -12,9 +12,15 @@ import type { Workflow, WorkflowNode, WorkflowEdge } from '$lib/types/index.js';
 export interface WorkflowComparison {
   name?: { mine: string; theirs: string };
   description?: { mine: string | undefined; theirs: string | undefined };
-  nodesOnlyMine: { id: string; label: string }[];
-  nodesOnlyTheirs: { id: string; label: string }[];
-  nodesChanged: { id: string; label: string; what: ('settings' | 'label' | 'position')[] }[];
+  // `kind` is the term of what the node is ("note"), when `compareWorkflows` was given `termFor`.
+  nodesOnlyMine: { id: string; label: string; kind?: string }[];
+  nodesOnlyTheirs: { id: string; label: string; kind?: string }[];
+  nodesChanged: {
+    id: string;
+    label: string;
+    kind?: string;
+    what: ('settings' | 'label' | 'position')[];
+  }[];
   edgesOnlyMine: number;
   edgesOnlyTheirs: number;
   interfaceChanged: boolean;
@@ -80,16 +86,22 @@ function drawing(saved: Workflow, kind: 'buses' | 'swimlanes'): string {
   );
 }
 
-export function compareWorkflows(mine: Workflow, theirs: Workflow): WorkflowComparison {
+/** @param termFor - What a node is called, as `fd.words.termFor` */
+export function compareWorkflows(
+  mine: Workflow,
+  theirs: Workflow,
+  termFor?: (node: WorkflowNode) => string
+): WorkflowComparison {
+  const named = (n: WorkflowNode) => ({
+    id: n.id,
+    label: nodeLabel(n),
+    ...(termFor && { kind: termFor(n) })
+  });
   const myNodes = new Map((mine.nodes ?? []).map((n) => [n.id, n]));
   const theirNodes = new Map((theirs.nodes ?? []).map((n) => [n.id, n]));
 
-  const nodesOnlyMine = [...myNodes.values()]
-    .filter((n) => !theirNodes.has(n.id))
-    .map((n) => ({ id: n.id, label: nodeLabel(n) }));
-  const nodesOnlyTheirs = [...theirNodes.values()]
-    .filter((n) => !myNodes.has(n.id))
-    .map((n) => ({ id: n.id, label: nodeLabel(n) }));
+  const nodesOnlyMine = [...myNodes.values()].filter((n) => !theirNodes.has(n.id)).map(named);
+  const nodesOnlyTheirs = [...theirNodes.values()].filter((n) => !myNodes.has(n.id)).map(named);
 
   const nodesChanged: WorkflowComparison['nodesChanged'] = [];
   for (const [id, a] of myNodes) {
@@ -104,7 +116,7 @@ export function compareWorkflows(mine: Workflow, theirs: Workflow): WorkflowComp
     ) {
       what.push('position');
     }
-    if (what.length > 0) nodesChanged.push({ id, label: nodeLabel(a), what });
+    if (what.length > 0) nodesChanged.push({ ...named(a), what });
   }
 
   const edgesOnlyMine = countOnlyIn(mine.edges ?? [], theirs.edges ?? []);

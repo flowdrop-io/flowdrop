@@ -989,7 +989,7 @@ describe('attachWebMCP — batch summary and remembered edits', () => {
     });
     await tick();
     expect(dialog()?.textContent).toContain(
-      '4 changes — adds 2 nodes, connects 1 edge, sets 1 config key.'
+      '4 changes — adds 2 steps, connects 1 wire, sets 1 config key.'
     );
     expect(dialog()?.textContent).toContain('Add node text_input');
     click('flowdrop-webmcp-approve');
