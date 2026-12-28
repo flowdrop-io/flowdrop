@@ -127,7 +127,14 @@
   import type { EditorPlaygroundConfig } from '../types/playground.js';
   import type { EditorMode } from '../stores/editorModeStore.svelte.js';
   import type { EditorLock } from '../types/lock.js';
-  import { defaultMessages, mergeMessages, setMessages, m } from '$lib/messages/index.js';
+  import {
+    defaultMessages,
+    getMessages,
+    hasMessages,
+    mergeMessages,
+    setMessages,
+    m
+  } from '$lib/messages/index.js';
   import type { MessagesOverride } from '$lib/messages/index.js';
 
   /**
@@ -569,11 +576,16 @@
   // propagates into every child without a subscription. Accepts either a
   // value or a callback — normalize here so the rest of the component sees
   // the merged tree directly.
+  // Without texts of its own it takes those it stands under: the canvas of a playground's
+  // pipeline speaks as the playground does.
+  const outerMessages = hasMessages() ? getMessages() : null;
   let mergedMessages = $derived(
-    mergeMessages(
-      defaultMessages,
-      typeof messagesOverride === 'function' ? messagesOverride() : messagesOverride
-    )
+    messagesOverride === undefined && outerMessages
+      ? outerMessages()
+      : mergeMessages(
+          defaultMessages,
+          typeof messagesOverride === 'function' ? messagesOverride() : messagesOverride
+        )
   );
   // setContext must run during component init (synchronously, not in $effect)
   // — Svelte enforces that. The context value is a getter that closes over
@@ -581,7 +593,10 @@
   setMessages(() => mergedMessages);
   // Code outside the component tree (the impact dialog) reads the same tree from the instance.
   const words = getNodeWords(fd, () => mergedMessages);
-  const releaseMessages = fd.provideMessages(() => mergedMessages);
+  const releaseMessages = fd.provideMessages(
+    () => mergedMessages,
+    untrack(() => messagesOverride) === undefined ? 'fallback' : 'editor'
+  );
   // Do not leave the instance holding a getter into this destroyed component.
   onDestroy(releaseMessages);
 

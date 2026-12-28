@@ -1367,6 +1367,8 @@ export function summarizeCommands(
   let deletes = 0;
   let connects = 0;
   let disconnects = 0;
+  // How many wires a node has, a command does not say.
+  let disconnectsAll = false;
   let configs = 0;
   let other = 0;
   for (const c of commands) {
@@ -1380,8 +1382,10 @@ export function summarizeCommands(
       case 'connect':
         connects++;
         break;
-      case 'disconnect_ports':
       case 'disconnect_node':
+        disconnectsAll = true;
+        break;
+      case 'disconnect_ports':
         disconnects++;
         break;
       case 'set_config':
@@ -1395,7 +1399,8 @@ export function summarizeCommands(
   if (adds) parts.push(m.summaryAdds({ count: adds, what: what.adds }));
   if (deletes) parts.push(m.summaryDeletes({ count: deletes, what: what.deletes }));
   if (connects) parts.push(m.summaryConnects({ count: connects }));
-  if (disconnects) parts.push(m.summaryDisconnects({ count: disconnects }));
+  if (disconnectsAll) parts.push(m.summaryDisconnectsAll);
+  else if (disconnects) parts.push(m.summaryDisconnects({ count: disconnects }));
   if (configs) parts.push(m.summaryConfigs({ count: configs }));
   if (other) parts.push(m.summaryOther({ count: other }));
   return m.batchSummary({ count: commands.length, parts: parts.join(', ') });

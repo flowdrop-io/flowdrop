@@ -23,7 +23,7 @@ export type MessagesOption = MessagesOverride | (() => MessagesOverride);
 export function provideMountMessages(
   instance: Pick<FlowDropInstance, 'provideMessages'>,
   option: MessagesOption | undefined,
-  surface: 'editor' | 'playground' = 'editor'
+  surface: 'editor' | 'fallback' = 'editor'
 ): { context: Map<unknown, unknown> | undefined; release: () => void } {
   if (!option) return { context: undefined, release: () => {} };
   const merged = $derived(

@@ -111,7 +111,7 @@ describe('approvalText', () => {
     ] as Command[]);
     expect(lines).toEqual([
       'Swap "Fetch" for a "Sticky note"',
-      'Add note "Sticky note"',
+      'Add note "Sticky note" (memo.3)',
       'Delete note "Fetch"'
     ]);
     expect(summary).toContain('deletes 1 note');
@@ -171,6 +171,52 @@ describe('approvalText', () => {
     ).toBe('Add step "HTTP Request" to lane "A\\" at (0, 0)\\nDelete \\"B"');
     const unknown = { type: 'add_node', nodeTypeId: 'x(' } as Command;
     expect(text([unknown, unknown]).lines[1]).toBe('Add step "x("');
+  });
+
+  it('adds the id where the batch itself gives a name twice', () => {
+    expect(
+      text([
+        { type: 'rename_node', nodeId: 'http.1', label: 'Remember' },
+        { type: 'delete_node', nodeId: 'memo.1' }
+      ] as Command[]).lines
+    ).toEqual(['Rename "Fetch" to "Remember"', 'Delete note "Remember" (memo.1)']);
+  });
+
+  it('gives a copy the kind of what it copies', () => {
+    const { lines, summary } = text([
+      { type: 'duplicate_node', nodeId: 'memo.1' },
+      { type: 'delete_node', nodeId: 'memo.1' },
+      { type: 'delete_node', nodeId: 'memo.2' }
+    ] as Command[]);
+    expect(lines[2]).toBe('Delete note "Remember" (memo.2)');
+    expect(summary).toContain('deletes 2 notes');
+  });
+
+  it('gives no number where a step loses all its wires', () => {
+    const { summary } = text([
+      { type: 'disconnect_node', nodeId: 'http.1' },
+      { type: 'delete_node', nodeId: 'memo.1' }
+    ] as Command[]);
+    expect(summary).toContain('removes wires');
+  });
+
+  it('makes up no id after an undo', () => {
+    const add = { type: 'add_node', nodeTypeId: 'http' } as Command;
+    expect(text([{ type: 'undo' } as Command, add, add]).lines.slice(1)).toEqual([
+      'Add step "HTTP Request"',
+      'Add step "HTTP Request"'
+    ]);
+  });
+
+  it('says which type where two have one name, and quotes a strange key', () => {
+    const nodeTypes = [type('a.mail', 'Mail'), type('b.post', 'Mail')];
+    const command = { type: 'add_node', nodeTypeId: 'b.post' } as Command;
+    expect(
+      approvalText([command], { workflow, nodeTypes, messages: defaultMessages }).lines
+    ).toEqual(['Add step "Mail" (b.post)']);
+    expect(
+      line({ type: 'set_config', nodeId: 'http.1', key: 'a = 1; b', value: '2' } as Command)
+    ).toBe('Set "Fetch"."a = 1; b" = 2');
   });
 
   it('says the host’s terms, and leaves the commands as they were', () => {

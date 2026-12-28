@@ -269,10 +269,10 @@ export interface FlowDropInstance {
   setMessages(get: () => Messages): void;
   /**
    * Provide the texts of a mounted surface to `messages()`. The last editor
-   * counts; a playground's only while no editor provides any. Returns the
-   * function that takes them back.
+   * counts; a `fallback` (a playground, an editor without texts of its own)
+   * only while no editor provides any. Returns the function that takes them back.
    */
-  provideMessages(get: () => Messages, surface?: 'editor' | 'playground'): () => void;
+  provideMessages(get: () => Messages, surface?: 'editor' | 'fallback'): () => void;
   /**
    * Run `fn` when this instance is destroyed. Returns an unsubscribe; calling
    * it before `destroy()` means `fn` never runs. Adapters that bind to an

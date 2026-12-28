@@ -15,16 +15,48 @@
 
 import { getContext, hasContext, setContext } from 'svelte';
 import { defaultMessages } from './defaults.js';
-import { mergeMessages } from './merge.js';
 import type { Messages } from './types.js';
 
 const KEY = Symbol('flowdrop.messages');
 
 const defaultGetter: () => Messages = () => defaultMessages;
 
+type Tree = Record<string, unknown>;
+const isBranch = (value: unknown): value is Tree => typeof value === 'object' && value !== null;
+
+/** Whether `tree` has every text there is. */
+function isWhole(tree: Tree, base: Tree): boolean {
+  return Object.keys(base).every((key) => {
+    const own = tree[key];
+    if (own === undefined || own === null) return false;
+    const wanted = base[key];
+    return !isBranch(wanted) || !isBranch(own) || isWhole(own, wanted);
+  });
+}
+
+/** `tree` with what it lacks from `base`. It reads `tree` each time: a host may change it in place. */
+function filled(tree: Tree, base: Tree): Tree {
+  const out: Tree = {};
+  const branches = new WeakMap<Tree, Tree>();
+  for (const key of new Set([...Object.keys(base), ...Object.keys(tree)])) {
+    Object.defineProperty(out, key, {
+      enumerable: true,
+      get() {
+        const own = tree[key] ?? base[key];
+        const wanted = base[key];
+        if (own === wanted || !isBranch(own) || !isBranch(wanted)) return own;
+        let branch = branches.get(own);
+        if (!branch) branches.set(own, (branch = filled(own, wanted)));
+        return branch;
+      }
+    });
+  }
+  return out;
+}
+
 /**
  * A host's own whole tree can be from an older version, without the texts that
- * came since. Those are then the English ones. One merge per tree.
+ * came since. Those are then the English ones. Looked at once per tree.
  */
 const completed = new WeakMap<Messages, Messages>();
 
@@ -34,9 +66,9 @@ function complete(getter: () => Messages): () => Messages {
     if (tree === defaultMessages) return tree;
     let whole = completed.get(tree);
     if (!whole) {
-      whole = mergeMessages(defaultMessages, tree);
+      const [own, base] = [tree as unknown as Tree, defaultMessages as unknown as Tree];
+      whole = isWhole(own, base) ? tree : (filled(own, base) as unknown as Messages);
       completed.set(tree, whole);
-      completed.set(whole, whole);
     }
     return whole;
   };

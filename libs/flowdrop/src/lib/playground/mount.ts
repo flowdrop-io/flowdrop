@@ -472,7 +472,7 @@ export async function mountPlayground(
   });
 
   const { fd, isDefault } = acquirePlaygroundInstance(instanceId);
-  const texts = provideMountMessages(fd, messages, 'playground');
+  const texts = provideMountMessages(fd, messages, 'fallback');
 
   let targetContainer = container;
 
@@ -619,7 +619,7 @@ export async function mountPlaygroundStudio(
   });
 
   const { fd, isDefault } = acquirePlaygroundInstance(instanceId);
-  const texts = provideMountMessages(fd, messages, 'playground');
+  const texts = provideMountMessages(fd, messages, 'fallback');
 
   sizeContainer(container, height, width);
 
@@ -764,7 +764,7 @@ export async function mountPlaygroundApp(
   });
 
   const { fd, isDefault } = acquirePlaygroundInstance(instanceId);
-  const texts = provideMountMessages(fd, messages, 'playground');
+  const texts = provideMountMessages(fd, messages, 'fallback');
 
   sizeContainer(container, height, width);
 

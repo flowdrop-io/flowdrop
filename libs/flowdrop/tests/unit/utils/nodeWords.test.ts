@@ -56,7 +56,7 @@ it('two surfaces on one instance: the editor’s texts count, and come back', ()
   const say = (one: string) => () =>
     mergeMessages(defaultMessages, { terms: { step: { one, many: `${one}s` } } });
   const editor = fd.provideMessages(say('stage'));
-  const playground = fd.provideMessages(say('task'), 'playground');
+  const playground = fd.provideMessages(say('task'), 'fallback');
   expect(fd.words.count([step, step])).toBe('2 stages');
   playground();
   expect(fd.words.count([step, step])).toBe('2 stages');

@@ -3,13 +3,19 @@
  * terms, in the components and in code outside the component tree.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, tick } from 'svelte';
+import { flushSync, mount, tick, unmount } from 'svelte';
+import App from '$lib/components/App.svelte';
 import { mountFlowDropApp, mountWorkflowEditor } from '$lib/svelte-app.js';
 import type { MountedFlowDropApp } from '$lib/svelte-app.js';
 import { mountPlayground } from '$lib/playground/mount.js';
 import { DEFAULT_PORT_CONFIG } from '$lib/config/defaultPortConfig.js';
 import { createFlowDropInstance } from '$lib/stores/instanceContainer.svelte.js';
-import { defaultMessages, provideMountMessages } from '$lib/messages/index.js';
+import {
+  defaultMessages,
+  mergeMessages,
+  messagesContext,
+  provideMountMessages
+} from '$lib/messages/index.js';
 import type { MessagesOverride } from '$lib/messages/index.js';
 import type { Workflow } from '$lib/types/index.js';
 
@@ -117,5 +123,25 @@ describe('the mount option `messages`', () => {
     expect(read().common.save).toBe('Sichern');
     texts.release();
     expect(read()).toBe(defaultMessages);
+  });
+
+  it('an editor without texts takes those it stands under, and leaves the instance’s', () => {
+    const instance = createFlowDropInstance({ id: 'mount-inner' });
+    instance.provideMessages(() => mergeMessages(defaultMessages, { common: { save: 'Sichern' } }));
+    const outer = mergeMessages(defaultMessages, {
+      terms: { step: { one: 'stage', many: 'stages' } }
+    });
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    const app = mount(App, {
+      target,
+      context: messagesContext(() => outer),
+      props: { instance, workflow } as never
+    });
+    flushSync();
+    expect(target.querySelector('.fd-zoom-status__count')?.textContent).toContain('0 stages');
+    expect(instance.messages().common.save).toBe('Sichern');
+    void unmount(app);
+    expect(instance.messages().common.save).toBe('Sichern');
   });
 });

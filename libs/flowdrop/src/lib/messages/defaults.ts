@@ -1824,6 +1824,8 @@ const messagesFrom = (
       `connects ${count} ${count === 1 ? wire : wires}`,
     summaryDisconnects: ({ count }: { count: number }) =>
       `removes ${count} ${count === 1 ? wire : wires}`,
+    // Every wire of a step goes: how many is not counted.
+    summaryDisconnectsAll: `removes ${wires}`,
     summaryConfigs: ({ count }: { count: number }) =>
       `sets ${count} config ${count === 1 ? 'key' : 'keys'}`,
     summaryOther: ({ count }: { count: number }) =>

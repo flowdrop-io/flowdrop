@@ -75,17 +75,22 @@ function walk(commands: readonly Command[], context: ApprovalLinesContext) {
   for (const node of present) {
     know(node, nodeCanvasLabel(node), nodeKindOf(withTypeNow(node, types), context.registry));
   }
-  /** The node a type gives, under the id the executor will give it. */
-  const added = (type: NodeMetadata, label: string, same = false): WorkflowNode =>
-    know(
-      {
-        id: generateNodeId(type.node_type_id, present ?? []),
-        data: { label, config: {}, metadata: type }
-      } as unknown as WorkflowNode,
+  /** The node a type gives, under the id the executor will give it; without one after an undo. */
+  const added = (
+    type: NodeMetadata,
+    label: string,
+    kind?: NodeKind,
+    same = false
+  ): WorkflowNode => {
+    const data = { label, config: {}, metadata: type };
+    const id = present ? generateNodeId(type.node_type_id, present) : '';
+    return know(
+      { id, data } as unknown as WorkflowNode,
       label,
-      nodeKindOf({ data: { label, config: {}, metadata: type } }, context.registry),
+      kind ?? nodeKindOf({ data }, context.registry),
       same
     );
+  };
 
   const steps = commands.map((command) => {
     const before = present;
@@ -107,7 +112,11 @@ function walk(commands: readonly Command[], context: ApprovalLinesContext) {
       case 'duplicate_node': {
         const of = node(command.nodeId);
         const type = of?.data?.metadata;
-        if (of && type) present = before && [...before, added(type, knownOf.get(of)!.label)];
+        if (of && type)
+          present = before && [
+            ...before,
+            added(type, knownOf.get(of)!.label, knownOf.get(of)!.kind)
+          ];
         break;
       }
       case 'swap_node': {
@@ -115,7 +124,7 @@ function walk(commands: readonly Command[], context: ApprovalLinesContext) {
         const type = types.get(command.newTypeId);
         if (!old || !type) break;
         // Still the step the person knows, under its new id.
-        const swapped = added(type, knownOf.get(old)!.label, true);
+        const swapped = added(type, knownOf.get(old)!.label, undefined, true);
         present = before && before.map((is) => (is === old ? swapped : is));
         break;
       }
@@ -157,11 +166,37 @@ export function approvalText(
 
   const uses = new Map<string, number>();
   for (const { label } of all) uses.set(label, (uses.get(label) ?? 0) + 1);
+  // Names the commands give count too: after "Rename "Fetch" to "Send"", which one is "Send"?
+  for (const { command, find } of steps) {
+    let given: unknown;
+    if (command.type === 'rename_node') given = command.label;
+    else if (command.type === 'swap_node') given = types.get(command.newTypeId)?.name;
+    else if (command.type === 'set_config' && command.key === 'instanceTitle')
+      given = command.value;
+    else continue;
+    const label = String(given);
+    if (find(command.nodeId)?.label !== label) uses.set(label, (uses.get(label) ?? 0) + 1);
+  }
+  const offered = new Map<string, number>();
+  for (const { name } of context.nodeTypes) offered.set(name, (offered.get(name) ?? 0) + 1);
+  /** The name of a type, with its id where another type has the same name. */
+  const typeName = (type: NodeMetadata): string =>
+    JSON.stringify(type.name) + (offered.get(type.name)! > 1 ? ` (${type.node_type_id})` : '');
+  /** What an agent wrote, quoted unless it is plain words. */
+  const plain = (text: string): string => (/^[\w .-]*$/.test(text) ? text : JSON.stringify(text));
+
   // The id too where the name alone does not say which one it is. Quoted as JSON, so a name
   // cannot pass for more of the line.
   const nameOf = (node: Known): string => {
     const quoted = JSON.stringify(node.label);
-    return node.label !== node.id && uses.get(node.label)! > 1 ? `${quoted} (${node.id})` : quoted;
+    return node.id && node.label !== node.id && uses.get(node.label)! > 1
+      ? `${quoted} (${node.id})`
+      : quoted;
+  };
+  /** An id says the type already. */
+  const addedName = (node: Known, typeId: string): string => {
+    const name = nameOf(node);
+    return name === JSON.stringify(node.label) ? typeName(types.get(typeId)!) : name;
   };
   const term = (node: Known | undefined): string => terms[node?.kind ?? 'step'].one;
 
@@ -195,7 +230,7 @@ export function approvalText(
       case 'add_node':
         return texts.lineAdd({
           kind: term(adds),
-          name: adds ? nameOf(adds) : JSON.stringify(command.nodeTypeId),
+          name: adds ? addedName(adds, command.nodeTypeId) : JSON.stringify(command.nodeTypeId),
           lane: command.lane === undefined ? undefined : JSON.stringify(command.lane),
           position: command.position
         });
@@ -208,8 +243,12 @@ export function approvalText(
         const named = inNames(command) as typeof command;
         return describeCommand({
           ...named,
-          newTypeId: type ? JSON.stringify(type.name) : command.newTypeId
+          newTypeId: type ? typeName(type) : command.newTypeId
         });
+      }
+      case 'set_config': {
+        const named = inNames(command) as typeof command;
+        return describeCommand({ ...named, key: plain(command.key) });
       }
       case 'list_nodes':
         return texts.lineList({ what: terms.step.many });
@@ -219,9 +258,11 @@ export function approvalText(
         return texts.lineListTypes;
       case 'set_lanes': {
         const named = inNames(command) as typeof command;
-        const lanes = named.lanes.map((lane) =>
-          lane.nodes.length ? lane : { ...lane, nodes: [texts.lineEmptyLane] }
-        );
+        const lanes = named.lanes.map((lane) => ({
+          ...lane,
+          name: plain(lane.name),
+          nodes: lane.nodes.length ? lane.nodes : [texts.lineEmptyLane]
+        }));
         return describeCommand({ ...named, lanes });
       }
       default:

@@ -269,7 +269,7 @@
   // available during component initialisation, not inside event handlers.
   const getMsgs = getMessages();
   // Code outside the component tree (saving, approval) reads the same texts from the instance.
-  if (hasMessages()) onDestroy(fd.provideMessages(getMsgs));
+  if (hasMessages()) onDestroy(fd.provideMessages(getMsgs, 'fallback'));
   const words = getNodeWords(fd, getMsgs);
 
   // Batteries-included: register the built-in heavy form editors (markdown /
@@ -1751,6 +1751,11 @@
     const ids = flowNodes.filter((n) => n.selected).map((n) => n.id);
     return ids.length > 1 ? ids : [];
   });
+  const tidyMembers = $derived.by(() => {
+    if (tidyGroup.length === 0) return [];
+    const ids = new Set(tidyGroup);
+    return flowNodes.filter((node) => ids.has(node.id));
+  });
 
   /**
    * Tidy the whole graph, or these nodes only (`layout beautify`): one undo step, or "already
@@ -2845,7 +2850,7 @@
               onfit={() => canvasControllerRef?.canvasFitView()}
               ontidy={canvasEditable ? () => tidyLayout() : undefined}
               tidyCount={tidyGroup.length}
-              tidyWhat={words.count(flowNodes.filter((n) => tidyGroup.includes(n.id)))}
+              tidyWhat={words.count(tidyMembers)}
               onautolayout={canvasEditable ? autoLayout : undefined}
               {busesShown}
               onbuses={hasBuses ? () => (busesShown = !busesShown) : undefined}
