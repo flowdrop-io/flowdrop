@@ -52,13 +52,10 @@ export function createNodeWords(from: {
 
   const kindOf = (node: SomeNode): NodeKind => {
     const saved = node.data?.metadata;
-    const executable = saved && typeNow(saved.node_type_id)?.executable;
-    return nodeKindOf(
-      executable === undefined || executable === saved.executable
-        ? node
-        : { data: { ...node.data, metadata: { ...saved, executable } } },
-      from.registry
-    );
+    return nodeKindOf(node, {
+      registry: from.registry,
+      type: saved && typeNow(saved.node_type_id)
+    });
   };
 
   const termFor = (node: SomeNode) => (from.messages().terms ?? defaultTerms)[kindOf(node)].one;

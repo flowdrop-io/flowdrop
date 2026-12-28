@@ -59,6 +59,7 @@ type Find = (id: string) => Known | undefined;
  * ids mean at that point: an id that one command frees, a later one can take.
  */
 function walk(commands: readonly Command[], context: ApprovalLinesContext) {
+  const { registry } = context;
   const types = buildTypeMap([...context.nodeTypes]);
   const all: Known[] = [];
   const knownOf = new Map<WorkflowNode, Known>();
@@ -73,7 +74,11 @@ function walk(commands: readonly Command[], context: ApprovalLinesContext) {
   /** The nodes at this point, or null once an undo has made that unknown. */
   let present: WorkflowNode[] | null = [...(context.workflow?.nodes ?? [])];
   for (const node of present) {
-    know(node, nodeCanvasLabel(node), nodeKindOf(withTypeNow(node, types), context.registry));
+    know(
+      node,
+      nodeCanvasLabel(node),
+      nodeKindOf(node, { registry, type: types.get(node.data?.metadata?.node_type_id) })
+    );
   }
   /** The node a type gives, under the id the executor will give it; without one after an undo. */
   const added = (
@@ -87,7 +92,7 @@ function walk(commands: readonly Command[], context: ApprovalLinesContext) {
     return know(
       { id, data } as unknown as WorkflowNode,
       label,
-      kind ?? nodeKindOf({ data }, context.registry),
+      kind ?? nodeKindOf({ data }, { registry }),
       same
     );
   };
@@ -144,15 +149,6 @@ function walk(commands: readonly Command[], context: ApprovalLinesContext) {
     return { command, find, adds };
   });
   return { steps, all, types };
-}
-
-/** `executable` comes from the type list: it is newer than the copy saved with a node. */
-function withTypeNow(node: WorkflowNode, types: Map<string, NodeMetadata>): WorkflowNode {
-  const saved = node.data?.metadata;
-  const executable = saved && types.get(saved.node_type_id)?.executable;
-  return executable === undefined
-    ? node
-    : { ...node, data: { ...node.data, metadata: { ...saved, executable } } };
 }
 
 /** What `commands` do, in the words of the editor. */

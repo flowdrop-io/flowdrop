@@ -157,3 +157,16 @@ describe('the placeholder', () => {
     expect(isPlaceholder(target)).toBe(true);
   });
 });
+
+it('says when a collection is refused, and still adds the others', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  registerIcons([
+    { prefix: 'broken-set', icons: { good: { body: '<path/>' }, bad: {} as never } },
+    { icons: { lost: { body: '<path/>' } } } as never,
+    { prefix: 'whole-set', icons: { fine: { body: '<path/>' } } }
+  ]);
+  expect(warn).toHaveBeenCalledTimes(2);
+  expect(warn.mock.calls[0].join(' ')).toContain('broken-set');
+  expect(show({ icon: 'whole-set:fine' }).querySelector('svg path')).not.toBeNull();
+  warn.mockRestore();
+});

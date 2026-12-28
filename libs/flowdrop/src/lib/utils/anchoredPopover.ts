@@ -75,7 +75,11 @@ export function anchoredPopover(options: AnchoredPopoverOptions): Attachment<HTM
         width: seen.width / zoom
       };
       if (options.matchWidth) el.style.width = `${rect.width}px`;
-      // Measure at its own height, up to the limit its CSS sets.
+      // Measure at its own height, up to the limit its CSS sets. That takes back how far the
+      // popup, or a list in it, was scrolled: put it back after.
+      const scrolled = [el, ...el.querySelectorAll('*')].flatMap((part) =>
+        part.scrollTop > 0 ? [[part, part.scrollTop] as const] : []
+      );
       el.style.maxHeight = '';
       const style = getComputedStyle(el);
       const cssMax = parseFloat(style.maxHeight);
@@ -89,6 +93,7 @@ export function anchoredPopover(options: AnchoredPopoverOptions): Attachment<HTM
       el.style.top = box.top === undefined ? 'auto' : `${box.top}px`;
       el.style.bottom = box.bottom === undefined ? 'auto' : `${box.bottom}px`;
       el.style.maxHeight = `${Number.isNaN(cssMax) ? box.maxHeight : Math.min(cssMax, box.maxHeight)}px`;
+      for (const [part, top] of scrolled) part.scrollTop = top;
     };
     place();
 

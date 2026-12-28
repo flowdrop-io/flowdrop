@@ -177,4 +177,14 @@ describe('configEdit.hidePanel', () => {
     expect(panelId()).toBeNull();
     expect(ask).toHaveBeenCalledTimes(1);
   });
+
+  it('warns about a promise, and does not wait for it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await mountApp({
+      eventHandlers: { onBeforeConfigOpen: (async () => false) as unknown as () => boolean }
+    });
+    expect(await open('text_input.1')).toBe(true);
+    expect(panelId()).not.toBeNull();
+    expect(warn.mock.calls.flat().join(' ')).toContain('onBeforeConfigOpen returned a promise');
+  });
 });

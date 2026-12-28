@@ -26,7 +26,7 @@
   import { resolveComponentName } from '../utils/nodeTypes.js';
   import { nodeKind } from '../utils/nodeKind.js';
   import { provideNodeGear } from '../utils/nodeGear.js';
-  import { hidesPanel } from '../utils/nodeOffer.js';
+  import { currentType, hidesPanel } from '../utils/nodeOffer.js';
   import { m } from '../messages/index.js';
   import { getInstance } from '../stores/getInstance.svelte.js';
 
@@ -102,7 +102,12 @@
    * dimmed (by `--fd-node-dim-opacity`, 1 unless a theme sets it); hover and
    * selection bring it back. What cannot run is never dimmed for not running.
    */
-  let canRun = $derived(nodeKind(data.metadata, resolvedComponentName) === 'step');
+  let canRun = $derived(
+    nodeKind(data.metadata, {
+      look: resolvedComponentName,
+      type: currentType(data.metadata, fd.nodeTypes.current)
+    }) === 'step'
+  );
   let dimmed = $derived(
     fd.editedNodes.visible &&
       Object.keys(fd.playground.nodeStatuses).length > 0 &&

@@ -111,7 +111,7 @@
     initializeTheme
   } from '../stores/settingsStore.svelte.js';
   import { logger } from '../utils/logger.js';
-  import { hidesPanel } from '../utils/nodeOffer.js';
+  import { currentType, hidesPanel } from '../utils/nodeOffer.js';
   import { runExternalEdit } from '../utils/externalEdit.svelte.js';
   import { provideUIActionTarget } from '../commands/uiActionTarget.js';
   import { themeScope } from '../utils/themeScope.svelte.js';
@@ -1139,6 +1139,8 @@
     endpointConfig = config;
   }
 
+  let warnedOfPromise = false;
+
   /** Whether the host lets this node's config panel open (`onBeforeConfigOpen`, `configEdit.hidePanel`). */
   function mayOpenConfig(nodeId: string): boolean {
     const node = fd.workflow.current?.nodes.find((n) => n.id === nodeId);
@@ -1148,6 +1150,17 @@
       answer = onBeforeConfigOpen?.(node);
     } catch (err) {
       logger.error('onBeforeConfigOpen hook error:', err);
+    }
+    // The panel opens at once, so there is no waiting for an answer that comes later.
+    if (
+      !warnedOfPromise &&
+      typeof (answer as unknown as PromiseLike<unknown> | undefined)?.then === 'function'
+    ) {
+      warnedOfPromise = true;
+      // eslint-disable-next-line no-console -- a mistake of the host, which the logger would keep quiet
+      console.warn(
+        '[FlowDrop] onBeforeConfigOpen returned a promise, which is not waited for: the panel opens. Return false itself, not from an async function.'
+      );
     }
     return answer !== false && !hidesPanel(node, fd.nodeTypes.current);
   }
@@ -1912,10 +1925,7 @@
         ],
         configTitle: undefined as string | undefined,
         // The type list is newer than the copy saved with the node.
-        marker: (
-          nodes.find((t) => t.node_type_id === node.data.metadata?.node_type_id) ??
-          node.data.metadata
-        )?.marker
+        marker: currentType(node.data.metadata, nodes)?.marker
       };
     }
     return null;

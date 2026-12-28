@@ -2,7 +2,7 @@
  * Svelte context plumbing for the messages system.
  *
  * The context value is a **getter** `() => Messages`, not a snapshot. Storing
- * a getter lets the consumer's i18n library drive reactivity transparently:
+ * a getter lets the consumer's i18n library drive reactivity, if it reads Svelte state:
  * they pass `messages={() => somethingReactive()}` to `<FlowDrop>`, the root
  * `$derived`s the merged tree, and `m()` re-reads it on every access. No
  * subscription, no store, no flowdrop-owned reactive primitive.

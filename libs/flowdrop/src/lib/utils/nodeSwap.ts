@@ -1005,7 +1005,8 @@ export function validateSwapResult(
   result: SwapResult,
   messages: Messages = defaultMessages
 ): WorkflowValidationResult {
-  const texts = messages.swap;
+  // Also for `results.map(validateSwapResult)`, which hands over an index.
+  const texts = messages?.swap ?? defaultMessages.swap;
   const nodeIds = new Set<string>();
   for (const node of result.updatedNodes) {
     if (nodeIds.has(node.id)) {

@@ -120,7 +120,9 @@ export interface FlowDropMountOptions {
    * The texts of the editor, as a partial tree or a getter for one. What is left
    * out stays English. `terms` renames a step, a note, a wire. A plain object also
    * works from JSON (`drupalSettings`); a text that takes parameters is a function
-   * and needs script. See `defaultMessages` for the whole tree.
+   * and needs script. A getter
+   * is read again when Svelte state it reads (`$state`) changes; in plain script, mount again for another language. See
+   * `defaultMessages` for the whole tree.
    */
   messages?: MessagesOption;
   /**

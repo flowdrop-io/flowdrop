@@ -178,7 +178,7 @@ await mountFlowDropApp(container, {
 
 The data, the API, the console and the tools of agents say `node` and `edge` as before.
 
-Wire the callback to your i18n library (paraglide-js, sveltekit-i18n, etc.) — locale changes propagate automatically. See the [i18n & Custom Messages guide](https://flowdrop.mintlify.app/guides/i18n) for the full shape and a paraglide-js worked example.
+Wire the callback to your i18n library (paraglide-js, sveltekit-i18n, etc.). When it reads the locale from Svelte state (`$state`, a store read with `fromStore`), a change shows at once. A plain variable is not tracked, so a host without Svelte mounts the editor again for another language. See the [i18n & Custom Messages guide](https://flowdrop.mintlify.app/guides/i18n) for the full shape and a paraglide-js worked example.
 
 ## Sub-Module Exports
 

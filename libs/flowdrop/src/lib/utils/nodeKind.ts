@@ -14,49 +14,68 @@ export type NodeKind = 'step' | 'note' | 'caption' | 'item';
 /** How many of each kind; a kind that is absent counts as none. */
 export type NodeKindCounts = Partial<Record<NodeKind, number>>;
 
+// Options are objects, so that `nodes.map(nodeKindOf)` does not take an index for one.
+export interface NodeKindOptions {
+  /** The type as the backend lists it now: newer than the copy saved with a node, so its `executable` counts. */
+  type?: NodeMetadata;
+}
+
 /**
- * The kind of a node type drawn as `visualType`. The type's own `executable`
+ * The kind of a node type drawn as `look`. The type's own `executable`
  * decides whether it is a step; without it, a note and a caption are not and
  * everything else is.
  *
  * @param metadata - The node type, if known
- * @param visualType - The look it is drawn with; default: the type's first look
  */
 export function nodeKind(
   metadata: NodeMetadata | null | undefined,
-  visualType: string = metadata ? getPrimaryNodeType(metadata) : ''
+  options: NodeKindOptions & {
+    /** The look it is drawn with. Default: the type's first look. */
+    look?: string;
+  } = {}
 ): NodeKind {
-  if (metadata?.executable === true) return 'step';
-  if (visualType === 'note' || visualType === 'caption') return visualType;
-  return metadata?.executable === false ? 'item' : 'step';
+  const look = options.look ?? (metadata ? getPrimaryNodeType(metadata) : '');
+  const executable = options.type?.executable ?? metadata?.executable;
+  if (executable === true) return 'step';
+  if (look === 'note' || look === 'caption') return look;
+  return executable === false ? 'item' : 'step';
+}
+
+interface RegistryOption {
+  /**
+   * The instance's node component registry (e.g. `fd.nodes`). With it the look is
+   * the one on the canvas; without it, the configured one is trusted.
+   */
+  registry?: NodeComponentRegistry;
 }
 
 /**
  * The kind of a node in a workflow.
  *
  * @param node - The node
- * @param registry - The instance's node component registry (e.g. `fd.nodes`). With
- *   it the look is the one on the canvas; without it, the configured one is trusted.
  */
 export function nodeKindOf(
   node: Pick<WorkflowNode, 'data'>,
-  registry?: NodeComponentRegistry
+  { registry, type }: NodeKindOptions & RegistryOption = {}
 ): NodeKind {
   const metadata = node.data?.metadata;
   const configured = node.data?.config?.nodeType;
   const look = typeof configured === 'string' && configured ? configured : undefined;
-  if (!metadata) return nodeKind(undefined, look);
-  return nodeKind(metadata, registry ? resolveComponentName(registry, metadata, look) : look);
+  if (!metadata) return nodeKind(undefined, { look, type });
+  return nodeKind(metadata, {
+    look: registry ? resolveComponentName(registry, metadata, look) : look,
+    type
+  });
 }
 
 /** How many nodes of each kind there are. */
 export function countNodeKinds(
   nodes: Iterable<Pick<WorkflowNode, 'data'>>,
-  registry?: NodeComponentRegistry
+  options: RegistryOption = {}
 ): NodeKindCounts {
   const counts: NodeKindCounts = {};
   for (const node of nodes) {
-    const kind = nodeKindOf(node, registry);
+    const kind = nodeKindOf(node, options);
     counts[kind] = (counts[kind] ?? 0) + 1;
   }
   return counts;

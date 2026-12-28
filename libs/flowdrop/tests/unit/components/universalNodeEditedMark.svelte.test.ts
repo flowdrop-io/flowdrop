@@ -109,3 +109,16 @@ describe('node status badge', () => {
     fd.destroy();
   });
 });
+
+it('does not dim a node whose type cannot run by now, whatever was saved with it', () => {
+  const { fd, target } = setup();
+  fd.playground.setNodeStatuses({ other: done as never }, scope);
+  fd.editedNodes.track('run-1');
+  fd.editedNodes.setVisible(true);
+  flushSync();
+  expect(target.querySelector('.universal-node--dim')).not.toBeNull();
+  fd.nodeTypes.set([{ ...metadata, executable: false }] as never);
+  flushSync();
+  expect(target.querySelector('.universal-node--dim')).toBeNull();
+  fd.destroy();
+});

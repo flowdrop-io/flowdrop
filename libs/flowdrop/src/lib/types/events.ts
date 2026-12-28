@@ -215,6 +215,8 @@ export interface FlowDropEventHandlers {
    * Return `false` to keep the panel closed, for example to open a form of your
    * own. A node the person clicked is still selected on the canvas.
    *
+   * It must answer at once: unlike `onBeforeSwap`, a promise is not waited for.
+   *
    * It is a question, so one press can ask more than once (a double-click in Test
    * mode is a click first); opening the same form twice must do no harm. It is not
    * called when an open panel closes, nor for the swap picker.

@@ -21,7 +21,7 @@ export function offeredTypes(types: NodeMetadata[] | undefined): NodeMetadata[] 
 }
 
 /** The type as the host lists it now; what a workflow saved with its node may be older. */
-function currentType(
+export function currentType(
   saved: NodeMetadata | undefined,
   types: NodeMetadata[] | undefined
 ): NodeMetadata | undefined {

@@ -136,6 +136,34 @@ test.describe('Popups in the top layer', () => {
     expect(cut.below).toBeLessThanOrEqual(1);
   });
 
+  test('a menu and a list stay scrolled when the page scrolls or the window resizes', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1300, height: 200 });
+    await page.goto('/test/select');
+    const box = page.getByTestId('clip-box');
+    const stays = async (part: Locator) => {
+      const before = await part.evaluate((el) => {
+        el.scrollTop = 30;
+        return el.scrollTop;
+      });
+      expect(before).toBeGreaterThan(0);
+      await box.evaluate((el) => (el.scrollTop += 2));
+      await page.setViewportSize({ width: 1290, height: 200 });
+      // The popup is placed again in the event; two frames are past it.
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      );
+      expect(await part.evaluate((el) => el.scrollTop)).toBe(before);
+      await page.setViewportSize({ width: 1300, height: 200 });
+    };
+    await stays(await openMenu(page, box.locator('[aria-haspopup=menu]')));
+    await page.keyboard.press('Escape');
+    await page.locator('#s-clipped').focus();
+    await page.keyboard.press('ArrowDown');
+    await stays(page.locator('.fd-combobox__list'));
+  });
+
   test('hangs at its control inside a part of the page with CSS zoom', async ({ page }) => {
     await page.goto('/test/select');
     const trigger = page.getByTestId('clip-box').locator('[aria-haspopup=menu]');

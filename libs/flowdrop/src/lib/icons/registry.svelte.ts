@@ -31,11 +31,24 @@ let registrations = 0;
  * message tags. FlowDrop's own controls keep their drawing: a check mark stays a check mark.
  * Give an icon a prefix of your own to use it anywhere.
  *
+ * A collection with a mistake in it is left out as a whole, and the browser's console says so.
+ *
  * Applies to the whole page, not to one editor, and may be called before or after mounting.
  */
 export function registerIcons(collections: IconCollection | IconCollection[]): void {
   for (const collection of Array.isArray(collections) ? collections : [collections]) {
-    addCollection(collection);
+    // What it answers does not tell: it says yes to a set it then leaves out for one bad icon.
+    const added = collection ? addCollection(collection) : false;
+    const refused = Object.keys(collection?.icons ?? {}).filter(
+      (name) => !getIcon(`${collection.prefix}:${name}`)
+    );
+    if (!added || refused.length > 0) {
+      // eslint-disable-next-line no-console -- a mistake of the host, which the logger would keep quiet
+      console.warn(
+        `[FlowDrop] registerIcons: ${refused.length} icons of the collection "${collection?.prefix ?? ''}" were not added. ` +
+          'It needs a prefix, and every icon a body: one without leaves out the whole collection.'
+      );
+    }
   }
   // Not `revision += 1`: a host may call this from an effect, which must not read it.
   revision = ++registrations;

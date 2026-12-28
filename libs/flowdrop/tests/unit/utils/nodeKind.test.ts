@@ -56,14 +56,29 @@ describe('nodeKindOf', () => {
       registrations: BUILTIN_NODE_COMPONENTS,
       defaultType: 'workflowNode'
     });
-    expect(nodeKindOf(node(both, { nodeType: 'gone' }), registry)).toBe('note');
-    expect(nodeKindOf(node(type({ type: 'simple' })), registry)).toBe('step');
+    expect(nodeKindOf(node(both, { nodeType: 'gone' }), { registry })).toBe('note');
+    expect(nodeKindOf(node(type({ type: 'simple' })), { registry })).toBe('step');
   });
 
   it('a node whose type is not known is a step, unless it is configured as a note', () => {
     expect(nodeKindOf(node(undefined))).toBe('step');
     expect(nodeKindOf(node(undefined, { nodeType: 'note' }))).toBe('note');
   });
+});
+
+it('can be handed to map', () => {
+  const notes = [type({ type: 'note' }), type({ type: 'note' })];
+  expect(notes.map(nodeKind as (t: NodeMetadata) => string)).toEqual(['note', 'note']);
+  expect(notes.map((t) => node(t)).map(nodeKindOf as (n: WorkflowNode) => string)).toEqual([
+    'note',
+    'note'
+  ]);
+});
+
+it('goes by the type as it is listed now', () => {
+  const now = type({ executable: false });
+  expect(nodeKindOf(node(type({})), { type: now })).toBe('item');
+  expect(nodeKind(type({ executable: false }), { type: type({}) })).toBe('item');
 });
 
 describe('countNodeKinds', () => {

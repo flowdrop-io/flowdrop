@@ -39,7 +39,7 @@ Fixed.
   word. Nodes in a workflow keep working. `tags` stay search keywords. (#82)
 - **A host can keep a node's config panel closed: `onBeforeConfigOpen(node)`.** Return `false` and the panel stays
   closed, whether the gear, a double-click, the keyboard, the canvas menu, a click in Test mode or an agent asked for it.
-  A node the person clicked is still selected, and the agent is told. (#57)
+  It must answer at once; a promise is not waited for. A node the person clicked is still selected, and the agent is told. (#57)
 - **`configEdit.hidePanel` for a node type that has no config panel:** its nodes have no gear and no Configure entry, and
   the panel does not open for them. (#57)
 - **A host can switch the workflow interface off: `features.workflowInterface: false`.** For a backend that has none:
@@ -49,14 +49,15 @@ Fixed.
   (#56)
 - **The icons the library uses ship with it,** so they also show where the Iconify API cannot be reached. A host can add
   its own icons with `registerIcons()` (collections in Iconify's JSON format) and switch fetching off with
-  `setIconFetching(false)`; both apply to the whole page. Fetching stays on for other icons unless switched off.
+  `setIconFetching(false)`; both apply to the whole page. A collection that Iconify refuses is named in the
+  browser's console. Fetching stays on for other icons unless switched off.
   (flowdrop_ui #3617761)
 - **A registered icon with the name of one of the library's replaces it wherever the host or backend names the icon:**
   node types, categories, message tags, the host's own navbar actions, breadcrumbs, external edit links and pipeline
   views, whichever loads first. FlowDrop's own controls keep their icons, so a check mark cannot become something else.
   (flowdrop_ui #3617761)
-- **An icon that is not available shows a placeholder,** a dashed tile with a dot, where it was blank. The browser's
-  console names the icon. (flowdrop_ui #3617761)
+- **An icon that is not available shows a placeholder,** a dashed tile with a dot, where it was blank. With
+  `setLogLevel('warn')` the browser's console names the icon. (flowdrop_ui #3617761)
 
 - **The approval dialog of an agent's changes says the names on the canvas:** `Delete step "Fetch"` instead of
   `Delete node http.1`, with the id behind it where two steps have the same name. The assistant's transcript says the same.

@@ -124,6 +124,8 @@ export interface PlaygroundMountOptions {
   /**
    * The texts of the playground, as a partial tree or a getter for one. What is
    * left out stays English. The same option as the editor's `messages`.
+   * A getter
+   * is read again when Svelte state it reads (`$state`) changes; in plain script, mount again for another language.
    */
   messages?: MessagesOption;
 
