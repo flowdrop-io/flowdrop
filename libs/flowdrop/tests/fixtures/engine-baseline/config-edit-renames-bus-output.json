@@ -1,0 +1,405 @@
+{
+  "title": "a config edit that renames a dynamic output on a bus key by key",
+  "given": {
+    "workflow": {
+      "id": "baseline",
+      "name": "Baseline",
+      "nodes": [
+        {
+          "id": "splitter.1",
+          "type": "universalNode",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Splitter",
+            "config": {},
+            "metadata": {
+              "node_type_id": "splitter",
+              "name": "Splitter",
+              "description": "",
+              "category": "ai",
+              "version": "1.0.0",
+              "inputs": [],
+              "outputs": [],
+              "configSchema": {
+                "type": "object",
+                "properties": {
+                  "dynamicOutputs": {
+                    "type": "array"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "sink.1",
+          "type": "universalNode",
+          "position": {
+            "x": 700,
+            "y": 0
+          },
+          "data": {
+            "label": "Sink",
+            "config": {},
+            "metadata": {
+              "node_type_id": "sink",
+              "name": "Sink",
+              "description": "",
+              "category": "ai",
+              "version": "1.0.0",
+              "inputs": [
+                {
+                  "id": "subject",
+                  "name": "subject",
+                  "type": "input",
+                  "dataType": "string"
+                },
+                {
+                  "id": "body",
+                  "name": "body",
+                  "type": "input",
+                  "dataType": "string"
+                },
+                {
+                  "id": "run",
+                  "name": "run",
+                  "type": "input",
+                  "dataType": "trigger"
+                }
+              ],
+              "outputs": []
+            }
+          }
+        }
+      ],
+      "edges": [],
+      "metadata": {
+        "schemaVersion": "1.0.0"
+      },
+      "playground": {
+        "chat": null
+      }
+    },
+    "nodeTypes": [
+      {
+        "node_type_id": "splitter",
+        "name": "Splitter",
+        "description": "",
+        "category": "ai",
+        "version": "1.0.0",
+        "inputs": [],
+        "outputs": [],
+        "configSchema": {
+          "type": "object",
+          "properties": {
+            "dynamicOutputs": {
+              "type": "array"
+            }
+          }
+        }
+      },
+      {
+        "node_type_id": "sink",
+        "name": "Sink",
+        "description": "",
+        "category": "ai",
+        "version": "1.0.0",
+        "inputs": [
+          {
+            "id": "subject",
+            "name": "subject",
+            "type": "input",
+            "dataType": "string"
+          },
+          {
+            "id": "body",
+            "name": "body",
+            "type": "input",
+            "dataType": "string"
+          },
+          {
+            "id": "run",
+            "name": "run",
+            "type": "input",
+            "dataType": "trigger"
+          }
+        ],
+        "outputs": []
+      }
+    ]
+  },
+  "steps": [
+    {
+      "call": "updateNodeConfig",
+      "args": [
+        "splitter.1",
+        {
+          "dynamicOutputs": [
+            {
+              "name": "part",
+              "label": "Part",
+              "dataType": "string"
+            }
+          ]
+        },
+        {
+          "fieldKey": "dynamicOutputs"
+        }
+      ]
+    },
+    {
+      "call": "finalizeNodeConfig",
+      "args": []
+    },
+    "connect splitter.1:part to sink.1:subject",
+    "bus create \"Parts\" with splitter.1:part",
+    {
+      "call": "updateNodeConfig",
+      "args": [
+        "splitter.1",
+        {
+          "dynamicOutputs": [
+            {
+              "name": "par",
+              "label": "Part",
+              "dataType": "string"
+            }
+          ]
+        },
+        {
+          "fieldKey": "dynamicOutputs"
+        }
+      ]
+    },
+    {
+      "call": "updateNodeConfig",
+      "args": [
+        "splitter.1",
+        {
+          "dynamicOutputs": [
+            {
+              "name": "pa",
+              "label": "Part",
+              "dataType": "string"
+            }
+          ]
+        },
+        {
+          "fieldKey": "dynamicOutputs"
+        }
+      ]
+    },
+    {
+      "call": "updateNodeConfig",
+      "args": [
+        "splitter.1",
+        {
+          "dynamicOutputs": [
+            {
+              "name": "p",
+              "label": "Part",
+              "dataType": "string"
+            }
+          ]
+        },
+        {
+          "fieldKey": "dynamicOutputs"
+        }
+      ]
+    },
+    {
+      "call": "updateNodeConfig",
+      "args": [
+        "splitter.1",
+        {
+          "dynamicOutputs": [
+            {
+              "name": "pi",
+              "label": "Part",
+              "dataType": "string"
+            }
+          ]
+        },
+        {
+          "fieldKey": "dynamicOutputs"
+        }
+      ]
+    },
+    {
+      "call": "updateNodeConfig",
+      "args": [
+        "splitter.1",
+        {
+          "dynamicOutputs": [
+            {
+              "name": "piece",
+              "label": "Part",
+              "dataType": "string"
+            }
+          ]
+        },
+        {
+          "fieldKey": "dynamicOutputs"
+        }
+      ]
+    },
+    {
+      "call": "finalizeNodeConfig",
+      "args": []
+    }
+  ],
+  "expect": {
+    "steps": [
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      }
+    ],
+    "workflow": {
+      "id": "baseline",
+      "name": "Baseline",
+      "nodes": [
+        {
+          "id": "splitter.1",
+          "type": "universalNode",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Splitter",
+            "config": {
+              "dynamicOutputs": [
+                {
+                  "name": "piece",
+                  "label": "Part",
+                  "dataType": "string"
+                }
+              ]
+            },
+            "metadata": {
+              "node_type_id": "splitter",
+              "name": "Splitter",
+              "description": "",
+              "category": "ai",
+              "version": "1.0.0",
+              "inputs": [],
+              "outputs": [],
+              "configSchema": {
+                "type": "object",
+                "properties": {
+                  "dynamicOutputs": {
+                    "type": "array"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "sink.1",
+          "type": "universalNode",
+          "position": {
+            "x": 700,
+            "y": 0
+          },
+          "data": {
+            "label": "Sink",
+            "config": {},
+            "metadata": {
+              "node_type_id": "sink",
+              "name": "Sink",
+              "description": "",
+              "category": "ai",
+              "version": "1.0.0",
+              "inputs": [
+                {
+                  "id": "subject",
+                  "name": "subject",
+                  "type": "input",
+                  "dataType": "string"
+                },
+                {
+                  "id": "body",
+                  "name": "body",
+                  "type": "input",
+                  "dataType": "string"
+                },
+                {
+                  "id": "run",
+                  "name": "run",
+                  "type": "input",
+                  "dataType": "trigger"
+                }
+              ],
+              "outputs": []
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "splitter.1-splitter.1-output-part-sink.1-sink.1-input-subject",
+          "source": "splitter.1",
+          "target": "sink.1",
+          "sourceHandle": "splitter.1-output-part",
+          "targetHandle": "sink.1-input-subject",
+          "data": {
+            "metadata": {
+              "edgeType": "data",
+              "sourcePortDataType": "string"
+            },
+            "targetNodeType": "universalNode",
+            "targetCategory": "ai"
+          }
+        }
+      ],
+      "metadata": {
+        "schemaVersion": "1.0.0",
+        "buses": {
+          "bus": {
+            "label": "Parts",
+            "path": [
+              [490, 30],
+              [490, 130]
+            ]
+          }
+        }
+      },
+      "playground": {
+        "chat": null
+      }
+    },
+    "undoSteps": 4,
+    "undoRestoresStart": true
+  }
+}

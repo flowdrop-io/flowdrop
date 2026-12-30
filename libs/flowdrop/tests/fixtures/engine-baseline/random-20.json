@@ -1,0 +1,934 @@
+{
+  "title": "random sequence, seed 20",
+  "given": {
+    "workflow": {
+      "id": "baseline",
+      "name": "Baseline",
+      "nodes": [
+        {
+          "id": "reader.1",
+          "type": "universalNode",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Reader",
+            "config": {},
+            "metadata": {
+              "node_type_id": "reader",
+              "name": "Reader",
+              "description": "",
+              "category": "ai",
+              "version": "1.0.0",
+              "inputs": [],
+              "outputs": [
+                {
+                  "id": "title",
+                  "name": "title",
+                  "type": "output",
+                  "dataType": "string"
+                },
+                {
+                  "id": "body",
+                  "name": "body",
+                  "type": "output",
+                  "dataType": "string"
+                },
+                {
+                  "id": "done",
+                  "name": "done",
+                  "type": "output",
+                  "dataType": "trigger"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "text.1",
+          "type": "universalNode",
+          "position": {
+            "x": 400,
+            "y": 0
+          },
+          "data": {
+            "label": "Text",
+            "config": {
+              "model": "small"
+            },
+            "metadata": {
+              "node_type_id": "text",
+              "name": "Text",
+              "description": "",
+              "category": "ai",
+              "version": "1.0.0",
+              "inputs": [
+                {
+                  "id": "prompt",
+                  "name": "prompt",
+                  "type": "input",
+                  "dataType": "string"
+                },
+                {
+                  "id": "context",
+                  "name": "context",
+                  "type": "input",
+                  "dataType": "string"
+                }
+              ],
+              "outputs": [
+                {
+                  "id": "answer",
+                  "name": "answer",
+                  "type": "output",
+                  "dataType": "string"
+                }
+              ],
+              "configSchema": {
+                "type": "object",
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "default": "small"
+                  },
+                  "temperature": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "merge.1",
+          "type": "universalNode",
+          "position": {
+            "x": 800,
+            "y": 0
+          },
+          "data": {
+            "label": "Merge",
+            "config": {},
+            "metadata": {
+              "node_type_id": "merge",
+              "name": "Merge",
+              "description": "",
+              "category": "ai",
+              "version": "1.0.0",
+              "inputs": [],
+              "outputs": [
+                {
+                  "id": "merged",
+                  "name": "merged",
+                  "type": "output",
+                  "dataType": "json"
+                }
+              ],
+              "configSchema": {
+                "type": "object",
+                "properties": {
+                  "dynamicInputs": {
+                    "type": "array"
+                  }
+                }
+              },
+              "extensions": {
+                "bus": {
+                  "config": {
+                    "output_mode": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "edges": [],
+      "metadata": {
+        "schemaVersion": "1.0.0"
+      },
+      "playground": {
+        "chat": null
+      }
+    },
+    "nodeTypes": [
+      {
+        "node_type_id": "reader",
+        "name": "Reader",
+        "description": "",
+        "category": "ai",
+        "version": "1.0.0",
+        "inputs": [],
+        "outputs": [
+          {
+            "id": "title",
+            "name": "title",
+            "type": "output",
+            "dataType": "string"
+          },
+          {
+            "id": "body",
+            "name": "body",
+            "type": "output",
+            "dataType": "string"
+          },
+          {
+            "id": "done",
+            "name": "done",
+            "type": "output",
+            "dataType": "trigger"
+          }
+        ]
+      },
+      {
+        "node_type_id": "text",
+        "name": "Text",
+        "description": "",
+        "category": "ai",
+        "version": "1.0.0",
+        "inputs": [
+          {
+            "id": "prompt",
+            "name": "prompt",
+            "type": "input",
+            "dataType": "string"
+          },
+          {
+            "id": "context",
+            "name": "context",
+            "type": "input",
+            "dataType": "string"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "answer",
+            "name": "answer",
+            "type": "output",
+            "dataType": "string"
+          }
+        ],
+        "configSchema": {
+          "type": "object",
+          "properties": {
+            "model": {
+              "type": "string",
+              "default": "small"
+            },
+            "temperature": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      {
+        "node_type_id": "writer",
+        "name": "Writer",
+        "description": "",
+        "category": "ai",
+        "version": "1.0.0",
+        "inputs": [
+          {
+            "id": "prompt",
+            "name": "prompt",
+            "type": "input",
+            "dataType": "string"
+          },
+          {
+            "id": "topic",
+            "name": "topic",
+            "type": "input",
+            "dataType": "string"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "answer",
+            "name": "answer",
+            "type": "output",
+            "dataType": "string"
+          },
+          {
+            "id": "log",
+            "name": "log",
+            "type": "output",
+            "dataType": "string"
+          }
+        ],
+        "configSchema": {
+          "type": "object",
+          "properties": {
+            "model": {
+              "type": "string",
+              "default": "large"
+            }
+          }
+        }
+      },
+      {
+        "node_type_id": "merge",
+        "name": "Merge",
+        "description": "",
+        "category": "ai",
+        "version": "1.0.0",
+        "inputs": [],
+        "outputs": [
+          {
+            "id": "merged",
+            "name": "merged",
+            "type": "output",
+            "dataType": "json"
+          }
+        ],
+        "configSchema": {
+          "type": "object",
+          "properties": {
+            "dynamicInputs": {
+              "type": "array"
+            }
+          }
+        },
+        "extensions": {
+          "bus": {
+            "config": {
+              "output_mode": "object"
+            }
+          }
+        }
+      },
+      {
+        "node_type_id": "sink",
+        "name": "Sink",
+        "description": "",
+        "category": "ai",
+        "version": "1.0.0",
+        "inputs": [
+          {
+            "id": "subject",
+            "name": "subject",
+            "type": "input",
+            "dataType": "string"
+          },
+          {
+            "id": "body",
+            "name": "body",
+            "type": "input",
+            "dataType": "string"
+          },
+          {
+            "id": "run",
+            "name": "run",
+            "type": "input",
+            "dataType": "trigger"
+          }
+        ],
+        "outputs": []
+      }
+    ]
+  },
+  "steps": [
+    "set merge.1:dynamicInputs [{\"name\":\"title\",\"label\":\"title\",\"dataType\":\"string\"},{\"name\":\"body\",\"label\":\"body\",\"dataType\":\"string\"},{\"name\":\"alpha\",\"label\":\"alpha\",\"dataType\":\"string\"}]",
+    "connect merge.1:merged to text.1:context",
+    "connect reader.1:body to text.1:prompt",
+    "rename text.1 omega",
+    "undo",
+    "undo",
+    "redo",
+    "rename reader.1 gamma",
+    "connect reader.1:body to merge.1:title",
+    "connect reader.1:title to text.1:prompt",
+    "interface expose merge.1:alpha",
+    "interface add output gamma string",
+    "bus create \"beta\" with merge.1:merged",
+    "add text",
+    "lanes set \"Team\" with \"A\": reader.1; \"B\": text.1",
+    "lanes take reader.1 out",
+    "add writer",
+    "set merge.1:dynamicInputs [{\"name\":\"alpha\",\"label\":\"alpha\",\"dataType\":\"string\"}]",
+    "bus create \"beta\" with writer.1:answer",
+    "bus take merge.1:merged>text.1:context off",
+    "bus plug bus_2 into merge.1",
+    "lanes put writer.1 in B",
+    "lanes remove B",
+    "bus take writer.1:answer>merge.1:answer off",
+    "connect merge.1:merged to text.1:context",
+    "connect reader.1:body to merge.1:alpha",
+    "interface expose writer.1:answer",
+    "rename text.1 omega",
+    "connect writer.1:log to text.1:prompt",
+    "connect merge.1:merged to writer.1:prompt"
+  ],
+  "expect": {
+    "steps": [
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      }
+    ],
+    "workflow": {
+      "id": "baseline",
+      "name": "Baseline",
+      "nodes": [
+        {
+          "id": "reader.1",
+          "type": "universalNode",
+          "position": {
+            "x": 0,
+            "y": 560
+          },
+          "data": {
+            "label": "gamma",
+            "config": {},
+            "metadata": {
+              "node_type_id": "reader",
+              "name": "Reader",
+              "description": "",
+              "category": "ai",
+              "version": "1.0.0",
+              "inputs": [],
+              "outputs": [
+                {
+                  "id": "title",
+                  "name": "title",
+                  "type": "output",
+                  "dataType": "string"
+                },
+                {
+                  "id": "body",
+                  "name": "body",
+                  "type": "output",
+                  "dataType": "string"
+                },
+                {
+                  "id": "done",
+                  "name": "done",
+                  "type": "output",
+                  "dataType": "trigger"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "text.1",
+          "type": "universalNode",
+          "position": {
+            "x": 400,
+            "y": 220
+          },
+          "data": {
+            "label": "omega",
+            "config": {
+              "model": "small"
+            },
+            "metadata": {
+              "node_type_id": "text",
+              "name": "Text",
+              "description": "",
+              "category": "ai",
+              "version": "1.0.0",
+              "inputs": [
+                {
+                  "id": "prompt",
+                  "name": "prompt",
+                  "type": "input",
+                  "dataType": "string"
+                },
+                {
+                  "id": "context",
+                  "name": "context",
+                  "type": "input",
+                  "dataType": "string"
+                }
+              ],
+              "outputs": [
+                {
+                  "id": "answer",
+                  "name": "answer",
+                  "type": "output",
+                  "dataType": "string"
+                }
+              ],
+              "configSchema": {
+                "type": "object",
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "default": "small"
+                  },
+                  "temperature": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "merge.1",
+          "type": "universalNode",
+          "position": {
+            "x": 800,
+            "y": 0
+          },
+          "data": {
+            "label": "Merge",
+            "config": {
+              "dynamicInputs": [
+                {
+                  "name": "alpha",
+                  "label": "alpha",
+                  "dataType": "string"
+                },
+                {
+                  "name": "answer",
+                  "label": "answer",
+                  "dataType": "string"
+                }
+              ],
+              "output_mode": "object"
+            },
+            "metadata": {
+              "node_type_id": "merge",
+              "name": "Merge",
+              "description": "",
+              "category": "ai",
+              "version": "1.0.0",
+              "inputs": [],
+              "outputs": [
+                {
+                  "id": "merged",
+                  "name": "merged",
+                  "type": "output",
+                  "dataType": "json"
+                }
+              ],
+              "configSchema": {
+                "type": "object",
+                "properties": {
+                  "dynamicInputs": {
+                    "type": "array"
+                  }
+                }
+              },
+              "extensions": {
+                "bus": {
+                  "config": {
+                    "output_mode": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "text.2",
+          "type": "universalNode",
+          "position": {
+            "x": 1050,
+            "y": 0
+          },
+          "deletable": true,
+          "data": {
+            "label": "Text",
+            "config": {
+              "model": "small"
+            },
+            "metadata": {
+              "node_type_id": "text",
+              "name": "Text",
+              "description": "",
+              "category": "ai",
+              "version": "1.0.0",
+              "inputs": [
+                {
+                  "id": "prompt",
+                  "name": "prompt",
+                  "type": "input",
+                  "dataType": "string"
+                },
+                {
+                  "id": "context",
+                  "name": "context",
+                  "type": "input",
+                  "dataType": "string"
+                }
+              ],
+              "outputs": [
+                {
+                  "id": "answer",
+                  "name": "answer",
+                  "type": "output",
+                  "dataType": "string"
+                }
+              ],
+              "configSchema": {
+                "type": "object",
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "default": "small"
+                  },
+                  "temperature": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "writer.1",
+          "type": "universalNode",
+          "position": {
+            "x": 400,
+            "y": 380
+          },
+          "deletable": true,
+          "data": {
+            "label": "Writer",
+            "config": {
+              "model": "large"
+            },
+            "metadata": {
+              "node_type_id": "writer",
+              "name": "Writer",
+              "description": "",
+              "category": "ai",
+              "version": "1.0.0",
+              "inputs": [
+                {
+                  "id": "prompt",
+                  "name": "prompt",
+                  "type": "input",
+                  "dataType": "string"
+                },
+                {
+                  "id": "topic",
+                  "name": "topic",
+                  "type": "input",
+                  "dataType": "string"
+                }
+              ],
+              "outputs": [
+                {
+                  "id": "answer",
+                  "name": "answer",
+                  "type": "output",
+                  "dataType": "string"
+                },
+                {
+                  "id": "log",
+                  "name": "log",
+                  "type": "output",
+                  "dataType": "string"
+                }
+              ],
+              "configSchema": {
+                "type": "object",
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "default": "large"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "merge.1-merge.1-output-merged-text.1-text.1-input-context",
+          "source": "merge.1",
+          "target": "text.1",
+          "sourceHandle": "merge.1-output-merged",
+          "targetHandle": "text.1-input-context",
+          "data": {
+            "metadata": {
+              "edgeType": "data",
+              "sourcePortDataType": "json"
+            },
+            "targetNodeType": "universalNode",
+            "targetCategory": "ai"
+          }
+        },
+        {
+          "id": "reader.1-reader.1-output-body-text.1-text.1-input-prompt",
+          "source": "reader.1",
+          "target": "text.1",
+          "sourceHandle": "reader.1-output-body",
+          "targetHandle": "text.1-input-prompt",
+          "data": {
+            "metadata": {
+              "edgeType": "data",
+              "sourcePortDataType": "string"
+            },
+            "targetNodeType": "universalNode",
+            "targetCategory": "ai"
+          }
+        },
+        {
+          "id": "reader.1-reader.1-output-body-merge.1-merge.1-input-title",
+          "source": "reader.1",
+          "target": "merge.1",
+          "sourceHandle": "reader.1-output-body",
+          "targetHandle": "merge.1-input-title",
+          "data": {
+            "metadata": {
+              "edgeType": "data",
+              "sourcePortDataType": "string"
+            },
+            "targetNodeType": "universalNode",
+            "targetCategory": "ai"
+          }
+        },
+        {
+          "id": "reader.1-reader.1-output-title-text.1-text.1-input-prompt",
+          "source": "reader.1",
+          "target": "text.1",
+          "sourceHandle": "reader.1-output-title",
+          "targetHandle": "text.1-input-prompt",
+          "data": {
+            "metadata": {
+              "edgeType": "data",
+              "sourcePortDataType": "string"
+            },
+            "targetNodeType": "universalNode",
+            "targetCategory": "ai"
+          }
+        },
+        {
+          "id": "edge-1",
+          "source": "writer.1",
+          "target": "merge.1",
+          "sourceHandle": "writer.1-output-answer",
+          "targetHandle": "merge.1-input-answer",
+          "data": {
+            "metadata": {
+              "edgeType": "data",
+              "sourcePortDataType": "string"
+            },
+            "targetNodeType": "universalNode",
+            "targetCategory": "ai"
+          }
+        },
+        {
+          "id": "reader.1-reader.1-output-body-merge.1-merge.1-input-alpha",
+          "source": "reader.1",
+          "target": "merge.1",
+          "sourceHandle": "reader.1-output-body",
+          "targetHandle": "merge.1-input-alpha",
+          "data": {
+            "metadata": {
+              "edgeType": "data",
+              "sourcePortDataType": "string"
+            },
+            "targetNodeType": "universalNode",
+            "targetCategory": "ai"
+          }
+        },
+        {
+          "id": "writer.1-writer.1-output-log-text.1-text.1-input-prompt",
+          "source": "writer.1",
+          "target": "text.1",
+          "sourceHandle": "writer.1-output-log",
+          "targetHandle": "text.1-input-prompt",
+          "data": {
+            "metadata": {
+              "edgeType": "data",
+              "sourcePortDataType": "string"
+            },
+            "targetNodeType": "universalNode",
+            "targetCategory": "ai"
+          }
+        },
+        {
+          "id": "merge.1-merge.1-output-merged-writer.1-writer.1-input-prompt",
+          "source": "merge.1",
+          "target": "writer.1",
+          "sourceHandle": "merge.1-output-merged",
+          "targetHandle": "writer.1-input-prompt",
+          "data": {
+            "metadata": {
+              "edgeType": "data",
+              "sourcePortDataType": "json"
+            },
+            "targetNodeType": "universalNode",
+            "targetCategory": "ai"
+          }
+        }
+      ],
+      "metadata": {
+        "schemaVersion": "1.0.0",
+        "buses": {
+          "bus": {
+            "label": "beta",
+            "path": [
+              [350, 240],
+              [1130, 240]
+            ],
+            "lines": {
+              "merged": {
+                "from": "merge.1-output-merged"
+              }
+            }
+          },
+          "bus_2": {
+            "label": "beta 2",
+            "path": [
+              [1640, 50],
+              [1640, 130]
+            ],
+            "lines": {
+              "answer": {
+                "from": "writer.1-output-answer"
+              }
+            }
+          }
+        },
+        "swimlanes": {
+          "lanes": {
+            "label": "Team",
+            "at": [-140, -60],
+            "length": 840,
+            "lanes": [
+              {
+                "id": "lane",
+                "label": "A",
+                "size": 560,
+                "nodes": ["text.1", "writer.1"]
+              }
+            ]
+          }
+        }
+      },
+      "playground": {
+        "chat": null
+      },
+      "interface": {
+        "inputs": [
+          {
+            "name": "alpha",
+            "dataType": "string",
+            "required": false,
+            "id": "alpha",
+            "bindings": [
+              {
+                "nodeId": "merge.1",
+                "portId": "alpha"
+              }
+            ]
+          }
+        ],
+        "outputs": [
+          {
+            "id": "gamma",
+            "dataType": "string",
+            "bindings": []
+          },
+          {
+            "name": "answer",
+            "dataType": "string",
+            "id": "answer",
+            "bindings": [
+              {
+                "nodeId": "writer.1",
+                "portId": "answer"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "undoSteps": 25,
+    "undoRestoresStart": true
+  }
+}
