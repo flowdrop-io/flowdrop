@@ -10,7 +10,7 @@
 
   A wire is hot, drawn in the success colour, when the shown run passed it (see
   `utils/runEdges.ts`). The colour of a wire comes from its category (trigger, tool, loopback
-  or data), set when the connection is made (`utils/edgeStyling.ts`).
+  or data), set when the canvas draws it (`utils/edgeStyling.ts`).
 
   **Use it for** the edge type of the canvas (`edgeTypes.default`).
   **Not for** the line you drag while connecting; that is `ConnectionLine`.

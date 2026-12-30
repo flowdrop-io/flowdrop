@@ -1271,10 +1271,15 @@ describe('executeCommand — connect', () => {
       'agentspec.llm_node.1-agentspec.llm_node.1-output-llm_output-agentspec.api_node.1-agentspec.api_node.1-input-body'
     );
 
-    // Styling was applied (edge should have style, class, markerEnd)
-    expect(edge.style).toBeDefined();
-    expect(edge.class).toBeDefined();
-    expect(edge.data?.metadata?.edgeType).toBeDefined();
+    // What the wire carries is written; how it is drawn is not
+    expect(edge.data).toEqual({
+      metadata: { edgeType: 'data', sourcePortDataType: 'string' },
+      targetNodeType: apiNode.type,
+      targetCategory: apiNode.data.metadata.category
+    });
+    expect(edge).not.toHaveProperty('style');
+    expect(edge).not.toHaveProperty('class');
+    expect(edge).not.toHaveProperty('markerEnd');
   });
 
   it('returns error when source port direction is reversed', () => {

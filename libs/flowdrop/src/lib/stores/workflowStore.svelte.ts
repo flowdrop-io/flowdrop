@@ -31,6 +31,7 @@ import { busId } from '../utils/bus/names.js';
 import { storedBuses } from '../utils/bus/read.js';
 import { indexWiredHandles } from '../utils/wiredHandles.js';
 import { reconcileBuses } from '../utils/bus/reconcile.js';
+import { withoutWorkflowEdgeDrawing } from '../utils/edgeDrawing.js';
 import * as cards from '../utils/swimlanes/cards.js';
 import { cardSizes } from '../utils/swimlanes/sizes.js';
 import type { SizeOf } from '../utils/swimlanes/draft.js';
@@ -740,11 +741,13 @@ export class WorkflowStore {
    * never lag behind the nodes and edges. While a config field is being edited
    * the buses wait for {@link finalizeNodeConfig}: a port renamed key by key
    * would otherwise lose its line half-way through. A config edit changes no
-   * node id, so the lanes need not wait.
+   * node id, so the lanes need not wait. What only says how a wire is drawn
+   * (see {@link withoutWorkflowEdgeDrawing}) is dropped here.
    */
   #setWorkflow(workflow: Workflow, before: Workflow | null = this.#workflow): Workflow {
+    const wires = withoutWorkflowEdgeDrawing(workflow);
     const next = reconcileSwimlanes(
-      this.#configEditKey === null ? reconcileBuses(workflow, before) : workflow
+      this.#configEditKey === null ? reconcileBuses(wires, before) : wires
     );
     this.#workflow = next;
     return next;

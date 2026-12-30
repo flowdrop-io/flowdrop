@@ -188,7 +188,7 @@ describe('Integration: parse → execute round-trip', () => {
   // connect
   // --------------------------------------------------------------------------
 
-  it('connect llm_node.1:llm_output to api_node.1:body → dispatch.addEdge with correct handles and styling', () => {
+  it('connect llm_node.1:llm_output to api_node.1:body → dispatch.addEdge with correct handles and data', () => {
     const dispatch = createMockDispatch();
     const llmNode = createMockNode('agentspec.llm_node.1', llmMeta);
     const apiNode = createMockNode('agentspec.api_node.1', apiMeta);
@@ -208,10 +208,11 @@ describe('Integration: parse → execute round-trip', () => {
     expect(edge.sourceHandle).toBe('agentspec.llm_node.1-output-llm_output');
     expect(edge.targetHandle).toBe('agentspec.api_node.1-input-body');
 
-    // Styling was applied
-    expect(edge.style).toBeDefined();
-    expect(edge.class).toBeDefined();
+    // What the wire carries is written; how it is drawn is not
     expect(edge.data?.metadata?.edgeType).toBeDefined();
+    expect(edge).not.toHaveProperty('style');
+    expect(edge).not.toHaveProperty('class');
+    expect(edge).not.toHaveProperty('markerEnd');
   });
 
   it('connect with reversed port direction → error result citing metadata', () => {

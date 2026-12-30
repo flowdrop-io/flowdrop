@@ -112,18 +112,21 @@ export function getEdgeCategoryWithLoopback(
 }
 
 /**
- * Apply custom styling to a connection edge based on its source/target nodes.
+ * Write what a connection's source and target say into its `data`, the part of
+ * a wire that is saved with the workflow. How the wire is drawn is left alone.
  *
  * Sets:
  * - edge.data.metadata.edgeType (trigger/tool/loopback/data)
- * - edge.style, edge.class, edge.markerEnd based on category
+ * - edge.data.metadata.sourcePortDataType
  * - edge.data.targetNodeType and edge.data.targetCategory
+ *
+ * @returns the edge's category
  */
-export function applyConnectionStyling(
+export function applyConnectionData(
   edge: WorkflowEdge,
   sourceNode: WorkflowNodeType,
   targetNode: WorkflowNodeType
-): void {
+): EdgeCategory {
   // Extract port ID from sourceHandle
   const sourcePortId = extractPortId(edge.sourceHandle);
 
@@ -134,6 +137,37 @@ export function applyConnectionStyling(
 
   // Determine edge category (loopback takes precedence)
   const edgeCategory = getEdgeCategoryWithLoopback(edge, sourcePortDataType);
+
+  // Store metadata in edge data for API and persistence
+  edge.data = {
+    ...edge.data,
+    metadata: {
+      ...((edge.data?.metadata as Record<string, unknown>) || {}),
+      edgeType: edgeCategory,
+      sourcePortDataType: sourcePortDataType ?? undefined
+    },
+    targetNodeType: targetNode.type,
+    targetCategory: targetNode.data.metadata.category
+  };
+
+  return edgeCategory;
+}
+
+/**
+ * Apply custom styling to a connection edge based on its source/target nodes.
+ *
+ * Sets:
+ * - edge.data, as {@link applyConnectionData} does
+ * - edge.style, edge.class, edge.markerEnd based on category
+ *
+ * The last three are for drawing only: the workflow store drops them.
+ */
+export function applyConnectionStyling(
+  edge: WorkflowEdge,
+  sourceNode: WorkflowNodeType,
+  targetNode: WorkflowNodeType
+): void {
+  const edgeCategory = applyConnectionData(edge, sourceNode, targetNode);
 
   // Apply styling based on edge category
   // Marker colors use CSS custom properties so they respond to theme changes automatically
@@ -180,18 +214,6 @@ export function applyConnectionStyling(
       };
       break;
   }
-
-  // Store metadata in edge data for API and persistence
-  edge.data = {
-    ...edge.data,
-    metadata: {
-      ...((edge.data?.metadata as Record<string, unknown>) || {}),
-      edgeType: edgeCategory,
-      sourcePortDataType: sourcePortDataType ?? undefined
-    },
-    targetNodeType: targetNode.type,
-    targetCategory: targetNode.data.metadata.category
-  };
 }
 
 /**

@@ -11,6 +11,7 @@
   import { provideInstance } from '$lib/stores/getInstance.svelte.js';
   import { addBus, addBusLine, plugBus, takeBusLine } from '$lib/utils/bus/edits.js';
   import { hideBusEdges } from '$lib/utils/bus/canvas.js';
+  import { updateEdgeStyles } from '$lib/utils/edgeStyling.js';
   import type { Workflow, WorkflowNode } from '$lib/types/index.js';
   import CanvasChrome from './CanvasChrome.svelte';
   import { useColorMode } from './colorMode.svelte.js';
@@ -104,7 +105,8 @@
   const workflow = $derived(fd.workflow.current!);
   const nodeTypes = { universalNode: UniversalNode };
   let nodes = $state.raw<WorkflowNode[]>([]);
-  const edges = $derived(hideBusEdges(workflow.edges, workflow));
+  // Styled at draw, as the editor does: the store's wires carry no style.
+  const edges = $derived(hideBusEdges(updateEdgeStyles(workflow.edges, workflow.nodes), workflow));
   // Cards follow the workflow: a plugged node gains its inputs.
   $effect.pre(() => {
     nodes = workflow.nodes;

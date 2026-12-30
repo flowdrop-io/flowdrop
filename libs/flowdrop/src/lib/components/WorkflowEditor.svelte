@@ -47,6 +47,7 @@
   import { duplicateNodeData, duplicatePosition } from '../utils/duplicateNode.js';
   import { resolveComponentName } from '../utils/nodeTypes.js';
   import { keepUnchangedEdges, keepUnchangedNodes } from '../utils/unchangedNodes.js';
+  import { withoutEdgeDrawing } from '../utils/edgeDrawing.js';
   import { nodeCanvasLabel } from '../utils/workflowInterface.js';
   import { getNodeWords } from '../utils/nodeWords.js';
   import { nodeAriaLabel } from '../utils/nodeAriaLabel.js';
@@ -553,7 +554,11 @@
       storeValue,
       // A node that did not change stays the store's object, and so keeps its identity.
       keepUnchangedNodes(flowNodes.map(withoutRole), storeValue.nodes),
-      keepUnchangedEdges(unhideBusEdges(flowEdges, storeValue.edges), storeValue.edges)
+      // The canvas's wires are styled, the store's are not.
+      keepUnchangedEdges(
+        withoutEdgeDrawing(unhideBusEdges(flowEdges, storeValue.edges)),
+        storeValue.edges
+      )
     );
     fd.workflow.updateWorkflow(updatedWorkflow);
   }

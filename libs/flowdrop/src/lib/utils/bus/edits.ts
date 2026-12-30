@@ -15,7 +15,7 @@ import type {
   WorkflowEdge,
   WorkflowNode
 } from '../../types/index.js';
-import { applyConnectionStyling } from '../edgeStyling.js';
+import { applyConnectionData } from '../edgeStyling.js';
 import { buildHandleId } from '../handleIds.js';
 import type { PortMapping } from '../nodeSwap.js';
 import { isTriggerEventInput } from '../reservedPorts.js';
@@ -213,7 +213,7 @@ function newEdge(
     sourceHandle,
     targetHandle
   };
-  applyConnectionStyling(edge, source, target);
+  applyConnectionData(edge, source, target);
   return edge;
 }
 

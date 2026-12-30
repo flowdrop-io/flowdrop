@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **A saved workflow no longer says how its wires are drawn.** `style`, `class` and `markerEnd` of an edge are not
+  written by connecting, and are dropped from a workflow that has them, without marking it as changed; the next save is
+  clean. The editor styles its wires when it draws them, so they look as before. **A host that draws saved wires itself**
+  no longer finds these fields, and has to style the wires when it draws them (`EdgeStylingHelper` from
+  `@flowdrop/flowdrop/editor`). `edge.data` is as before.
+
 ## [2.22.0] - 2026-12-27
 
 **Upgrading (hosts).** Nothing has to change in code. The editor now says step, note, caption and wire where it said node

@@ -84,7 +84,7 @@ import { typeAdmitsNull } from '../utils/schemaType.js';
 import { extractConfigDefaults } from '../utils/nodeIds.js';
 import { computeAutoPosition } from './positioner.js';
 import { buildHandleId, extractPortId } from '../utils/handleIds.js';
-import { applyConnectionStyling } from '../utils/edgeStyling.js';
+import { applyConnectionData } from '../utils/edgeStyling.js';
 import { computeSwapPreview, executeSwap } from '../utils/nodeSwap.js';
 import { offeredTypes } from '../utils/nodeOffer.js';
 import { computeAutoLayout } from '../adapters/agentspec/autoLayout.js';
@@ -862,8 +862,8 @@ function executeConnect(
     targetHandle
   };
 
-  // Apply styling
-  applyConnectionStyling(edge, sourceNode, targetNode);
+  // What the wire carries; the canvas styles it when it draws
+  applyConnectionData(edge, sourceNode, targetNode);
 
   // Dispatch
   context.dispatch.addEdge(edge);
