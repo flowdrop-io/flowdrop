@@ -26,7 +26,12 @@ const TYPE_ONLY_ALLOWED = [
   'types/index.ts -> svelte',
   'types/index.ts -> @xyflow/svelte',
   // `MarkerType`, for the wires a plugged-in bus adds.
-  'utils/edgeStyling.ts -> @xyflow/svelte'
+  'utils/edgeStyling.ts -> @xyflow/svelte',
+  // Through `commands/types.ts`: the command results name the editor's
+  // interface types, whose modules lead on to the palette and the registry.
+  'utils/colors.ts -> stores/categoriesStore.svelte.ts',
+  'registry/nodeComponentRegistry.ts -> svelte',
+  'registry/nodeComponentRegistry.ts -> registry/BaseRegistry.svelte.ts'
 ];
 
 const FORBIDDEN = [
@@ -156,7 +161,7 @@ function walk(
         FORBIDDEN.some((pattern) => pattern.test(target ? short(target) : specifier)) ||
         (!target && (core || !PACKAGES.has(specifier)));
       if (forbidden) {
-        if (typeOnly && !core && TYPE_ONLY_ALLOWED.includes(edge)) allowed.add(edge);
+        if (types && !core && TYPE_ONLY_ALLOWED.includes(edge)) allowed.add(edge);
         else problems.push(edge);
       } else if (target && !seen.has(target)) {
         seen.add(target);

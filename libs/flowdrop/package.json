@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build && pnpm run prepack",
+    "build:headless": "vite build --config vite.config.headless.ts",
     "build:drupal": "vite build --config vite.config.drupal.ts",
     "build:production": "vite build --config vite.config.production.ts",
     "watch:build:drupal": "npm-watch build:drupal",
@@ -89,6 +90,7 @@
     "!dist/**/*.stories.*",
     "!dist/stories",
     "!dist/mocks",
+    "!dist/engine/headless.*",
     "CHANGELOG.md",
     "MIGRATION-2.0.md"
   ],

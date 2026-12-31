@@ -23,6 +23,7 @@
  * @module commands/console
  */
 
+import { consoleRefusal, type ConsoleVerbName } from './consoleRefusal.js';
 import type { CommandResult } from './types.js';
 import type { FlowDropInstance } from '../stores/instanceContainer.svelte.js';
 import type { RunController } from '../stores/runController.svelte.js';
@@ -919,9 +920,11 @@ async function executeEditor(
 // The registry
 // ============================================================================
 
+export { consoleRefusal };
+
 /** One Console verb: how to recognise, parse, run and document its lines. */
 interface ConsoleVerb {
-  verb: string;
+  verb: ConsoleVerbName;
   parse: (input: string) => ConsoleParseResult;
   execute: (
     command: ConsoleCommand,
@@ -929,8 +932,6 @@ interface ConsoleVerb {
     host: ConsoleHost
   ) => CommandResult | Promise<CommandResult>;
   help: ConsoleHelpRow[];
-  /** The WebMCP tool that does the same for an agent, when there is one. */
-  tool?: string;
 }
 
 const REGISTRY: readonly ConsoleVerb[] = [
@@ -944,8 +945,7 @@ const REGISTRY: readonly ConsoleVerb[] = [
     verb: 'mode',
     parse: parseMode,
     execute: (command, fd, host) => executeEditor(command as EditorCommand, fd, host),
-    help: MODE_ROWS,
-    tool: 'set_editor_mode (get_editor_mode reads it)'
+    help: MODE_ROWS
   },
   {
     verb: 'runs',
@@ -957,8 +957,7 @@ const REGISTRY: readonly ConsoleVerb[] = [
     verb: 'save',
     parse: parseBare('save'),
     execute: (command, fd, host) => executeEditor(command as EditorCommand, fd, host),
-    help: SAVE_ROWS,
-    tool: 'save'
+    help: SAVE_ROWS
   },
   {
     verb: 'export',
@@ -995,18 +994,6 @@ export function consoleHelp(topic: string): ConsoleHelpRow[] {
   const wanted = topic.trim().toLowerCase().replace(/\s+/g, ' ');
   if (!wanted) return [...CONSOLE_HELP];
   return CONSOLE_HELP.filter((row) => row.name === wanted || row.name.startsWith(`${wanted} `));
-}
-
-/**
- * The refusal for a Console line given to something that is not the Console
- * (the editing DSL, `runCommand`): it names the WebMCP tool where one exists.
- * `null` when the line is not a Console line.
- */
-export function consoleRefusal(input: string): string | null {
-  const entry = verbOf(input);
-  if (!entry) return null;
-  const tool = entry.tool ? ` An agent can use the ${entry.tool} tool.` : '';
-  return `\`${entry.verb}\` runs only in the editor Console; it is not one of the editing commands.${tool}`;
 }
 
 /** Parse a Console line (case-insensitive verbs; message text and input values as typed). */

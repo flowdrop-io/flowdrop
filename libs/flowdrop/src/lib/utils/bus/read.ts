@@ -12,7 +12,7 @@
  * @module utils/bus/read
  */
 
-import { ProximityConnectHelper } from '../../helpers/proximityConnect.js';
+import { getAllPorts } from '../allPorts.js';
 import type {
   BusPoint,
   DynamicPort,
@@ -209,7 +209,7 @@ export function isPlugged(bus: ReadBus, nodeId: string): boolean {
 
 /** The ports of a node in one direction, dynamic ones and gateway branches included. */
 export function busPorts(node: WorkflowNode, direction: 'input' | 'output'): NodePort[] {
-  return ProximityConnectHelper.getAllPorts(node, direction);
+  return getAllPorts(node, direction);
 }
 
 /** The dynamic inputs a node's config declares. */

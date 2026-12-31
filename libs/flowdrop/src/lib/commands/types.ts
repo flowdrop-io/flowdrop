@@ -8,7 +8,7 @@
  */
 
 import type { NodeMetadata, Workflow, WorkflowNode, WorkflowEdge } from '../types/index.js';
-import type { PortMapping } from '../utils/nodeSwap.js';
+import type { SwapPortMapping as PortMapping } from '../engine/core/swap.js';
 import type { InterfaceInputEdit } from '../utils/playgroundChat.js';
 import type { ResolvedInterfaceEntry } from '../utils/workflowInterface.js';
 import type { ExposureBlock } from '../utils/portExposure.js';

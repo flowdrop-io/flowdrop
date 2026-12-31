@@ -15,7 +15,7 @@ import type {
   InterfaceSide,
   ParseResult
 } from './types.js';
-import { consoleRefusal } from './console.js';
+import { consoleRefusal } from './consoleRefusal.js';
 
 // ============================================================================
 // Parser Rules
