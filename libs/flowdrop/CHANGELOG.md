@@ -13,8 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   With `testWhenLocked: true` and `mode: 'locked'` or `'readonly'` (mount option of `mountFlowDropApp`, prop of `App`),
   the Edit | Test switch and the Playground work, and the workflow takes no edits at all: canvas, config, interface and
   Playground settings forms are read-only and Save is refused. No lock banner is shown; pass a `lock` for one, with no
-  actions when there is nothing to unlock. Default `false`: nothing changes without it. Such a mount keeps no browser
-  drafts, and leaves a stored one as it is.
+  actions when there is nothing to unlock. Default `false`: nothing changes without it.
   **Note, unchanged:** `mode: 'locked'` or `'readonly'` on its own stops canvas editing but does not make the config
   forms read-only or refuse Save. Only a `lock` or `testWhenLocked` does that.
 
@@ -25,6 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   clean. The editor styles its wires when it draws them, so they look as before. **A host that draws saved wires itself**
   no longer finds these fields, and has to style the wires when it draws them (`EdgeStylingHelper` from
   `@flowdrop/flowdrop/editor`). `edge.data` is as before.
+
+### Fixed
+
+- **Opening a workflow read-only or locked no longer loses an unsaved browser draft.** With `mode: 'readonly'` or
+  `'locked'`, the autosave tick deleted the draft that an earlier editing visit had left behind. Such a mount now leaves
+  stored drafts alone, neither deleting nor writing them, and they are offered at the next editable visit.
 
 ## [2.22.0] - 2026-12-27
 

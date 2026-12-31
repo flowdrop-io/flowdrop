@@ -1,11 +1,11 @@
 /**
- * A `testWhenLocked` mount that is read-only or locked leaves a stored browser
- * draft alone: it cannot restore it, and its own workflow is always clean.
+ * A read-only or locked mount cannot edit, so it leaves a stored browser draft
+ * for a later editable visit: it neither deletes nor writes one.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mountFlowDropApp } from '$lib/svelte-app.js';
-import { getDraftStorageKey, saveDraft, hasDraft } from '$lib/services/draftStorage.js';
+import { getDraftStorageKey, saveDraft } from '$lib/services/draftStorage.js';
 import { DEFAULT_PORT_CONFIG } from '$lib/config/defaultPortConfig.js';
 import type { Workflow } from '$lib/types/index.js';
 
@@ -67,22 +67,25 @@ async function draftSurvives(options: Record<string, unknown>): Promise<boolean>
     instanceId: `draft-${Math.random()}`,
     ...options
   });
+  const before = stored.get(key);
   await new Promise((r) => setTimeout(r, INTERVAL * 6));
   app.markAsSaved();
-  const whileMounted = hasDraft(key, storage);
+  const whileMounted = stored.get(key) === before;
   app.destroy();
-  return whileMounted && hasDraft(key, storage);
+  return whileMounted && stored.get(key) === before;
 }
 
-describe('browser drafts on a test-only mount', () => {
+describe('browser drafts on a mount that cannot edit', () => {
   for (const mode of ['readonly', 'locked']) {
-    it(`keeps the draft with mode ${mode} and testWhenLocked`, async () => {
-      expect(await draftSurvives({ mode, testWhenLocked: true })).toBe(true);
-    });
+    for (const testWhenLocked of [false, true]) {
+      it(`keeps the draft with mode ${mode}, testWhenLocked ${testWhenLocked}`, async () => {
+        expect(await draftSurvives({ mode, testWhenLocked })).toBe(true);
+      });
+    }
   }
 
   // The control: the same calls do drop the draft of an ordinary mount.
   it('drops it on an editable mount, as before', async () => {
-    expect(await draftSurvives({ testWhenLocked: true })).toBe(false);
+    expect(await draftSurvives({})).toBe(false);
   });
 });

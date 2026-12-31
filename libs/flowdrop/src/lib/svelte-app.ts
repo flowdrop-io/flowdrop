@@ -1042,11 +1042,12 @@ export async function mountFlowDropApp(
   let unsubscribeDraftSettings: (() => void) | null = null;
   let cancelDraftOffer: (() => void) | null = null;
 
-  // A mount opened for testing only can never change the workflow, so it runs no
-  // drafts at all: a draft an editable visit left behind is not touched.
-  const testOnly = testWhenLocked === true && mode !== undefined && mode !== 'edit';
+  // A read-only or locked mount can never change the workflow, so it runs no
+  // drafts at all: a draft an editable visit left behind is neither deleted nor
+  // overwritten.
+  const canEdit = mode !== 'readonly' && mode !== 'locked';
 
-  if (features.autoSaveDraft && !testOnly) {
+  if (features.autoSaveDraft && canEdit) {
     // Instance-scoped prefix: every instance (including the default) gets
     // 'flowdrop:draft:<id>' sub-keys.
     const storageKey = getDraftStorageKey(workflow?.id, customDraftKey, fd.storagePrefix);
@@ -1079,7 +1080,7 @@ export async function mountFlowDropApp(
     // Offer a draft left behind by an earlier session (a reload, a crash).
     // Not for a brand-new workflow: its key is shared by every tab.
     const offerKey = draftManager.getStorageKey();
-    if (mode !== 'readonly' && mode !== 'locked' && !offerKey.endsWith(':new')) {
+    if (!offerKey.endsWith(':new')) {
       const manager = draftManager;
       const offerDraft = (loaded: Workflow): void => {
         const draft = loadDraft(offerKey, draftStorageAdapter);
