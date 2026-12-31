@@ -7,7 +7,7 @@
 
 import { buildHandleId, extractPortId } from '../../utils/handleIds.js';
 import { rewriteInterfaceBindings } from './interface.js';
-import { generateUnnamedNodeId } from './nodeIds.js';
+import { generateNodeId, generateUnnamedNodeId } from './nodeIds.js';
 import { rewritePlaygroundReplies } from './playground.js';
 import type {
   CoreEdge,
@@ -419,12 +419,17 @@ function isSlim(node: CoreNode): boolean {
  * A swap with the built-in matching. A full node is read by its own ports: its
  * wires were made against those, and the listed type may be a newer version. A
  * slim one has none, so its type is looked up.
+ *
+ * `stored` is for a workflow as it is saved: a slim node stays slim, and the new
+ * id is not one the workflow still names. An editor needs the whole type on the
+ * node, and what it tells people before the commands run counts on plain ids.
  */
 export function planSwap<W extends CoreWorkflow, T extends CoreNodeType>(
   workflow: W,
   node: W['nodes'][number],
   newType: T,
-  nodeTypes: readonly CoreNodeType[]
+  nodeTypes: readonly CoreNodeType[],
+  { stored = false }: { stored?: boolean } = {}
 ): {
   nodes: W['nodes'];
   edges: W['edges'];
@@ -439,19 +444,22 @@ export function planSwap<W extends CoreWorkflow, T extends CoreNodeType>(
     oldNode: node,
     oldType: listed ?? metadata,
     newType,
-    newNodeId: generateUnnamedNodeId(newType.node_type_id, workflow),
+    newNodeId: stored
+      ? generateUnnamedNodeId(newType.node_type_id, workflow)
+      : generateNodeId(newType.node_type_id, workflow.nodes),
     edges: workflow.edges,
     allNodes: workflow.nodes
   });
   const arrays = swappedArrays({
     oldNode: node,
     newType,
-    metadata: slim
-      ? {
-          node_type_id: newType.node_type_id,
-          ...(newType.version !== undefined && { version: newType.version })
-        }
-      : newType,
+    metadata:
+      slim && stored
+        ? {
+            node_type_id: newType.node_type_id,
+            ...(newType.version !== undefined && { version: newType.version })
+          }
+        : newType,
     preview,
     nodes: workflow.nodes,
     edges: workflow.edges

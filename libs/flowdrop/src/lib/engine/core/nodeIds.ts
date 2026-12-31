@@ -50,10 +50,10 @@ function names(value: unknown, id: string): boolean {
 
 /** Whether anything besides the nodes and edges still points at this id. */
 function isNamed(workflow: CoreWorkflow, id: string): boolean {
-  const { inputs = [], outputs = [] } = workflow.interface ?? {};
-  const bound = [...inputs, ...outputs].some((entry) =>
-    entry.bindings?.some((binding) => binding.nodeId === id)
-  );
+  const bound = [
+    ...(workflow.interface?.inputs ?? []),
+    ...(workflow.interface?.outputs ?? [])
+  ].some((entry) => entry.bindings?.some((binding) => binding.nodeId === id));
   if (bound) return true;
   if (workflow.playground?.chat?.replies?.some((reply) => reply.node_id === id)) return true;
   const metadata = workflow.metadata as { swimlanes?: unknown; buses?: unknown } | undefined;

@@ -27,6 +27,8 @@ import type {
 /** What these commands use of a {@link CommandContext}. */
 export type EditContext = Pick<CommandContext, 'getWorkflow' | 'typeMap' | 'nodeTypes'> & {
   dispatch: Pick<CommandDispatch, 'removeNode' | 'swapNode' | 'batchUpdate'>;
+  /** The workflow is as it is saved, not as an editor holds it (see {@link planSwap}). */
+  stored?: boolean;
 };
 
 /** The host said no (`can.add: false`); the server would refuse it too. */
@@ -98,7 +100,9 @@ export function executeSwapNode(
     return typeForbidden(newMetadata);
   }
 
-  const { nodes, edges, preview } = planSwap(workflow, node, newMetadata, context.nodeTypes);
+  const { nodes, edges, preview } = planSwap(workflow, node, newMetadata, context.nodeTypes, {
+    stored: context.stored
+  });
 
   if (context.dispatch.swapNode) {
     context.dispatch.swapNode({

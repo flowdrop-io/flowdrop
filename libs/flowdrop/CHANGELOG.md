@@ -15,12 +15,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   no longer finds these fields, and has to style the wires when it draws them (`EdgeStylingHelper` from
   `@flowdrop/flowdrop/editor`). `edge.data` is as before.
 
-### Fixed
-
-- **The `swap` command no longer gives the new node an id that is still named.** An interface binding, a Playground
-  reply, a lane or a bus can name a node that is gone; a swap that reused its id took them over. Such an id is now
-  skipped, so the number of the new node can be higher than before.
-
 ## [2.22.0] - 2026-12-27
 
 **Upgrading (hosts).** Nothing has to change in code. The editor now says step, note, caption and wire where it said node

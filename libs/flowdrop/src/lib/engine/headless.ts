@@ -77,6 +77,7 @@ function run({ workflow: start, nodeTypes, settings, commands }: RunInput): RunO
 
   const context: EditContext = {
     getWorkflow: () => workflow,
+    stored: true,
     nodeTypes,
     typeMap: buildTypeMap(nodeTypes),
     dispatch: {

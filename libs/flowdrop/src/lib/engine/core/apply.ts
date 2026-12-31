@@ -57,7 +57,9 @@ export function apply<W extends CoreWorkflow>(workflow: W, edit: Edit, env: Env)
       if (newType.can?.add === false && newType.node_type_id !== node.data.metadata?.node_type_id) {
         return { ok: false, code: 'FORBIDDEN', params };
       }
-      const { nodes, edges, preview } = planSwap(workflow, node, newType, env.nodeTypes);
+      const { nodes, edges, preview } = planSwap(workflow, node, newType, env.nodeTypes, {
+        stored: true
+      });
       return {
         ok: true,
         workflow: followSwap(workflow, {
