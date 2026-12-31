@@ -91,6 +91,7 @@
   import { page } from '$app/stores';
   import '$lib/styles/fonts/inter.css';
   import App from '$lib/components/App.svelte';
+  import { getDefaultInstance } from '$lib/stores/instanceContainer.svelte.js';
   import { initializeSettings } from '$lib/stores/settingsStore.svelte.js';
   import type { Workflow, WorkflowNode, NodeMetadata } from '$lib/types/index.js';
   import type { EditorLock } from '$lib/types/lock.js';
@@ -148,6 +149,16 @@
       next: 'edit' | 'readonly' | 'locked'
     ) => {
       editorMode = next;
+    };
+  }
+
+  // window.__rename(name) edits the workflow through the store, as a host command
+  // would, and returns the name the workflow has afterwards.
+  if (browser) {
+    (window as unknown as Record<string, unknown>).__rename = (name: string) => {
+      const { workflow } = getDefaultInstance();
+      workflow.updateName(name);
+      return workflow.current?.name;
     };
   }
 

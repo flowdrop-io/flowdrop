@@ -299,6 +299,10 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
   const { instance } = options;
   /** A locked workflow, or an editor the host mounted with a `mode` other than `edit`: no edits. */
   const isReadOnly = (): boolean => instance.workflow.locked || instance.readOnly;
+  // A read-only mount also locks the store under `testWhenLocked`, without a
+  // lock the user could remove: only then is "unlock it" not offered.
+  const canBeUnlocked = (): boolean =>
+    instance.workflow.locked && (instance.lock.isLocked || !instance.readOnly);
   // `run` and `run_status` go through the instance's run controller, so a run
   // an agent starts is the run the editor's run bar shows. The wrapped hooks
   // answer exactly as the host's do.
@@ -406,7 +410,7 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
     if (!context) return errorResult('NO_WORKFLOW', 'No workflow is loaded in this editor');
 
     // A locked editor refuses every change: say so now, do not ask first and refuse after.
-    if (isReadOnly() && needsApproval(commands)) return lockedResult(instance.workflow.locked);
+    if (isReadOnly() && needsApproval(commands)) return lockedResult(canBeUnlocked());
 
     // D3: reads and view changes run; document changes wait for the gate.
     if (needsApproval(commands)) {
@@ -502,7 +506,7 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
     }
 
     // The editor refuses a save while locked; do not ask for approval first.
-    if (isReadOnly()) return lockedResult(instance.workflow.locked);
+    if (isReadOnly()) return lockedResult(canBeUnlocked());
 
     const refused = await askHostGate('save');
     if (refused) return refused;

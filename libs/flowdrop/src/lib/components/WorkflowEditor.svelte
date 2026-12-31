@@ -251,6 +251,12 @@
     /** Switch the editor mode. The toolbar's Edit | Test switch is shown only when this is set. */
     onEditorModeChange?: (mode: 'edit' | 'test') => void;
     /**
+     * Keep the canvas toolbar (the Edit | Test switch, the run pill, Runs) when
+     * `mode` is `'readonly'` or `'locked'`. `App` passes its own `testWhenLocked`.
+     * @default false
+     */
+    testWhenLocked?: boolean;
+    /**
      * How much of the canvas's right side an open sheet covers, in px, read when
      * the view is fitted so the graph lands in the visible part. @default 0
      */
@@ -2907,9 +2913,9 @@
         {/if}
       </FlowDropZone>
 
-      <!-- Edit | Test, Run and the run bar change nothing in the workflow: a lock keeps them.
-           A host that offers Test on a read-only canvas passes `onEditorModeChange`. -->
-      {#if hostEditable || props.onEditorModeChange}
+      <!-- Edit | Test, Run and the run bar change nothing in the workflow: a lock keeps them,
+           and `testWhenLocked` keeps them on a read-only canvas. -->
+      {#if hostEditable || props.testWhenLocked}
         <CanvasToolbar
           bind:this={toolbarRef}
           editorMode={props.editorMode}

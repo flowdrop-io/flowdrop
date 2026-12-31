@@ -21,6 +21,27 @@ async function goto(page: Page, query: string): Promise<void> {
 
 const firstNode = (page: Page) => page.locator('.svelte-flow__node').first();
 
+/** Requests that would write a workflow, from now on. */
+function watchSaves(page: Page): string[] {
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== 'GET' && /\/api\/flowdrop\/workflows(\/[^/]+)?$/.test(path)) {
+      writes.push(`${request.method()} ${path}`);
+    }
+  });
+  return writes;
+}
+
+const saveButton = (page: Page) =>
+  page.locator('.flowdrop-navbar__primary-action', { hasText: 'Save' });
+
+const rename = (page: Page, name: string) =>
+  page.evaluate(
+    (next) => (window as never as { __rename: (n: string) => string }).__rename(next),
+    name
+  );
+
 test.describe('Test mode on a locked canvas', () => {
   test.beforeEach(async ({}, testInfo) => {
     test.skip(testInfo.project.name === 'Mobile Chrome', 'Editor requires desktop-width viewport');
@@ -29,10 +50,7 @@ test.describe('Test mode on a locked canvas', () => {
   for (const mode of ['locked', 'readonly']) {
     test(`mode=${mode}: Test works and nothing can be changed`, async ({ page }) => {
       await stubBackend(page);
-      let saves = 0;
-      page.on('request', (r) => {
-        if (r.method() === 'PUT' && r.url().includes('/workflows/')) saves++;
-      });
+      const writes = watchSaves(page);
       await goto(page, `mode=${mode}&testWhenLocked=1`);
       await expect(modeSwitch(page)).toBeVisible();
 
@@ -50,12 +68,14 @@ test.describe('Test mode on a locked canvas', () => {
       await firstNode(page).dblclick({ position: { x: 40, y: 20 } });
       const panel = page.locator('.config-panel').first();
       await expect(panel.locator('.flowdrop-lock-fence[data-locked]')).toBeVisible();
-      for (const field of await panel.locator('.flowdrop-lock-fence input:visible').all()) {
+      const fields = panel.locator('.flowdrop-lock-fence input:visible');
+      expect(await fields.count()).toBeGreaterThan(0);
+      for (const field of await fields.all()) {
         await expect(field).not.toBeEditable();
       }
-      await expect(
-        page.locator('.flowdrop-navbar__primary-action', { hasText: 'Save' })
-      ).toHaveAttribute('aria-disabled', 'true');
+      await expect(saveButton(page)).toHaveAttribute('aria-disabled', 'true');
+      await saveButton(page).click({ force: true });
+      await page.keyboard.press('ControlOrMeta+s');
 
       // Test: the Playground runs the workflow.
       await modeSwitch(page).getByRole('radio', { name: 'Test' }).click();
@@ -72,9 +92,21 @@ test.describe('Test mode on a locked canvas', () => {
       await expect(page.getByTestId('last-run-ask-assistant')).toHaveCount(0);
       await page.keyboard.press('n');
       await expect(page.getByTestId('node-library-popover')).toHaveCount(0);
-      expect(saves).toBe(0);
+      await page.keyboard.press('ControlOrMeta+s');
+      await page.waitForTimeout(500);
+      expect(writes).toEqual([]);
     });
   }
+
+  // The control for the assertions above: the same keys and hook do act here.
+  test('an editable canvas sends a save and takes the rename', async ({ page }) => {
+    await stubBackend(page);
+    const writes = watchSaves(page);
+    await goto(page, 'testWhenLocked=1');
+    expect(await rename(page, 'Renamed')).toBe('Renamed');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect.poll(() => writes.length).toBeGreaterThan(0);
+  });
 
   test('mode=locked without testWhenLocked: no switch, as before', async ({ page }) => {
     await goto(page, 'mode=locked&editorMode=test');
@@ -89,5 +121,6 @@ test.describe('Test mode on a locked canvas', () => {
     await expect(page.getByTestId('lock-banner')).toHaveCount(0);
     await expect(modeSwitch(page)).toBeVisible();
     await expect(page.locator('.svelte-flow__node.draggable')).toHaveCount(0);
+    expect(await rename(page, 'Renamed')).not.toBe('Renamed');
   });
 });

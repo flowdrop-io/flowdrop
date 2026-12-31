@@ -279,6 +279,24 @@ describe('an editor mounted with a mode other than edit', () => {
     expect(parse(await runtime.runTool('list_nodes', {})).code).not.toBe('LOCKED');
   });
 
+  it('keeps the read-only wording when the store also holds edits', async () => {
+    const { instance, runtime } = setup({ hooks: { onSave: vi.fn(async () => undefined) } });
+    instance.readOnly = true;
+    const release = instance.holdEdits();
+    for (const [verb, input] of [
+      ['add_node', { nodeTypeId: 'text_input' }],
+      ['save', {}]
+    ] as const) {
+      const said = JSON.stringify(parse(await runtime.runTool(verb, input)));
+      expect(said).not.toMatch(/unlock/);
+    }
+    // A real lock on top can be removed, and says so.
+    instance.lock.set({ reasons: [], actions: [] });
+    const locked = await runtime.runTool('add_node', { nodeTypeId: 'text_input' });
+    expect(JSON.stringify(parse(locked))).toMatch(/unlock/);
+    release();
+  });
+
   it('works again once the flag is cleared', async () => {
     const { instance, runtime } = setup();
     instance.readOnly = true;

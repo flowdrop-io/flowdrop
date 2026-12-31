@@ -2894,6 +2894,7 @@
         {contextMenu}
         gridVariant={themeConfig?.canvas?.grid ?? 'dots'}
         editorMode={effectiveEditorMode}
+        {testWhenLocked}
         onEditorModeChange={testModeAvailable ? (next) => fd.editorMode.set(next) : undefined}
         onOpenTest={testModeAvailable ? () => fd.editorMode.set('test') : undefined}
         onRun={runOffered ? () => void startRun() : undefined}

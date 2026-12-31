@@ -13,7 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   With `testWhenLocked: true` and `mode: 'locked'` or `'readonly'` (mount option of `mountFlowDropApp`, prop of `App`),
   the Edit | Test switch and the Playground work, and the workflow takes no edits at all: canvas, config, interface and
   Playground settings forms are read-only and Save is refused. No lock banner is shown; pass a `lock` for one, with no
-  actions when there is nothing to unlock. Default `false`: nothing changes without it.
+  actions when there is nothing to unlock. Default `false`: nothing changes without it. Such a mount keeps no browser
+  drafts, and leaves a stored one as it is.
+  **Note, unchanged:** `mode: 'locked'` or `'readonly'` on its own stops canvas editing but does not make the config
+  forms read-only or refuse Save. Only a `lock` or `testWhenLocked` does that.
 
 ### Changed
 

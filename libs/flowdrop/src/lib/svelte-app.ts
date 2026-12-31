@@ -1042,7 +1042,11 @@ export async function mountFlowDropApp(
   let unsubscribeDraftSettings: (() => void) | null = null;
   let cancelDraftOffer: (() => void) | null = null;
 
-  if (features.autoSaveDraft) {
+  // A mount opened for testing only can never change the workflow, so it runs no
+  // drafts at all: a draft an editable visit left behind is not touched.
+  const testOnly = testWhenLocked === true && mode !== undefined && mode !== 'edit';
+
+  if (features.autoSaveDraft && !testOnly) {
     // Instance-scoped prefix: every instance (including the default) gets
     // 'flowdrop:draft:<id>' sub-keys.
     const storageKey = getDraftStorageKey(workflow?.id, customDraftKey, fd.storagePrefix);
@@ -1134,11 +1138,7 @@ export async function mountFlowDropApp(
           { id: `flowdrop:draft-offer:${offerKey}` }
         );
       };
-      if (testWhenLocked && mode !== undefined && mode !== 'edit') {
-        // Nothing can be restored here: keep the draft for an editable visit.
-        const releaseFrozenHold = manager.holdDraft();
-        cancelDraftOffer = releaseFrozenHold;
-      } else if (fd.lock.isLocked) {
+      if (fd.lock.isLocked) {
         // A locked editor cannot restore, so the offer waits for the lock to go.
         // Meanwhile the workflow is clean and an autosave tick would delete the
         // draft: hold it until then.
