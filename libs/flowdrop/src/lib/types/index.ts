@@ -6,6 +6,7 @@ import type { Component } from 'svelte';
 import type { Node, Edge, XYPosition, ConnectionLineType } from '@xyflow/svelte';
 import type { EndpointConfig } from '../config/endpoints.js';
 import type { AuthProvider } from './auth.js';
+import { DEFAULT_HISTORY_TURN_LIMIT, INPUT_TURNS, OUTPUT_TURNS } from '../engine/core/turns.js';
 
 /**
  * Built-in node categories that ship with FlowDrop.
@@ -1768,26 +1769,21 @@ export type WorkflowInterfaceTurn = 'message' | 'history' | 'session_id' | 'mess
  *
  * @deprecated since 2.11.0, removed in 3.0, with {@link WorkflowInterfaceEntry.turn}.
  */
-export const WORKFLOW_INTERFACE_INPUT_TURNS: readonly WorkflowInterfaceTurn[] = [
-  'message',
-  'history',
-  'session_id',
-  'message_id'
-];
+export const WORKFLOW_INTERFACE_INPUT_TURNS: readonly WorkflowInterfaceTurn[] = INPUT_TURNS;
 
 /**
  * Turn values valid on an output entry, in selector order.
  *
  * @deprecated since 2.11.0, removed in 3.0, with {@link WorkflowInterfaceEntry.turn}.
  */
-export const WORKFLOW_INTERFACE_OUTPUT_TURNS: readonly WorkflowInterfaceTurn[] = ['reply'];
+export const WORKFLOW_INTERFACE_OUTPUT_TURNS: readonly WorkflowInterfaceTurn[] = OUTPUT_TURNS;
 
 /**
  * How many recent messages the server passes to a history input that states
  * no limit: a `history` port without `meta.limit`, or Playground settings
  * whose `history` gives none.
  */
-export const DEFAULT_HISTORY_TURN_LIMIT = 10;
+export { DEFAULT_HISTORY_TURN_LIMIT };
 
 /**
  * A workflow's chat binding, stored in its Playground settings: which

@@ -21,15 +21,28 @@ import type {
   PlaygroundReplyPort,
   Workflow,
   WorkflowInterface,
-  WorkflowInterfaceEntry,
   WorkflowPlayground
 } from '$lib/types/index.js';
 import type { PlaygroundChatInputKey } from '$lib/utils/workflowInterface.js';
+import { DEFAULT_HISTORY_TURN_LIMIT } from '$lib/types/index.js';
 import {
-  DEFAULT_HISTORY_TURN_LIMIT,
-  WORKFLOW_INTERFACE_INPUT_TURNS,
-  WORKFLOW_INTERFACE_OUTPUT_TURNS
-} from '$lib/types/index.js';
+  isPlaygroundChatSet,
+  KNOWN_TURNS,
+  normalizePlaygroundChat,
+  playgroundBoundInputs,
+  withPlaygroundChat,
+  withoutInterfaceTurns
+} from '../engine/core/playground.js';
+
+export {
+  isPlaygroundChatSet,
+  normalizePlaygroundChat,
+  playgroundBoundInputs,
+  rewritePlaygroundReplies,
+  withPlaygroundChat,
+  withoutInterfaceTurns,
+  withoutRepliesOnNodes
+} from '../engine/core/playground.js';
 
 /** The binding in effect for a workflow, and where it came from. */
 export interface ResolvedPlaygroundChat {
@@ -46,43 +59,6 @@ export function emptyPlaygroundChat(): PlaygroundChatBinding {
     message_id: null,
     replies: [],
     sub_workflow_replies: false
-  };
-}
-
-/**
- * A binding in its full shape, every key present. Malformed parts are dropped
- * rather than trusted (the server refuses them on save); a history limit that
- * is not a positive integer falls back to the default.
- */
-export function normalizePlaygroundChat(chat: unknown): PlaygroundChatBinding {
-  const source = isRecord(chat) ? chat : {};
-  const name = (value: unknown): string | null =>
-    typeof value === 'string' && value !== '' ? value : null;
-  const history = isRecord(source.history) ? source.history : null;
-  const historyInput = history ? name(history.input) : null;
-  const limit = history?.limit;
-  const replies: PlaygroundReplyPort[] = [];
-  for (const reply of Array.isArray(source.replies) ? source.replies : []) {
-    const nodeId = isRecord(reply) ? name(reply.node_id) : null;
-    const port = isRecord(reply) ? name(reply.port) : null;
-    if (nodeId !== null && port !== null) replies.push({ node_id: nodeId, port });
-  }
-  return {
-    message: name(source.message),
-    history:
-      historyInput === null
-        ? null
-        : {
-            input: historyInput,
-            limit:
-              typeof limit === 'number' && Number.isInteger(limit) && limit >= 1
-                ? limit
-                : DEFAULT_HISTORY_TURN_LIMIT
-          },
-    session_id: name(source.session_id),
-    message_id: name(source.message_id),
-    replies,
-    sub_workflow_replies: source.sub_workflow_replies === true
   };
 }
 
@@ -165,49 +141,12 @@ export function resolvePlaygroundChat(
   };
 }
 
-/** The interface inputs a binding fills (so a form must not ask for them). */
-export function playgroundBoundInputs(binding: PlaygroundChatBinding): Set<string> {
-  const ids = [
-    binding.message,
-    binding.history?.input ?? null,
-    binding.session_id,
-    binding.message_id
-  ];
-  return new Set(ids.filter((id): id is string => id !== null));
-}
-
-/** Whether a binding states anything at all (else it is the same as none). */
-export function isPlaygroundChatSet(binding: PlaygroundChatBinding): boolean {
-  return (
-    playgroundBoundInputs(binding).size > 0 ||
-    binding.replies.length > 0 ||
-    binding.sub_workflow_replies
-  );
-}
-
 /**
  * Whether a binding is half set: a message input is bound but no reply is,
  * so the person can type but nothing ever answers.
  */
 export function isPlaygroundChatHalfSet(binding: PlaygroundChatBinding): boolean {
   return binding.message !== null && binding.replies.length === 0;
-}
-
-/**
- * The `playground` value after replacing its stored binding. `null` (or a
- * binding that binds nothing) clears it: the workflow then has no stored
- * settings. Server-computed `resolved`/`source` are dropped, since they no
- * longer describe the workflow.
- */
-export function withPlaygroundChat(
-  playground: WorkflowPlayground | undefined,
-  chat: PlaygroundChatBinding | null
-): WorkflowPlayground {
-  const next = chat && isPlaygroundChatSet(chat) ? normalizePlaygroundChat(chat) : null;
-  const rest: WorkflowPlayground = { ...(playground ?? { chat: null }), chat: next };
-  delete rest.resolved;
-  delete rest.source;
-  return rest;
 }
 
 /** The binding in effect for the settings panel and the commands, and where it came from. */
@@ -393,107 +332,10 @@ export function followInterfaceInputEdit(
 }
 
 /**
- * The `playground` value after a node swap: replies on `oldNodeId` move to
- * `newNodeId`, each on the output port its mapping names. A reply whose port
- * has no mapping is left as it was, so it shows as a reply on a missing node
- * rather than vanishing (as interface bindings do). The same object when no
- * reply is on the old node.
- */
-export function rewritePlaygroundReplies(
-  playground: WorkflowPlayground | undefined,
-  oldNodeId: string,
-  newNodeId: string,
-  portMappings: ReadonlyArray<{
-    direction: 'input' | 'output';
-    oldPortId: string;
-    newPortId: string;
-  }>
-): WorkflowPlayground | undefined {
-  if (!playground?.chat) return playground;
-  const chat = normalizePlaygroundChat(playground.chat);
-  if (!chat.replies.some((reply) => reply.node_id === oldNodeId)) return playground;
-  const replies = chat.replies.map((reply) => {
-    if (reply.node_id !== oldNodeId) return reply;
-    const mapping = portMappings.find(
-      (candidate) => candidate.direction === 'output' && candidate.oldPortId === reply.port
-    );
-    return mapping ? { node_id: newNodeId, port: mapping.newPortId } : reply;
-  });
-  return withPlaygroundChat(playground, { ...chat, replies });
-}
-
-/**
- * The workflow once the nodes `removed` names are gone: Playground replies on
- * them are dropped, so the stored binding never prints a reply from a node the
- * workflow no longer has (the server refuses such a save). The inputs stay:
- * they name interface entries, not nodes. When that leaves settings that bind
- * nothing, the interface's deprecated `turn` marks go too, or they would take
- * over as the chat. The same object when no reply is on a removed node, or
- * nothing is stored.
- */
-export function withoutRepliesOnNodes<W extends Pick<Workflow, 'playground' | 'interface'>>(
-  workflow: W,
-  removed: ReadonlySet<string>
-): W {
-  if (!workflow.playground?.chat || removed.size === 0) return workflow;
-  const chat = normalizePlaygroundChat(workflow.playground.chat);
-  if (!chat.replies.some((reply) => removed.has(reply.node_id))) return workflow;
-  const playground = withPlaygroundChat(workflow.playground, {
-    ...chat,
-    replies: chat.replies.filter((reply) => !removed.has(reply.node_id))
-  });
-  const next: W = { ...workflow, playground };
-  if (playground.chat === null && workflow.interface !== undefined) {
-    next.interface = withoutInterfaceTurns(workflow.interface);
-  }
-  return next;
-}
-
-/**
  * Whether the interface still carries a deprecated `turn` mark this library
  * knows (one `withoutInterfaceTurns` removes).
  */
 export function hasKnownInterfaceTurns(workflowInterface: WorkflowInterface | undefined): boolean {
   const entries = [...(workflowInterface?.inputs ?? []), ...(workflowInterface?.outputs ?? [])];
   return entries.some((entry) => entry.turn !== undefined && KNOWN_TURNS.has(entry.turn));
-}
-
-/**
- * The interface with every deprecated `turn` mark this library knows removed
- * (and a history entry's `meta.limit`, which only `turn: history` gave a
- * meaning), for the step that moves the marks into Playground settings. Other
- * `meta` keys stay; an entry left with an empty `meta` loses the key. A turn
- * value from a newer server is not part of the move, so it stays and
- * round-trips verbatim.
- */
-export function withoutInterfaceTurns(
-  workflowInterface: WorkflowInterface | undefined
-): WorkflowInterface | undefined {
-  if (workflowInterface === undefined) return undefined;
-  const strip = (entry: WorkflowInterfaceEntry): WorkflowInterfaceEntry => {
-    if (entry.turn === undefined || !KNOWN_TURNS.has(entry.turn)) return entry;
-    const next: WorkflowInterfaceEntry = { ...entry };
-    delete next.turn;
-    if (entry.turn === 'history' && next.meta && 'limit' in next.meta) {
-      const meta = { ...next.meta };
-      delete meta.limit;
-      if (Object.keys(meta).length > 0) next.meta = meta;
-      else delete next.meta;
-    }
-    return next;
-  };
-  return {
-    ...workflowInterface,
-    ...(workflowInterface.inputs && { inputs: workflowInterface.inputs.map(strip) }),
-    ...(workflowInterface.outputs && { outputs: workflowInterface.outputs.map(strip) })
-  };
-}
-
-const KNOWN_TURNS: ReadonlySet<string> = new Set([
-  ...WORKFLOW_INTERFACE_INPUT_TURNS,
-  ...WORKFLOW_INTERFACE_OUTPUT_TURNS
-]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

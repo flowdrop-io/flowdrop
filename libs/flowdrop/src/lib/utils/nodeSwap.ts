@@ -9,19 +9,20 @@
 
 import { defaultMessages } from '../messages/defaults.js';
 import type { Messages } from '../messages/types.js';
-import type {
-  WorkflowNode,
-  WorkflowEdge,
-  NodeMetadata,
-  NodePort,
-  ConfigSchema,
-  ConfigValues,
-  NodeExtensions
-} from '../types/index.js';
+import {
+  DYNAMIC_PORT_KEYS,
+  previewSwap,
+  swappedArrays,
+  type DropWhy,
+  type SwapPortMapping
+} from '../engine/core/swap.js';
+import type { WorkflowNode, WorkflowEdge, NodeMetadata, NodePort } from '../types/index.js';
 import type { WorkflowValidationResult } from './validation.js';
 import { buildHandleId, extractPortId } from './handleIds.js';
 import type { PortCompatibilityChecker } from './connections.js';
 import { generateNodeId } from './nodeIds.js';
+
+export { mapConfig } from '../engine/core/swap.js';
 
 // =========================================================================
 // Types
@@ -30,13 +31,7 @@ import { generateNodeId } from './nodeIds.js';
 /**
  * Describes how a single port was remapped during a swap.
  */
-export interface PortMapping {
-  oldHandleId: string;
-  newHandleId: string;
-  oldPortId: string;
-  newPortId: string;
-  direction: 'input' | 'output';
-}
+export type PortMapping = SwapPortMapping;
 
 /**
  * An edge that could not be remapped and will be dropped.
@@ -192,12 +187,6 @@ export interface InteractiveSwapState {
   lostEdges: WorkflowEdge[];
 }
 
-// =========================================================================
-// Dynamic port keys that should never be carried over
-// =========================================================================
-
-const DYNAMIC_PORT_KEYS = new Set(['dynamicInputs', 'dynamicOutputs', 'branches']);
-
 /**
  * Dynamic port keys of a node config that hold a value and so are dropped by a
  * swap. Empty arrays, empty objects, null and undefined do not count.
@@ -249,103 +238,8 @@ export function compareSemver(a: string, b: string): number {
 }
 
 // =========================================================================
-// Config mapping
+// Swap execution
 // =========================================================================
-
-/**
- * Map config values from an old node to a new node's schema.
- *
- * - Keys present in both old config and new schema: carry over the old value
- * - Keys only in the new schema: use the schema default or newDefaults
- * - Keys only in the old config: discarded
- * - Dynamic port keys (dynamicInputs, dynamicOutputs, branches): never carried over
- */
-export function mapConfig(
-  oldConfig: ConfigValues,
-  newConfigSchema: ConfigSchema | undefined,
-  newDefaults: Record<string, unknown> = {}
-): { config: ConfigValues; carriedOver: string[]; reset: string[] } {
-  if (!newConfigSchema?.properties) {
-    return { config: {}, carriedOver: [], reset: [] };
-  }
-
-  const config: ConfigValues = {};
-  const carriedOver: string[] = [];
-  const reset: string[] = [];
-
-  for (const key of Object.keys(newConfigSchema.properties)) {
-    if (DYNAMIC_PORT_KEYS.has(key)) continue;
-
-    const schemaProp = newConfigSchema.properties[key];
-    const schemaDefault = schemaProp?.default;
-    const providedDefault = newDefaults[key];
-
-    if (key in oldConfig) {
-      config[key] = oldConfig[key];
-      carriedOver.push(key);
-    } else {
-      config[key] = providedDefault !== undefined ? providedDefault : schemaDefault;
-      reset.push(key);
-    }
-  }
-
-  return { config, carriedOver, reset };
-}
-
-// =========================================================================
-// Port matching
-// =========================================================================
-
-/**
- * Outcome of resolving an old port against the new node's ports.
- *
- * Discriminated on `port`: a successful resolution carries the matched port
- * and nothing else; only a failed one carries a `reason`. This makes it
- * impossible to read a drop reason off a successful match.
- */
-type PortResolution = { port: NodePort } | { port: null; reason: string };
-
-/**
- * Find the best matching port on the new node for a given old port.
- *
- * Two-pass strategy — exact matches only:
- * 1. Exact port ID match with compatible dataType
- * 2. Exact port name match (case-insensitive) with compatible dataType
- *
- * There is deliberately no fuzzy "first compatible dataType" fallback:
- * it silently rewired edges to the wrong port (e.g. a `text` edge landing
- * on `assistant_message`). If neither ID nor name matches, the edge is
- * dropped and reported instead.
- */
-function findMatchingPort(
-  oldPort: NodePort,
-  newPorts: NodePort[],
-  usedPortIds: Set<string>,
-  checker: PortCompatibilityChecker | null
-): NodePort | null {
-  const available = newPorts.filter((p) => p.type === oldPort.type && !usedPortIds.has(p.id));
-
-  const isCompatible = (a: NodePort, b: NodePort): boolean => {
-    if (!checker) return a.dataType === b.dataType;
-    // Check both directions since the port role (input vs output) matters
-    if (oldPort.type === 'input') {
-      // Old port is input → old dataType was the target; check any source can feed into new port
-      return checker.areDataTypesCompatible(a.dataType, b.dataType);
-    }
-    return checker.areDataTypesCompatible(b.dataType, a.dataType);
-  };
-
-  // Pass 1: exact ID match
-  const idMatch = available.find((p) => p.id === oldPort.id && isCompatible(oldPort, p));
-  if (idMatch) return idMatch;
-
-  // Pass 2: name match (case-insensitive)
-  const oldNameLower = oldPort.name.toLowerCase();
-  const nameMatch = available.find(
-    (p) => p.name.toLowerCase() === oldNameLower && isCompatible(oldPort, p)
-  );
-  return nameMatch ?? null;
-}
 
 /**
  * Resolve the port metadata for an edge endpoint on a given node.
@@ -388,10 +282,6 @@ export function computeSwapPreview(
   return computeSwapPreviewWithOptions(oldNode, newMetadata, edges, allNodes, { checker });
 }
 
-// =========================================================================
-// Swap execution
-// =========================================================================
-
 /**
  * Execute a node swap using a previously computed preview.
  *
@@ -404,80 +294,14 @@ export function executeSwap(
   allNodes: WorkflowNode[],
   allEdges: WorkflowEdge[]
 ): SwapResult {
-  const oldNodeId = oldNode.id;
-  const newNodeId = preview.newNodeId;
-
-  // Map config
-  const { config: mappedConfig } = mapConfig(
-    oldNode.data.config,
-    newMetadata.configSchema,
-    newMetadata.config
-  );
-
-  // A key the preview resets (for example "Use default" in the swap panel)
-  // takes the new node type's default: its provided config first, then the
-  // schema default. With neither, the key is left out, as for a fresh node.
-  for (const key of preview.configReset) {
-    if (!(key in mappedConfig)) continue;
-    const providedDefault = newMetadata.config?.[key];
-    const resolved =
-      providedDefault !== undefined
-        ? providedDefault
-        : newMetadata.configSchema?.properties?.[key]?.default;
-    if (resolved === undefined) {
-      delete mappedConfig[key];
-    } else {
-      mappedConfig[key] = resolved;
-    }
-  }
-
-  // Build the new node
-  const extensions: NodeExtensions = {
-    ...oldNode.data.extensions,
-    swap: {
-      previousNodeId: oldNodeId
-    }
-  };
-
-  const newNode: WorkflowNode = {
-    id: newNodeId,
-    type: 'universalNode',
-    position: { ...oldNode.position },
-    deletable: oldNode.deletable,
-    data: {
-      label: newMetadata.name,
-      config: mappedConfig,
-      metadata: newMetadata,
-      extensions
-    }
-  };
-
-  // Build dropped edge IDs set for fast lookup
-  const droppedEdgeIds = new Set(preview.droppedEdges.map((d) => d.edge.id));
-
-  // Build a map from old edge ID → new edge for kept edges
-  const keptEdgeMap = new Map<string, WorkflowEdge>();
-  for (const { edge, newEdge } of preview.keptEdges) {
-    keptEdgeMap.set(edge.id, newEdge);
-  }
-
-  // Build updated edges: skip dropped, replace kept, pass through unrelated
-  const updatedEdges: WorkflowEdge[] = [];
-  for (const edge of allEdges) {
-    if (droppedEdgeIds.has(edge.id)) continue;
-
-    const replacement = keptEdgeMap.get(edge.id);
-    if (replacement) {
-      updatedEdges.push(replacement);
-    } else {
-      updatedEdges.push(edge);
-    }
-  }
-
-  // Build updated nodes: replace old node with new node (preserving array order)
-  const updatedNodes = allNodes.map((node) => (node.id === oldNodeId ? newNode : node));
-
-  return { updatedNodes, updatedEdges };
+  const { nodes, edges } = swappedArrays({
+    oldNode,
+    newType: newMetadata,
+    preview,
+    nodes: allNodes,
+    edges: allEdges
+  });
+  return { updatedNodes: nodes, updatedEdges: edges };
 }
 
 // =========================================================================
@@ -527,6 +351,20 @@ function classifyMatch(oldPort: NodePort, matchedPort: NodePort | null): MatchQu
   return 'type';
 }
 
+/** A preview's reason for a dropped wire, as the swap panel words it. */
+function droppedReason(dropped: DropWhy, newMetadata: NodeMetadata): string {
+  switch (dropped.why) {
+    case 'manual':
+      return 'Manually dropped';
+    case 'strategy':
+      return 'Dropped by strategy';
+    case 'unknown-port':
+      return 'Port not found on original node';
+    case 'no-match':
+      return `No matching ${dropped.direction} port for "${dropped.portId}" on "${newMetadata.name}"`;
+  }
+}
+
 /**
  * Compute a swap preview with full options support (strategies, overrides).
  *
@@ -543,211 +381,21 @@ export function computeSwapPreviewWithOptions(
   allNodes: WorkflowNode[],
   options: SwapOptions
 ): SwapPreview {
-  const checker = options.checker ?? null;
-  const oldNodeId = oldNode.id;
-  const newNodeId = generateNodeId(newMetadata.node_type_id, allNodes);
-
-  // Collect connected edges
-  const connectedEdges = edges.filter((e) => e.source === oldNodeId || e.target === oldNodeId);
-
-  // Try strategy-based port mapping
-  let strategyPortMap: Record<string, string | null> | undefined;
-  let strategyConfigMap:
-    | Record<string, { action: 'carry' | 'reset' | 'set'; value?: unknown }>
-    | undefined;
-
-  if (options.strategies?.length) {
-    const ctx: SwapStrategyContext = {
-      oldNode,
-      newMetadata,
-      edges,
-      allNodes,
-      checker
-    };
-    for (const strategy of options.strategies) {
-      if (strategy.canHandle(ctx)) {
-        strategyPortMap = strategy.mapPorts?.(ctx);
-        strategyConfigMap = strategy.mapConfig?.(ctx);
-        break; // first match wins
-      }
-    }
-  }
-
-  // Build port override lookup (highest priority)
-  const portOverrideLookup = new Map<string, string | null>();
-  for (const override of options.portOverrides ?? []) {
-    portOverrideLookup.set(`${override.direction}:${override.oldPortId}`, override.newPortId);
-  }
-
-  // Track ports on the new node claimed by a DIFFERENT old port
-  const usedInputPortIds = new Set<string>();
-  const usedOutputPortIds = new Set<string>();
-
-  // Memoized old-port → new-port resolutions so every edge anchored on the
-  // same old port maps to the same new port (multi-connection ports, fan-outs).
-  const portResolutions = new Map<string, PortResolution>();
-
-  /** Resolve a new port for an old port through the priority cascade. */
-  const resolveNewPort = (
-    oldPort: NodePort,
-    direction: 'input' | 'output',
-    usedPorts: Set<string>
-  ): PortResolution => {
-    const newPorts = direction === 'input' ? newMetadata.inputs : newMetadata.outputs;
-
-    // Priority 1: Manual port override
-    const overrideKey = `${direction}:${oldPort.id}`;
-    if (portOverrideLookup.has(overrideKey)) {
-      const overrideNewPortId = portOverrideLookup.get(overrideKey)!;
-      if (overrideNewPortId === null) {
-        return { port: null, reason: 'Manually dropped' };
-      }
-      const overridePort = newPorts.find((p) => p.id === overrideNewPortId);
-      if (overridePort) {
-        return { port: overridePort };
-      }
-    }
-
-    // Priority 2: Strategy port mapping
-    if (strategyPortMap && oldPort.id in strategyPortMap) {
-      const strategyNewPortId = strategyPortMap[oldPort.id];
-      if (strategyNewPortId === null) {
-        return { port: null, reason: 'Dropped by strategy' };
-      }
-      const strategyPort = newPorts.find((p) => p.id === strategyNewPortId);
-      if (strategyPort && !usedPorts.has(strategyPort.id)) {
-        return { port: strategyPort };
-      }
-    }
-
-    // Priority 3: Built-in exact matching (ID, then name)
-    const match = findMatchingPort(oldPort, newPorts, usedPorts, checker);
-    if (!match) {
-      return {
-        port: null,
-        reason: `No matching ${direction} port for "${oldPort.id}" on "${newMetadata.name}"`
-      };
-    }
-    return { port: match };
-  };
-
-  const keptEdges: SwapPreview['keptEdges'] = [];
-  const droppedEdges: SwapPreview['droppedEdges'] = [];
-
-  for (const edge of connectedEdges) {
-    const isSource = edge.source === oldNodeId;
-    const direction: 'input' | 'output' = isSource ? 'output' : 'input';
-    const handleId = isSource ? edge.sourceHandle : edge.targetHandle;
-    const usedPorts = isSource ? usedOutputPortIds : usedInputPortIds;
-
-    const oldPort = resolvePort(oldNode, handleId, direction);
-    if (!oldPort) {
-      droppedEdges.push({ edge, reason: 'Port not found on original node' });
-      continue;
-    }
-
-    const matchKey = `${direction}:${oldPort.id}`;
-    let resolved = portResolutions.get(matchKey);
-    if (!resolved) {
-      resolved = resolveNewPort(oldPort, direction, usedPorts);
-      portResolutions.set(matchKey, resolved);
-      if (resolved.port) usedPorts.add(resolved.port.id);
-    }
-
-    if (!resolved.port) {
-      droppedEdges.push({ edge, reason: resolved.reason });
-      continue;
-    }
-
-    const newHandleId = buildHandleId(newNodeId, direction, resolved.port.id);
-    const newEdge: WorkflowEdge = { ...edge };
-    if (isSource) {
-      newEdge.source = newNodeId;
-      newEdge.sourceHandle = newHandleId;
-    } else {
-      newEdge.target = newNodeId;
-      newEdge.targetHandle = newHandleId;
-    }
-    keptEdges.push({ edge, newEdge });
-  }
-
-  // Resolve every declared port on the old node — not just the ones touched
-  // by a connected edge above — through the same override/strategy/matching
-  // cascade, reusing cached resolutions so an edge-driven port isn't matched
-  // twice. This is what workflow.interface bindings rewrite through; an
-  // interface binding may point at a port with no edge at all.
-  const portMappings: PortMapping[] = [];
-  for (const direction of ['input', 'output'] as const) {
-    const oldPorts =
-      direction === 'input' ? oldNode.data.metadata.inputs : oldNode.data.metadata.outputs;
-    const usedPorts = direction === 'input' ? usedInputPortIds : usedOutputPortIds;
-    for (const oldPort of oldPorts) {
-      const matchKey = `${direction}:${oldPort.id}`;
-      let resolved = portResolutions.get(matchKey);
-      if (!resolved) {
-        resolved = resolveNewPort(oldPort, direction, usedPorts);
-        portResolutions.set(matchKey, resolved);
-        if (resolved.port) usedPorts.add(resolved.port.id);
-      }
-      if (resolved.port) {
-        portMappings.push({
-          oldHandleId: buildHandleId(oldNodeId, direction, oldPort.id),
-          newHandleId: buildHandleId(newNodeId, direction, resolved.port.id),
-          oldPortId: oldPort.id,
-          newPortId: resolved.port.id,
-          direction
-        });
-      }
-    }
-  }
-
-  // Config mapping — apply strategy then overrides
-  const { carriedOver, reset } = mapConfig(
-    oldNode.data.config,
-    newMetadata.configSchema,
-    newMetadata.config
-  );
-
-  // Apply strategy config overrides
-  if (strategyConfigMap) {
-    for (const [key, mapping] of Object.entries(strategyConfigMap)) {
-      if (mapping.action === 'carry' && key in oldNode.data.config) {
-        if (!carriedOver.includes(key)) carriedOver.push(key);
-        const resetIdx = reset.indexOf(key);
-        if (resetIdx >= 0) reset.splice(resetIdx, 1);
-      } else if (mapping.action === 'reset') {
-        if (!reset.includes(key)) reset.push(key);
-        const carryIdx = carriedOver.indexOf(key);
-        if (carryIdx >= 0) carriedOver.splice(carryIdx, 1);
-      }
-    }
-  }
-
-  // Apply manual config overrides (highest priority)
-  for (const override of options.configOverrides ?? []) {
-    if (override.action === 'carry' && override.key in oldNode.data.config) {
-      if (!carriedOver.includes(override.key)) carriedOver.push(override.key);
-      const resetIdx = reset.indexOf(override.key);
-      if (resetIdx >= 0) reset.splice(resetIdx, 1);
-    } else if (override.action === 'reset') {
-      if (!reset.includes(override.key)) reset.push(override.key);
-      const carryIdx = carriedOver.indexOf(override.key);
-      if (carryIdx >= 0) carriedOver.splice(carryIdx, 1);
-    } else if (override.action === 'set') {
-      if (!carriedOver.includes(override.key)) carriedOver.push(override.key);
-      const resetIdx = reset.indexOf(override.key);
-      if (resetIdx >= 0) reset.splice(resetIdx, 1);
-    }
-  }
-
+  const preview = previewSwap<WorkflowNode, WorkflowEdge, NodeMetadata>({
+    oldNode,
+    oldType: oldNode.data.metadata,
+    newType: newMetadata,
+    newNodeId: generateNodeId(newMetadata.node_type_id, allNodes),
+    edges,
+    allNodes,
+    options
+  });
   return {
-    keptEdges,
-    droppedEdges,
-    hasDataLoss: droppedEdges.length > 0,
-    newNodeId,
-    configCarriedOver: carriedOver,
-    configReset: reset,
-    portMappings
+    ...preview,
+    droppedEdges: preview.droppedEdges.map((dropped) => ({
+      edge: dropped.edge,
+      reason: droppedReason(dropped, newMetadata)
+    }))
   };
 }
 

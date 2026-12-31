@@ -17,7 +17,7 @@ import type {
 } from '../../types/index.js';
 import { applyConnectionData } from '../edgeStyling.js';
 import { buildHandleId } from '../handleIds.js';
-import type { PortMapping } from '../nodeSwap.js';
+import type { SwapPortMapping as PortMapping } from '../../engine/core/swap.js';
 import { isTriggerEventInput } from '../reservedPorts.js';
 import { closesLoop } from './loop.js';
 import { busInputName, busLineName, isConfigKey } from './names.js';
