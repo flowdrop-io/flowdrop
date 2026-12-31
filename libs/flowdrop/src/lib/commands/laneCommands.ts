@@ -44,15 +44,21 @@ import {
   swimlanesBox
 } from '../utils/swimlanes/geometry.js';
 import { laneId, swimlanesId, laneName } from '../utils/swimlanes/names.js';
-import {
-  ownNodes,
-  readSwimlanes,
-  storedSwimlanes,
-  unreadableSwimlanes
-} from '../utils/swimlanes/read.js';
+import { storedSwimlanes, unreadableSwimlanes } from '../utils/swimlanes/read.js';
 import { settle } from '../utils/swimlanes/settle.js';
 import { layoutGraphOf } from './busPaths.js';
-import { hasLanes } from './laneLayout.js';
+import {
+  andThen,
+  hasLanes,
+  laneChanges,
+  nameOfLane,
+  namedLanes,
+  same,
+  setName,
+  setsOf,
+  titleOf,
+  type NamedLane
+} from './laneText.js';
 import {
   fail,
   listCapped,
@@ -76,59 +82,28 @@ const no = (message: string) => ({
   result: fail('INVALID_ARGUMENT', message)
 });
 
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
 // ============================================================================
 // Reading: sets and lanes by name
 // ============================================================================
 
-const setsOf = (workflow: Workflow) => {
-  const ids = new Set(workflow.nodes.map((node) => node.id));
-  return [...ownNodes(readSwimlanes(workflow), (id) => ids.has(id))].sort(
-    ([, a], [, b]) => a.at[1] - b.at[1] || a.at[0] - b.at[0]
-  );
-};
-
-const setName = (setId: string, set: WorkflowSwimlanes) => set.label || setId;
-
-/** A lane without a name is the set when it is alone in it, else it goes by its id. */
-const nameOfLane = (setId: string, set: WorkflowSwimlanes, lane: { id: string; label: string }) =>
-  lane.label || (set.lanes.length === 1 ? setName(setId, set) : lane.id);
-
-interface Lane {
-  setId: string;
-  laneId: string;
-  set: string;
-  name: string;
+interface Lane extends NamedLane {
   /** What the canvas calls the lane and its set when they have no label. */
   shown: { set: string; name: string };
-  nodes: string[];
 }
 
 const shownSet = (set: WorkflowSwimlanes) => set.label || defaultMessages.swimlanes.unnamed;
 
-const lanesOf = (workflow: Workflow): Lane[] =>
-  setsOf(workflow).flatMap(([setId, set]) =>
-    set.lanes.map((lane) => ({
-      setId,
-      laneId: lane.id,
-      set: setName(setId, set),
-      name: nameOfLane(setId, set, lane),
-      shown: {
-        set: shownSet(set),
-        name: laneName(set, lane, defaultMessages.swimlanes)
-      },
-      nodes: lane.nodes
-    }))
-  );
-
-/** A lane's name, with its set's when two sets have a lane of that name. */
-function titleOf(all: readonly Lane[], lane: Lane): string {
-  const another = (other: Lane) => other.setId !== lane.setId || other.laneId !== lane.laneId;
-  return all.some((other) => another(other) && same(other.name, lane.name))
-    ? `${lane.set} / ${lane.name}`
-    : lane.name;
-}
+const lanesOf = (workflow: Workflow): Lane[] => {
+  const sets = new Map(setsOf(workflow));
+  return namedLanes(workflow).map((named) => {
+    const set = sets.get(named.setId)!;
+    const lane = set.lanes.find((entry) => entry.id === named.laneId)!;
+    return {
+      ...named,
+      shown: { set: shownSet(set), name: laneName(set, lane, defaultMessages.swimlanes) }
+    };
+  });
+};
 
 /** The sets and lanes with their nodes, or undefined when there are none. */
 export function describeLanes(workflow: Workflow): LanesDescription | undefined {
@@ -224,45 +199,6 @@ function findTarget(
 // ============================================================================
 // Saying what happened
 // ============================================================================
-
-/**
- * What changed for the cards and sets, in words: who is in another lane now,
- * who is in none, and which set was left empty. Empty when nothing did.
- */
-export function laneChanges(before: Workflow, after: Workflow): string {
-  const [then, now] = [lanesOf(before), lanesOf(after)];
-  const where = (lanes: Lane[], id: string) => lanes.find((lane) => lane.nodes.includes(id));
-  const key = (lane: Lane | undefined) => lane && `${lane.setId}/${lane.laneId}`;
-  const joined = new Map<string, string[]>();
-  const left: string[] = [];
-  for (const { id } of after.nodes) {
-    const [was, is] = [where(then, id), where(now, id)];
-    if (key(was) === key(is)) continue;
-    if (!is) left.push(toShortId(id));
-    else {
-      const title = titleOf(now, is);
-      joined.set(title, [...(joined.get(title) ?? []), toShortId(id)]);
-    }
-  }
-  const empty = setsOf(after).filter(([setId]) => {
-    const holds = (lanes: Lane[]) =>
-      lanes.some((lane) => lane.setId === setId && lane.nodes.length > 0);
-    return holds(then) && !holds(now);
-  });
-  return [
-    ...[...joined].map(
-      ([title, ids]) => `${listCapped(ids)} ${ids.length === 1 ? 'is' : 'are'} now in "${title}".`
-    ),
-    ...(left.length ? [`No longer in a lane: ${listCapped(left)}.`] : []),
-    ...empty.map(([id, set]) => `The set "${setName(id, set)}" has no nodes in it now.`)
-  ].join(' ');
-}
-
-/** A sentence after a message that may not end in a full stop. */
-export function andThen(message: string, more: string): string {
-  if (!more) return message;
-  return `${message}${/[.!?]$/.test(message) ? '' : '.'} ${more}`;
-}
 
 // ============================================================================
 // Writing

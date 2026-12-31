@@ -97,7 +97,10 @@ export function nodeNotFoundMessage(nodeId: string, nodes: WorkflowNode[]): stri
     : `Node not found: ${nodeId}. Nodes in this workflow: ${listCapped(ids)}.`;
 }
 
-export function typeNotFoundMessage(typeId: string, context: CommandContext): string {
+export function typeNotFoundMessage(
+  typeId: string,
+  context: Pick<CommandContext, 'nodeTypes'>
+): string {
   const ids = offeredTypes(context.nodeTypes).map((m) => toShortTypeId(m.node_type_id));
   const near = nearMisses(typeId, ids);
   const hint =

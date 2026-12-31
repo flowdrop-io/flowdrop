@@ -18,27 +18,25 @@ import type { HistoryService } from '../services/historyService.js';
 import { WORKFLOW_SCHEMA_VERSION } from '$lib/schemas/index.js';
 import type { PortMapping } from '../utils/nodeSwap.js';
 import type { WorkflowInterfaceEntry } from '$lib/types/index.js';
-import { interfaceBoundHandles, rewriteInterfaceBindings } from '../utils/workflowInterface.js';
+import { interfaceBoundHandles } from '../utils/workflowInterface.js';
 import {
   followInterfaceInputEdit,
-  rewritePlaygroundReplies,
   withoutInterfaceTurns,
-  withoutRepliesOnNodes,
   type InterfaceInputEdit
 } from '../utils/playgroundChat.js';
+import { withoutNode, withoutRepliesOnRemovedNodes } from '../engine/core/delete.js';
+import { followSwap } from '../engine/core/swap.js';
+import { settle, type SwapHint } from '../engine/drawing/settle.js';
 import * as bus from '../utils/bus/edits.js';
 import { busId } from '../utils/bus/names.js';
 import { storedBuses } from '../utils/bus/read.js';
 import { indexWiredHandles } from '../utils/wiredHandles.js';
-import { reconcileBuses } from '../utils/bus/reconcile.js';
-import { withoutWorkflowEdgeDrawing } from '../utils/edgeDrawing.js';
 import * as cards from '../utils/swimlanes/cards.js';
 import { cardSizes } from '../utils/swimlanes/sizes.js';
 import type { SizeOf } from '../utils/swimlanes/draft.js';
 import * as lanes from '../utils/swimlanes/edits.js';
 import { laneId, swimlanesId } from '../utils/swimlanes/names.js';
 import { readSwimlanes, storedSwimlanes } from '../utils/swimlanes/read.js';
-import { reconcileSwimlanes } from '../utils/swimlanes/reconcile.js';
 
 type WorkflowMetadata = Workflow['metadata'];
 
@@ -737,35 +735,26 @@ export class WorkflowStore {
   }
 
   /**
-   * The one place a workflow is put into the store, so the drawn buses and lanes
-   * never lag behind the nodes and edges. While a config field is being edited
-   * the buses wait for {@link finalizeNodeConfig}: a port renamed key by key
-   * would otherwise lose its line half-way through. A config edit changes no
-   * node id, so the lanes need not wait. What only says how a wire is drawn
-   * (see {@link withoutWorkflowEdgeDrawing}) is dropped here.
+   * The one place a workflow is put into the store, so the drawing never lags
+   * behind the nodes and edges (see {@link settle}). While a config field is
+   * being edited the buses wait for {@link finalizeNodeConfig}.
    */
-  #setWorkflow(workflow: Workflow, before: Workflow | null = this.#workflow): Workflow {
-    const wires = withoutWorkflowEdgeDrawing(workflow);
-    const next = reconcileSwimlanes(
-      this.#configEditKey === null ? reconcileBuses(wires, before) : wires
-    );
+  #setWorkflow(
+    workflow: Workflow,
+    before: Workflow | null = this.#workflow,
+    swap?: SwapHint
+  ): Workflow {
+    const next = settle(before, workflow, swap, { buses: this.#configEditKey === null });
     this.#workflow = next;
     return next;
   }
 
   /**
-   * The workflow with Playground replies on nodes it lost since the current one
-   * dropped, so every way of removing a node (canvas, console, clear) keeps the
-   * replies pointing at live nodes. Cheap when nothing is stored: node moves
-   * call this on every drag.
+   * The workflow without the Playground replies on nodes it lost since the
+   * current one, for the writes that hand in whole arrays.
    */
   #withoutRepliesOnRemovedNodes(next: Workflow): Workflow {
-    const previous = this.#workflow;
-    if (!previous || previous.nodes === next.nodes) return next;
-    if (!next.playground?.chat?.replies?.length) return next;
-    const kept = new Set(next.nodes.map((node) => node.id));
-    const removed = new Set(previous.nodes.map((node) => node.id).filter((id) => !kept.has(id)));
-    return withoutRepliesOnNodes(next, removed);
+    return this.#workflow ? withoutRepliesOnRemovedNodes(this.#workflow, next) : next;
   }
 
   // -----------------------------------------------------------------------
@@ -930,16 +919,10 @@ export class WorkflowStore {
    */
   removeNode(nodeId: string): void {
     if (!this.#workflow || this.#locked) return;
-    this.#setWorkflow(
-      this.#withoutRepliesOnRemovedNodes({
-        ...this.#workflow,
-        nodes: this.#workflow.nodes.filter((node) => node.id !== nodeId),
-        edges: this.#workflow.edges.filter(
-          (edge) => edge.source !== nodeId && edge.target !== nodeId
-        ),
-        metadata: buildMetadata(this.#workflow.metadata)
-      })
-    );
+    this.#setWorkflow({
+      ...withoutNode(this.#workflow, nodeId),
+      metadata: buildMetadata(this.#workflow.metadata)
+    });
     this.#pushToHistory('Delete node');
     this.#bumpVersion();
     this.#notifyWorkflowChange('node_remove');
@@ -1178,43 +1161,12 @@ export class WorkflowStore {
   }): void {
     if (!this.#workflow || this.#locked) return;
     // Node swap is the one mutation that actively moves interface bindings —
-    // every other mutation (including delete) leaves them untouched. The chat
-    // binding's replies name node ports directly, so they move with it.
-    const playgroundAfterSwap =
-      updates.oldNodeId && updates.newNodeId
-        ? rewritePlaygroundReplies(
-            this.#workflow.playground,
-            updates.oldNodeId,
-            updates.newNodeId,
-            updates.portMappings ?? []
-          )
-        : this.#workflow.playground;
-    const interfaceAfterSwap =
-      updates.oldNodeId && updates.newNodeId
-        ? rewriteInterfaceBindings(
-            this.#workflow.interface,
-            updates.oldNodeId,
-            updates.newNodeId,
-            updates.portMappings ?? []
-          )
-        : this.#workflow.interface;
-    const swapped: Workflow = {
-      ...this.#workflow,
-      nodes: updates.nodes,
-      edges: updates.edges,
-      interface: interfaceAfterSwap,
-      ...(playgroundAfterSwap !== undefined && { playground: playgroundAfterSwap }),
-      metadata: buildMetadata(this.#workflow.metadata)
-    };
-    const edgesBefore = this.#workflow.edges;
+    // every other mutation (including delete) leaves them untouched.
     const { oldNodeId, newNodeId, portMappings = [] } = updates;
     this.#setWorkflow(
-      oldNodeId && newNodeId
-        ? cards.followSwimlaneSwap(
-            bus.followBusSwap(swapped, { edgesBefore, oldNodeId, newNodeId, portMappings }),
-            { from: oldNodeId, to: newNodeId }
-          )
-        : swapped
+      { ...followSwap(this.#workflow, updates), metadata: buildMetadata(this.#workflow.metadata) },
+      this.#workflow,
+      oldNodeId && newNodeId ? { from: oldNodeId, to: newNodeId, ports: portMappings } : undefined
     );
     this.#pushToHistory(updates.description ?? 'Swap node');
     this.#bumpVersion();

@@ -33,8 +33,8 @@ import {
   resolveNode,
   toShortId
 } from './helpers.js';
-import { andThen, laneChanges, settleCards, writeLaneChange } from './laneCommands.js';
-import { hasLanes } from './laneLayout.js';
+import { settleCards, writeLaneChange } from './laneCommands.js';
+import { andThen, hasLanes, laneChanges } from './laneText.js';
 import type {
   Command,
   CommandContext,

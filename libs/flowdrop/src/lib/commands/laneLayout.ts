@@ -54,10 +54,6 @@ function storedSets(workflow: Workflow): Map<string, WorkflowSwimlanes> {
   return new Map(sets);
 }
 
-export function hasLanes(workflow: Workflow): boolean {
-  return readSwimlanes(workflow).size > 0;
-}
-
 /** The sets as the layout model takes them; a listed node that is gone is left out. */
 export function laneSetsOf(workflow: Workflow): LayoutLaneSet[] {
   const ids = new Set(workflow.nodes.map((node) => node.id));
