@@ -106,4 +106,51 @@ describe('App test blocker lifecycle', () => {
     expect(fd.editorMode.effective).toBe('edit');
     fd.destroy();
   });
+
+  async function loaded(fd: ReturnType<typeof createFlowDropInstance>): Promise<void> {
+    for (let i = 0; i < 300 && fd.workflow.current?.id !== 'wf-blocker'; i++) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    await settle();
+  }
+
+  for (const mode of ['readonly', 'locked'] as const) {
+    it(`testWhenLocked offers Test on a ${mode} editor, which takes no edits`, async () => {
+      const fd = createFlowDropInstance({ id: `frozen-${mode}` });
+      mountApp(fd, { mode, testWhenLocked: true, editorMode: 'test' });
+      await loaded(fd);
+      expect(fd.editorMode.testBlocker).toBeNull();
+      expect(fd.editorMode.effective).toBe('test');
+      expect(fd.readOnly).toBe(true);
+      expect(fd.workflow.locked).toBe(true);
+      fd.workflow.updateName('changed');
+      expect(fd.workflow.current?.name).toBe('wf-blocker');
+      // Removing a lock does not end the hold.
+      fd.lock.set({ reasons: [], actions: [] });
+      fd.lock.clear();
+      expect(fd.workflow.locked).toBe(true);
+
+      unmount(app!);
+      app = null;
+      expect(fd.workflow.locked).toBe(false);
+      fd.destroy();
+    });
+  }
+
+  it('testWhenLocked changes nothing on an editable editor', async () => {
+    const fd = createFlowDropInstance({ id: 'frozen-edit' });
+    mountApp(fd, { testWhenLocked: true });
+    await loaded(fd);
+    expect(fd.workflow.locked).toBe(false);
+    fd.destroy();
+  });
+
+  it('without testWhenLocked a locked mode takes no hold on the store', async () => {
+    const fd = createFlowDropInstance({ id: 'frozen-off' });
+    mountApp(fd, { mode: 'locked' });
+    await loaded(fd);
+    expect(fd.workflow.locked).toBe(false);
+    expect(fd.editorMode.testBlocker).toContain('read-only');
+    fd.destroy();
+  });
 });

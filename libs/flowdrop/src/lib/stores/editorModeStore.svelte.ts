@@ -4,8 +4,9 @@
  * `edit` is the editor as it has always been. `test` docks the Playground in
  * the left slot, keeps the inspector open and lets badges follow a run. It is
  * a second axis beside the `mode` prop of `App` (`edit | readonly | locked`),
- * which says whether the canvas may be changed at all: Test mode is only
- * ever in effect on an editable canvas (see `App`).
+ * which says whether the canvas may be changed at all: Test mode is in effect
+ * only on an editable canvas, unless the host passes `testWhenLocked` (see
+ * `App`). A `lock` never takes it away.
  *
  * One store per instance, so two editors on a page switch independently. This
  * is the one place to change the mode from outside the navbar: the Edit |

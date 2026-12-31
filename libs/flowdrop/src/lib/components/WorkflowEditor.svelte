@@ -2907,8 +2907,9 @@
         {/if}
       </FlowDropZone>
 
-      <!-- Edit | Test, Run and the run bar change nothing in the workflow: a lock keeps them. -->
-      {#if hostEditable}
+      <!-- Edit | Test, Run and the run bar change nothing in the workflow: a lock keeps them.
+           A host that offers Test on a read-only canvas passes `onEditorModeChange`. -->
+      {#if hostEditable || props.onEditorModeChange}
         <CanvasToolbar
           bind:this={toolbarRef}
           editorMode={props.editorMode}

@@ -19,10 +19,10 @@
 
   let { children }: { children: Snippet } = $props();
   const fd = getInstance();
-  provideFormReadOnly(() => fd.lock.isLocked);
+  provideFormReadOnly(() => fd.workflow.locked);
 </script>
 
-<div class="flowdrop-lock-fence" data-locked={fd.lock.isLocked ? '' : undefined}>
+<div class="flowdrop-lock-fence" data-locked={fd.workflow.locked ? '' : undefined}>
   {@render children()}
 </div>
 

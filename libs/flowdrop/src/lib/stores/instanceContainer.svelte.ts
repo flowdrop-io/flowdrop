@@ -239,6 +239,13 @@ export interface FlowDropInstance {
    */
   provideReadOnly(read: () => boolean): () => void;
   /**
+   * Make the workflow store refuse every edit, as a lock does but without the
+   * banner, until the returned function is called. Holds add up, and removing
+   * the lock does not end them. Called by `App` (`testWhenLocked`); a host uses
+   * `lock` instead.
+   */
+  holdEdits(): () => void;
+  /**
    * Whether this editor offers the workflow interface
    * (`features.workflowInterface`). True unless a mounted editor says otherwise.
    * The canvas, the Console and the agent tools read it here.
@@ -392,7 +399,15 @@ export function createFlowDropInstance(options: CreateInstanceOptions = {}): Flo
   // A lock makes the workflow store refuse every edit, whoever asks.
   const lock = new EditorLockStore();
   // The lock store blurs a field being typed in before it locks, so that edit lands first.
-  lock.onChange((locked) => workflow.setLocked(locked));
+  // Plain values: a hold can be released while a component is torn down, where
+  // state can still read as it was before.
+  let lockOn = false;
+  let editHolds = 0;
+  const applyLocked = (): void => workflow.setLocked(lockOn || editHolds > 0);
+  lock.onChange((locked) => {
+    lockOn = locked;
+    applyLocked();
+  });
   const historyBindings = new HistoryStore(history);
   // A locked workflow keeps its history where it is: undo and redo would only
   // move the position, because the store refuses the restore.
@@ -529,6 +544,17 @@ export function createFlowDropInstance(options: CreateInstanceOptions = {}): Flo
     },
     set readOnly(value) {
       readOnlyFlag = value;
+    },
+    holdEdits() {
+      editHolds += 1;
+      applyLocked();
+      let held = true;
+      return () => {
+        if (!held) return;
+        held = false;
+        editHolds -= 1;
+        applyLocked();
+      };
     },
     provideReadOnly(read) {
       readOnlyProviders = [...readOnlyProviders, read];

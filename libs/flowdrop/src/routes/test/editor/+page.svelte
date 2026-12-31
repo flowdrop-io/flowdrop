@@ -12,6 +12,7 @@
                            answers actions like a real one: every press is pushed on
                            window.__lockActions, and "edit" removes the lock
     - ?editorMode=test   -> start in Test mode (the Edit | Test axis, not `mode`)
+    - ?testWhenLocked=1  -> offer Test mode also with ?mode=readonly|locked
     - ?workflow=inspector -> three nodes with the real fddo inspector shapes: a Chat
                            Output-like node (loose controls, then General / Execution /
                            Ports groups, several ports), a node with no ports, and a
@@ -180,6 +181,9 @@
     (w.__lockActions ??= []).push(id);
     if (id === 'edit') lock = null;
   }
+
+  // --- Test mode on a read-only or locked canvas (?testWhenLocked=1) ---
+  let testWhenLocked = $derived($page.url.searchParams.get('testWhenLocked') === '1');
 
   // --- Query param for the Edit | Test axis (?editorMode=test) ---
   let editorTestMode = $derived(
@@ -2231,6 +2235,7 @@
     theme={themeName}
     mode={editorMode}
     editorMode={editorTestMode}
+    {testWhenLocked}
     {lock}
     {onLockAction}
     {endpointConfig}

@@ -198,7 +198,8 @@
      * Start in, or switch to, Test mode: the Playground docked beside the
      * canvas, which keeps the rest of the width (a node opens its inspector as a
      * sheet over it). A second axis beside `mode`: it
-     * only takes effect on an editable canvas (`mode: 'edit'`) with a saved
+     * only takes effect on an editable canvas (`mode: 'edit'`, or any `mode`
+     * with `testWhenLocked`) with a saved
      * workflow and no `pipelineId`, and `features.testMode` not off.
      *
      * Seeds `instance.editorMode`, the per-instance store that is the source
@@ -209,6 +210,18 @@
      * @default 'edit'
      */
     editorMode?: EditorMode;
+    /**
+     * Offer Test mode also when `mode` is `'readonly'` or `'locked'`, for people
+     * who may run a workflow but not change it. The Edit | Test switch and the
+     * Playground work (conversations, runs, badges, run details); running changes
+     * nothing in the workflow. With `true` and such a `mode`, the workflow takes
+     * no edits at all: the canvas, the config, interface and Playground settings
+     * forms are read-only and Save is refused, as under a `lock` (without its
+     * banner). Also applies to `runCommand`. No effect while `mode` is `'edit'`:
+     * a `lock` never takes Test mode away.
+     * @default false
+     */
+    testWhenLocked?: boolean;
     /**
      * Lock the editor: the workflow becomes read-only and a banner above the
      * canvas lists the `reasons` and offers the `actions` (buttons the host
@@ -359,6 +372,7 @@
     lock: lockProp,
     onLockAction,
     editorMode: editorModeProp,
+    testWhenLocked = false,
     onEditorModeChange,
     pipelineId,
     refreshTrigger = 0,
@@ -453,20 +467,37 @@
   // Provided, not assigned: only this App withdraws it, so a second App on the
   // same instance keeps its own value when this one unmounts.
   onDestroy(fd.provideReadOnly(() => mode !== 'edit'));
+  // `testWhenLocked` opens Test mode on a canvas the host keeps unchanged, so
+  // the workflow store takes no edits either: forms and Save follow it.
+  const frozen = $derived(testWhenLocked && mode !== 'edit');
+  // Taken and released in the effect body, not in its teardown, where state can
+  // still read as it was before the change.
+  let releaseEdits: (() => void) | null = null;
+  $effect.pre(() => {
+    const hold = frozen;
+    untrack(() => {
+      if (hold) releaseEdits ??= fd.holdEdits();
+      else {
+        releaseEdits?.();
+        releaseEdits = null;
+      }
+    });
+  });
+  onDestroy(() => releaseEdits?.());
   // Save's unsaved marker follows the host's mode, not the lock: edits made
   // before a lock arrived are still unsaved (the leave prompt and Run say so).
   const showUnsaved = $derived(mode === 'edit' && fd.workflow.isDirty);
 
   /**
-   * Test mode can be entered: it is offered, the host's mode is `edit`, this is
-   * not a pipeline view, and the workflow is saved (the Playground runs the
+   * Test mode can be entered: it is offered, the host's mode is `edit` (or
+   * `testWhenLocked` is on), this is not a pipeline view, and the workflow is saved (the Playground runs the
    * saved workflow's id). A lock does not remove it: a locked workflow can still
    * be tested, the canvas just stays read-only.
    */
   const testModeBlockedBy = $derived(
     testModeBlocker({
       testModeFeature: !!features.testMode,
-      editable: mode === 'edit',
+      editable: mode === 'edit' || testWhenLocked,
       isPipelineView: !!pipelineId,
       hasSavedWorkflow: !!fd.workflow.current?.id
     })
@@ -492,7 +523,7 @@
   let libraryOpen = $state(false);
   let libraryEl = $state<HTMLElement | null>(null);
   $effect(() => {
-    if (!testMode) libraryOpen = false;
+    if (!testMode || !canvasEditable) libraryOpen = false;
   });
   $effect(() => {
     if (!libraryOpen) return;
@@ -609,7 +640,7 @@
       icon: 'mdi:file-download-outline',
       variant: 'primary' as const,
       role: 'save' as const,
-      disabled: fd.lock.isLocked,
+      disabled: fd.workflow.locked,
       onclick: (e: Event) => {
         e.preventDefault();
         saveWorkflow();
@@ -800,7 +831,7 @@
     runStarting = true;
     try {
       if (fd.workflow.isDirty) {
-        if (fd.lock.isLocked) {
+        if (fd.workflow.locked) {
           // A locked editor cannot save: run the saved workflow and say so.
           showInfo(mergedMessages.runButton.lockedUnsaved);
         } else if (!(await saveWorkflow())) {
@@ -2017,7 +2048,7 @@
     if (event.key === 'Dead') return;
 
     // N opens the node library in Test mode, where the sidebar is the Playground.
-    const isLibraryKey = testMode && (event.key === 'n' || event.key === 'N');
+    const isLibraryKey = testMode && canvasEditable && (event.key === 'n' || event.key === 'N');
     // T toggles Edit | Test where Test mode is offered.
     const isModeKey = testModeAvailable && (event.key === 't' || event.key === 'T');
     // / focuses the node library's search in Edit mode.
@@ -2118,8 +2149,11 @@
     fd.editorMode.set('edit');
     openAssistant();
   }
-  /** The ask-the-Assistant actions are offered when there is an Assistant to ask. */
-  const askAssistant = $derived(chatTabOffered ? askAssistantAboutRun : undefined);
+  /**
+   * The ask-the-Assistant actions are offered when there is an Assistant to ask,
+   * and not from a canvas opened for testing only: the Assistant builds.
+   */
+  const askAssistant = $derived(chatTabOffered && !frozen ? askAssistantAboutRun : undefined);
 
   function toggleConsole(): void {
     const currentOpen = getUiSettings().consoleOpen;
@@ -2179,7 +2213,7 @@
       onExternalEdit={externalEditForConfig}
       onChange={(updatedConfig, meta) => {
         // A locked workflow takes no edits: the store would refuse them and the canvas must not move.
-        if (!node.id || fd.lock.isLocked) return;
+        if (!node.id || fd.workflow.locked) return;
         const updatedData = { ...node.data, config: updatedConfig };
 
         // Blur / end-of-session: commit the coalesced undo step + fire the
@@ -2247,7 +2281,7 @@
       values={workflowConfigValues}
       commitMode="blur"
       onChange={(config) => {
-        if (fd.lock.isLocked) return;
+        if (fd.workflow.locked) return;
         // Sync workflow settings changes immediately on field blur
         const wf = fd.workflow.current;
         if (wf) {
@@ -2302,7 +2336,7 @@
         dataTypes={fd.portCompatibility.getEnabledDataTypes()}
         checker={fd.portCompatibility}
         onChange={(next, edit) => {
-          if (fd.lock.isLocked) return;
+          if (fd.workflow.locked) return;
           fd.workflow.editInterface(next, edit);
         }}
         onOpenPlaygroundSettings={fd.workflow.current.playground !== undefined
@@ -2325,12 +2359,12 @@
       <WorkflowPlaygroundSettings
         workflow={fd.workflow.current}
         onChange={(next) => {
-          if (fd.lock.isLocked) return;
+          if (fd.workflow.locked) return;
           fd.workflow.batchUpdate({ playground: next });
         }}
         onMoveTurns={(chat) => {
           const current = fd.workflow.current;
-          if (!current || fd.lock.isLocked) return;
+          if (!current || fd.workflow.locked) return;
           fd.workflow.batchUpdate({
             playground: withPlaygroundChat(current.playground, chat),
             interface: withoutInterfaceTurns(current.interface)
@@ -2562,7 +2596,7 @@
         saveShortcut
         onDisabledSave={() => {
           // Save is disabled by the lock: saving says so ("nothing was saved").
-          if (fd.lock.isLocked) void saveWorkflow();
+          if (fd.workflow.locked) void saveWorkflow();
         }}
         dirty={showUnsaved}
         onWorkflowSettings={toggleWorkflowSettings}

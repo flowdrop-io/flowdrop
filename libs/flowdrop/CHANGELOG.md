@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Test mode on a canvas that cannot be changed: `testWhenLocked`.** For people who may run a workflow but not edit it.
+  With `testWhenLocked: true` and `mode: 'locked'` or `'readonly'` (mount option of `mountFlowDropApp`, prop of `App`),
+  the Edit | Test switch and the Playground work, and the workflow takes no edits at all: canvas, config, interface and
+  Playground settings forms are read-only and Save is refused. No lock banner is shown; pass a `lock` for one, with no
+  actions when there is nothing to unlock. Default `false`: nothing changes without it.
+
 ### Changed
 
 - **A saved workflow no longer says how its wires are drawn.** `style`, `class` and `markerEnd` of an edge are not

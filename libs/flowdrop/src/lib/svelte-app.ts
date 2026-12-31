@@ -172,14 +172,22 @@ export interface FlowDropMountOptions {
   /**
    * Start in Test mode (`'test'`): the Playground docked beside the canvas,
    * the inspector always open. Edit | Test is a second axis beside `mode`: it
-   * only takes effect on an editable canvas with a saved workflow and no
-   * `pipelineId`, and `features.testMode` not off.
+   * only takes effect on an editable canvas (or with `testWhenLocked`) with a
+   * saved workflow and no `pipelineId`, and `features.testMode` not off.
    *
    * Seeds `app.instance.editorMode`, the store that holds the mode from then
    * on; change it later with `app.instance.editorMode.set('edit' | 'test')`.
    * @default 'edit'
    */
   editorMode?: 'edit' | 'test';
+  /**
+   * Offer Test mode also when `mode` is `'readonly'` or `'locked'`, for people
+   * who may run a workflow but not change it. The Edit | Test switch and the
+   * Playground work; the workflow takes no edits at all (canvas and forms are
+   * read-only, Save is refused), as under a `lock` but without its banner.
+   * @default false
+   */
+  testWhenLocked?: boolean;
   /**
    * Called when the Edit | Test mode changes after mount, so a host can keep
    * its URL in step. Not called for the initial value.
@@ -847,6 +855,7 @@ export async function mountFlowDropApp(
     lock,
     onLockAction,
     editorMode,
+    testWhenLocked,
     onEditorModeChange,
     playground,
     pipelineId,
@@ -986,6 +995,7 @@ export async function mountFlowDropApp(
       lock,
       onLockAction,
       editorMode,
+      testWhenLocked,
       onEditorModeChange,
       playground,
       pipelineId,
@@ -1124,7 +1134,11 @@ export async function mountFlowDropApp(
           { id: `flowdrop:draft-offer:${offerKey}` }
         );
       };
-      if (fd.lock.isLocked) {
+      if (testWhenLocked && mode !== undefined && mode !== 'edit') {
+        // Nothing can be restored here: keep the draft for an editable visit.
+        const releaseFrozenHold = manager.holdDraft();
+        cancelDraftOffer = releaseFrozenHold;
+      } else if (fd.lock.isLocked) {
         // A locked editor cannot restore, so the offer waits for the lock to go.
         // Meanwhile the workflow is clean and an autosave tick would delete the
         // draft: hold it until then.
