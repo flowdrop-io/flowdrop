@@ -52,9 +52,19 @@ test.describe('Test mode on a locked canvas', () => {
       await stubBackend(page);
       const writes = watchSaves(page);
       await goto(page, `mode=${mode}&testWhenLocked=1`);
-      await expect(modeSwitch(page)).toBeVisible();
+      // Test is the only mode: Edit says why, and neither a press nor T leaves Test.
+      const edit = modeSwitch(page).getByRole('radio', { name: 'Edit' });
+      const test_ = modeSwitch(page).getByRole('radio', { name: 'Test' });
+      await expect(test_).toHaveAttribute('aria-checked', 'true');
+      await expect(edit).toHaveAttribute('aria-disabled', 'true');
+      await expect(edit).toHaveAttribute('title', 'You can test this workflow but not change it');
+      await edit.click({ force: true });
+      await test_.press('ArrowLeft');
+      await page.keyboard.press('t');
+      await expect(test_).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByTestId('docked-playground')).toBeVisible();
 
-      // Edit: the node does not move, its config is read-only, Save is disabled.
+      // The node does not move, its config is read-only, Save is disabled.
       const transform = () => firstNode(page).evaluate((el) => (el as HTMLElement).style.transform);
       const before = await transform();
       const box = await firstNode(page).boundingBox();
@@ -66,7 +76,8 @@ test.describe('Test mode on a locked canvas', () => {
       expect(await transform()).toBe(before);
 
       await firstNode(page).dblclick({ position: { x: 40, y: 20 } });
-      const panel = page.locator('.config-panel').first();
+      const panel = page.locator('.config-panel:visible').first();
+      await panel.getByRole('tab', { name: 'Config' }).click();
       await expect(panel.locator('.flowdrop-lock-fence[data-locked]')).toBeVisible();
       const fields = panel.locator('.flowdrop-lock-fence input:visible');
       expect(await fields.count()).toBeGreaterThan(0);
@@ -77,8 +88,7 @@ test.describe('Test mode on a locked canvas', () => {
       await saveButton(page).click({ force: true });
       await page.keyboard.press('ControlOrMeta+s');
 
-      // Test: the Playground runs the workflow.
-      await modeSwitch(page).getByRole('radio', { name: 'Test' }).click();
+      // The Playground runs the workflow.
       const playground = page.getByTestId('docked-playground');
       await expect(playground).toBeVisible();
       const input = playground.getByPlaceholder('Type your message...');
@@ -112,6 +122,17 @@ test.describe('Test mode on a locked canvas', () => {
     await goto(page, 'mode=locked&editorMode=test');
     await expect(modeSwitch(page)).toHaveCount(0);
     await expect(page.getByTestId('docked-playground')).toHaveCount(0);
+  });
+
+  test('a lock with no actions under testWhenLocked leaves Test only', async ({ page }) => {
+    await stubBackend(page);
+    await goto(page, 'lock=noactions&testWhenLocked=1');
+    await expect(page.getByTestId('lock-banner')).toBeVisible();
+    const test_ = modeSwitch(page).getByRole('radio', { name: 'Test' });
+    await expect(test_).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('t');
+    await expect(test_).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('.svelte-flow__node.draggable')).toHaveCount(0);
   });
 
   test('a lock keeps Test, and removing it does not make the canvas editable', async ({ page }) => {

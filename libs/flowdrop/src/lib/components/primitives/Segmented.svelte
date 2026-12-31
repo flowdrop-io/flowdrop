@@ -26,6 +26,8 @@
     icon?: string;
     /** Tooltip text */
     title?: string;
+    /** Cannot be chosen; `title` should say why */
+    disabled?: boolean;
   }
 
   interface Props {
@@ -67,7 +69,7 @@
 
   function select(index: number, focus: boolean): void {
     const next = options[index];
-    if (!next) return;
+    if (!next || next.disabled) return;
     if (next.value !== value) {
       value = next.value;
       onchange?.(next.value);
@@ -96,6 +98,7 @@
     }
     if (target === null) return;
     event.preventDefault();
+    if (options[target]?.disabled) return;
     select(target, true);
   }
 </script>
@@ -116,6 +119,7 @@
       aria-checked={option.value === value}
       tabindex={option.value === tabStop ? 0 : -1}
       title={option.title}
+      aria-disabled={option.disabled ? 'true' : undefined}
       onclick={() => select(index, false)}
       onkeydown={(e) => onkeydown(e, index)}
     >
@@ -188,8 +192,16 @@
     height: calc(var(--fd-canvas-control) - 6px);
   }
 
-  .flowdrop-ui-segmented__item:hover:not(.flowdrop-ui-segmented__item--selected) {
+  .flowdrop-ui-segmented__item:hover:not(
+      .flowdrop-ui-segmented__item--selected,
+      [aria-disabled='true']
+    ) {
     color: var(--fd-foreground);
+  }
+
+  .flowdrop-ui-segmented__item[aria-disabled='true'] {
+    cursor: default;
+    opacity: 0.5;
   }
 
   .flowdrop-ui-segmented__item--selected {

@@ -20,6 +20,7 @@
 export type EditorMode = 'edit' | 'test';
 
 let provide!: (store: EditorModeStore, blocker: () => string | null) => () => void;
+let provideEdit!: (store: EditorModeStore, blocker: () => string | null) => () => void;
 
 export class EditorModeStore {
   static {
@@ -29,11 +30,18 @@ export class EditorModeStore {
         if (store.#testBlocker === blocker) store.#testBlocker = null;
       };
     };
+    provideEdit = (store, blocker) => {
+      store.#editBlocker = blocker;
+      return () => {
+        if (store.#editBlocker === blocker) store.#editBlocker = null;
+      };
+    };
   }
 
   #current = $state<EditorMode>('edit');
   #listeners = new Set<(mode: EditorMode) => void>();
   #testBlocker = $state<(() => string | null) | null>(null);
+  #editBlocker = $state<(() => string | null) | null>(null);
 
   /**
    * Be told, synchronously, whenever the mode really changes (not when it is
@@ -71,9 +79,22 @@ export class EditorModeStore {
     return this.#testBlocker ? this.#testBlocker() : 'Test mode is not available in this editor.';
   }
 
-  /** The mode in effect: the requested one, except a Test that is held back. */
+  /**
+   * Why Edit is not offered, or `null` when it is: with `testWhenLocked`, on a
+   * canvas that cannot be changed, Test is the only mode. Always `null` while
+   * Test itself is held back.
+   */
+  get editBlocker(): string | null {
+    return this.testBlocker ? null : (this.#editBlocker?.() ?? null);
+  }
+
+  /**
+   * The mode in effect: the requested one, except a Test that is held back, or
+   * an Edit that is not offered.
+   */
   get effective(): EditorMode {
-    return this.#current === 'test' && this.testBlocker ? 'edit' : this.#current;
+    if (this.testBlocker) return 'edit';
+    return this.editBlocker ? 'test' : this.#current;
   }
 
   /** Switch mode. A value that is not a mode is ignored. */
@@ -98,4 +119,12 @@ export function provideTestBlocker(
   blocker: () => string | null
 ): () => void {
   return provide(store, blocker);
+}
+
+/** As {@link provideTestBlocker}, for the live reason Edit is not offered. */
+export function provideEditBlocker(
+  store: EditorModeStore,
+  blocker: () => string | null
+): () => void {
+  return provideEdit(store, blocker);
 }

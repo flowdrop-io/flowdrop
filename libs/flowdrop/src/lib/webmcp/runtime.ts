@@ -610,7 +610,8 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
       });
     }
     const target = args.mode as 'edit' | 'test';
-    if (target === 'test' && blocker !== null) return errorResult('UNAVAILABLE', blocker);
+    const refusal = target === 'test' ? blocker : modes.editBlocker;
+    if (refusal !== null) return errorResult('UNAVAILABLE', refusal);
     modes.set(target);
     return text({ ok: true, mode: modes.effective, message: `Editor is in ${target} mode` });
   }

@@ -731,6 +731,8 @@ function mode(
   }
 
   if (command.mode === 'test' && blocker) return failure(blocker, 'CONSOLE_REFUSED');
+  const editBlocker = fd.editorMode.editBlocker;
+  if (command.mode === 'edit' && editBlocker) return failure(editBlocker, 'CONSOLE_REFUSED');
   if (command.mode === effective && requested === effective) {
     return { ok: true, message: `Already in ${effective} mode.` };
   }

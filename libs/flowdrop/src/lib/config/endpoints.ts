@@ -80,6 +80,10 @@ export interface EndpointConfig {
 
     // Pipeline endpoints
     pipelines: {
+      /**
+       * A workflow's pipelines (`GET`). Leave it empty for a backend that does
+       * not list them: the Runs list is then not shown.
+       */
       list: string;
       get: string;
       create: string;

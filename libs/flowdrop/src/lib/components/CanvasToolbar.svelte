@@ -27,6 +27,8 @@
     editorMode?: EditorMode;
     /** Switch the mode. The Edit | Test switch is shown only when this is set. */
     onEditorModeChange?: (mode: EditorMode) => void;
+    /** Why Edit cannot be chosen; set, the switch shows Edit disabled with this reason. */
+    editDisabledReason?: string;
     /** Take the person to the waiting run in Test mode (the pill's Open). */
     onOpenTest?: () => void;
     /** Take a failed run to the Assistant (the pill's "Ask the Assistant"). */
@@ -46,6 +48,7 @@
   let {
     editorMode = 'edit',
     onEditorModeChange,
+    editDisabledReason,
     onOpenTest,
     onAskAssistant,
     onRun,
@@ -60,8 +63,19 @@
   const nav = $derived(getMsgs().navigation.editorMode);
 
   const options = $derived([
-    { value: 'edit', label: nav.edit, icon: 'mdi:pencil', title: nav.editTitle },
-    { value: 'test', label: nav.test, icon: 'mdi:flask-outline', title: nav.testTitle }
+    {
+      value: 'edit',
+      label: nav.edit,
+      icon: 'mdi:pencil',
+      title: editDisabledReason ?? nav.editTitle,
+      disabled: !!editDisabledReason
+    },
+    {
+      value: 'test',
+      label: nav.test,
+      icon: 'mdi:flask-outline',
+      title: editDisabledReason ? nav.test : nav.testTitle
+    }
   ]);
 
   // Drawn when it has controls; a pill-only host gets the toolbar while a run exists.

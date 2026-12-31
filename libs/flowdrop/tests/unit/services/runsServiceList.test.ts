@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { listRuns } from '$lib/services/runsService.js';
+import { listRuns, runsSupport } from '$lib/services/runsService.js';
 import { hasMoreRuns } from '$lib/utils/runsList.js';
 import type { EndpointConfig } from '$lib/config/endpoints.js';
 
@@ -46,4 +46,12 @@ describe.each(shapes)('listRuns with %s', (_name, data) => {
     expect(page.hasMore).toBe(hasMore);
     expect(hasMoreRuns(page.runs.length, 2, page.hasMore)).toBe(hasMore);
   });
+});
+
+it('lists no runs where the configuration has no list endpoint', () => {
+  expect(runsSupport(config).list).toBe(true);
+  for (const pipelines of [{ list: '' }, {}]) {
+    const without = { ...config, endpoints: { pipelines } } as unknown as EndpointConfig;
+    expect(runsSupport(without).list).toBe(false);
+  }
 });

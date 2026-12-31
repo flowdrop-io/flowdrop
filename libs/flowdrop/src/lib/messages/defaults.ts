@@ -342,6 +342,8 @@ const messagesFrom = (
       // Tooltips: the shortcut toggles the mode.
       editTitle: 'Edit the workflow (T)',
       testTitle: 'Test the workflow (T)',
+      // Why Edit is disabled where only testing is allowed (`testWhenLocked`).
+      editUnavailable: 'You can test this workflow but not change it',
       // Accessible name of the canvas toolbar that holds the switch.
       toolbarLabel: 'Canvas',
       // Title of the dot on Test while a run is going or waiting. Unused since

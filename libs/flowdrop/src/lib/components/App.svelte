@@ -35,7 +35,7 @@
   import ReadOnlyDetails from '$lib/components/ReadOnlyDetails.svelte';
   import LockFence from '$lib/components/LockFence.svelte';
   import { testModeBlocker, type ConsoleHost } from '$lib/commands/console.js';
-  import { provideTestBlocker } from '../stores/editorModeStore.svelte.js';
+  import { provideEditBlocker, provideTestBlocker } from '../stores/editorModeStore.svelte.js';
   import CommandConsole from '$lib/components/console/CommandConsole.svelte';
   import ConsoleStrip from '$lib/components/console/ConsoleStrip.svelte';
   import {
@@ -217,8 +217,10 @@
      * nothing in the workflow. With `true` and such a `mode`, the workflow takes
      * no edits at all: the canvas, the config, interface and Playground settings
      * forms are read-only and Save is refused, as under a `lock` (without its
-     * banner). Also applies to `runCommand`. No effect while `mode` is `'edit'`:
-     * a `lock` never takes Test mode away.
+     * banner). Also applies to `runCommand`. On such a canvas Test is the only
+     * mode: the editor is in it from the start, and the switch shows Edit
+     * disabled. While `mode` is `'edit'` it matters only under a `lock` with no
+     * actions, which does the same; a `lock` never takes Test mode away.
      * @default false
      */
     testWhenLocked?: boolean;
@@ -622,6 +624,16 @@
   // — Svelte enforces that. The context value is a getter that closes over
   // the live $derived, so child components always read the current tree.
   setMessages(() => mergedMessages);
+
+  // With `testWhenLocked`, a canvas nobody here can make editable (the host's
+  // mode, or a lock that offers no action) leaves Test as the only mode.
+  const editBlockedBy = $derived(
+    testWhenLocked && (mode !== 'edit' || fd.lock.current?.actions.length === 0)
+      ? mergedMessages.navigation.editorMode.editUnavailable
+      : null
+  );
+  onDestroy(provideEditBlocker(fd.editorMode, () => editBlockedBy));
+  const testOnly = $derived(fd.editorMode.editBlocker !== null);
   // Code outside the component tree (the impact dialog) reads the same tree from the instance.
   const words = getNodeWords(fd, () => mergedMessages);
   const releaseMessages = fd.provideMessages(
@@ -2050,7 +2062,7 @@
     // N opens the node library in Test mode, where the sidebar is the Playground.
     const isLibraryKey = testMode && canvasEditable && (event.key === 'n' || event.key === 'N');
     // T toggles Edit | Test where Test mode is offered.
-    const isModeKey = testModeAvailable && (event.key === 't' || event.key === 'T');
+    const isModeKey = testModeAvailable && !testOnly && (event.key === 't' || event.key === 'T');
     // / focuses the node library's search in Edit mode.
     const isSearchKey = !testMode && !disableSidebar && event.key === '/';
     if (event.key !== '`' && !isLibraryKey && !isModeKey && !isSearchKey) return;
@@ -2153,7 +2165,9 @@
    * The ask-the-Assistant actions are offered when there is an Assistant to ask,
    * and not from a canvas opened for testing only: the Assistant builds.
    */
-  const askAssistant = $derived(chatTabOffered && !frozen ? askAssistantAboutRun : undefined);
+  const askAssistant = $derived(
+    chatTabOffered && !frozen && !testOnly ? askAssistantAboutRun : undefined
+  );
 
   function toggleConsole(): void {
     const currentOpen = getUiSettings().consoleOpen;
@@ -2896,6 +2910,7 @@
         editorMode={effectiveEditorMode}
         {testWhenLocked}
         onEditorModeChange={testModeAvailable ? (next) => fd.editorMode.set(next) : undefined}
+        editDisabledReason={fd.editorMode.editBlocker ?? undefined}
         onOpenTest={testModeAvailable ? () => fd.editorMode.set('test') : undefined}
         onRun={runOffered ? () => void startRun() : undefined}
         runBusy={runStarting}

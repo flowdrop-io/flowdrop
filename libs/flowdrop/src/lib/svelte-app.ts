@@ -185,6 +185,8 @@ export interface FlowDropMountOptions {
    * who may run a workflow but not change it. The Edit | Test switch and the
    * Playground work; the workflow takes no edits at all (canvas and forms are
    * read-only, Save is refused), as under a `lock` but without its banner.
+   * Test is then the only mode (Edit is shown disabled); so it is under a `lock`
+   * with no actions.
    * @default false
    */
   testWhenLocked?: boolean;

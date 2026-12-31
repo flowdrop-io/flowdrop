@@ -11,6 +11,7 @@
                            link) and the actions "Edit" (main) and "Not now". The test host
                            answers actions like a real one: every press is pushed on
                            window.__lockActions, and "edit" removes the lock
+    - ?lock=noactions    -> the same lock, offering no action
     - ?editorMode=test   -> start in Test mode (the Edit | Test axis, not `mode`)
     - ?testWhenLocked=1  -> offer Test mode also with ?mode=readonly|locked
     - ?workflow=inspector -> three nodes with the real fddo inspector shapes: a Chat
@@ -177,9 +178,12 @@
       { id: 'later', label: 'Not now' }
     ]
   });
-  let lock = $state<EditorLock | null | undefined>(
-    browser && new URLSearchParams(window.location.search).get('lock') ? testLock() : undefined
-  );
+  function initialLock(): EditorLock | undefined {
+    const value = new URLSearchParams(window.location.search).get('lock');
+    if (!value) return undefined;
+    return value === 'noactions' ? { ...testLock(), actions: [] } : testLock();
+  }
+  let lock = $state<EditorLock | null | undefined>(browser ? initialLock() : undefined);
   // window.__setLock(true|false) locks the open editor, as a host does when a
   // form starts using the workflow.
   if (browser) {

@@ -7,6 +7,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, unmount, flushSync, tick } from 'svelte';
 import App from '$lib/components/App.svelte';
 import { createFlowDropInstance } from '$lib/stores/instanceContainer.svelte.js';
+import { createToolRuntime } from '$lib/webmcp/runtime.js';
+import { executeConsoleCommand, parseConsoleLine, type ConsoleHost } from '$lib/commands/index.js';
 import { DEFAULT_PORT_CONFIG } from '$lib/config/defaultPortConfig.js';
 import type { Workflow } from '$lib/types/index.js';
 
@@ -136,6 +138,68 @@ describe('App test blocker lifecycle', () => {
       fd.destroy();
     });
   }
+
+  const cannotChange = 'You can test this workflow but not change it';
+
+  for (const [name, props] of [
+    ['mode locked', { mode: 'locked' }],
+    ['mode readonly', { mode: 'readonly' }],
+    ['a lock with no actions', { lock: { reasons: [], actions: [] } }]
+  ] as const) {
+    it(`testWhenLocked, ${name}: Test is the only mode and nothing unlocks`, async () => {
+      const fd = createFlowDropInstance({ id: `only-test-${name.replaceAll(' ', '-')}` });
+      mountApp(fd, { ...props, testWhenLocked: true });
+      await loaded(fd);
+      expect(fd.editorMode.editBlocker).toBe(cannotChange);
+      expect(fd.editorMode.effective).toBe('test');
+
+      const edit = [...document.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+        (b) => b.textContent?.trim() === 'Edit'
+      );
+      expect(edit?.getAttribute('aria-disabled')).toBe('true');
+      expect(edit?.title).toBe(cannotChange);
+      edit?.click();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 't', bubbles: true }));
+
+      const runtime = createToolRuntime({ instance: fd, approval: 'auto' });
+      const tool = await runtime.runTool('set_editor_mode', { mode: 'edit' });
+      expect(JSON.stringify(tool)).toContain('UNAVAILABLE');
+      runtime.dispose();
+
+      const parsed = parseConsoleLine('mode edit');
+      if (!parsed.ok) throw new Error(parsed.error);
+      const line = await executeConsoleCommand(parsed.command, fd, {} as ConsoleHost);
+      expect(line.ok).toBe(false);
+      expect(JSON.stringify(line)).toContain(cannotChange);
+
+      await settle();
+      expect(fd.editorMode.effective).toBe('test');
+      expect(fd.editorMode.current).toBe('edit');
+      expect(fd.workflow.locked).toBe(true);
+      fd.destroy();
+    });
+  }
+
+  it('testWhenLocked keeps Edit under a lock that offers an action', async () => {
+    const fd = createFlowDropInstance({ id: 'lock-with-action' });
+    mountApp(fd, {
+      testWhenLocked: true,
+      lock: { reasons: [], actions: [{ id: 'edit', label: 'Edit' }] }
+    });
+    await loaded(fd);
+    expect(fd.editorMode.editBlocker).toBeNull();
+    expect(fd.editorMode.effective).toBe('edit');
+    fd.destroy();
+  });
+
+  it('a lock with no actions changes no mode without testWhenLocked', async () => {
+    const fd = createFlowDropInstance({ id: 'lock-off' });
+    mountApp(fd, { lock: { reasons: [], actions: [] } });
+    await loaded(fd);
+    expect(fd.editorMode.editBlocker).toBeNull();
+    expect(fd.editorMode.effective).toBe('edit');
+    fd.destroy();
+  });
 
   it('testWhenLocked changes nothing on an editable editor', async () => {
     const fd = createFlowDropInstance({ id: 'frozen-edit' });

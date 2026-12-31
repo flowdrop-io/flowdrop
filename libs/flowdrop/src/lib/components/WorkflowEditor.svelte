@@ -250,6 +250,8 @@
     editorMode?: 'edit' | 'test';
     /** Switch the editor mode. The toolbar's Edit | Test switch is shown only when this is set. */
     onEditorModeChange?: (mode: 'edit' | 'test') => void;
+    /** Why the Edit | Test switch does not offer Edit, when it does not. */
+    editDisabledReason?: string;
     /**
      * Keep the canvas toolbar (the Edit | Test switch, the run pill, Runs) when
      * `mode` is `'readonly'` or `'locked'`. `App` passes its own `testWhenLocked`.
@@ -2920,6 +2922,7 @@
           bind:this={toolbarRef}
           editorMode={props.editorMode}
           onEditorModeChange={props.onEditorModeChange}
+          editDisabledReason={props.editDisabledReason}
           onOpenTest={props.onOpenTest}
           onRun={props.onRun}
           runBusy={props.runBusy}
