@@ -2,6 +2,8 @@
  * @module engine/core/nodeIds
  */
 
+import type { CoreWorkflow } from './types.js';
+
 /** Minimal node shape required for ID generation. */
 interface NodeWithMetadata {
   id: string;
@@ -32,4 +34,39 @@ export function generateNodeId(nodeTypeId: string, existingNodes: NodeWithMetada
   const nextNumber = existingNumbers.length > 0 ? Math.max(...existingNumbers) + 1 : 1;
 
   return `${nodeTypeId}.${nextNumber}`;
+}
+
+/**
+ * Whether a stored value names the node: by its id, or by one of its handles.
+ * Read without knowing the shape, as the drawing is not core's to know.
+ */
+function names(value: unknown, id: string): boolean {
+  if (typeof value === 'string') {
+    return value === id || value.startsWith(`${id}-input-`) || value.startsWith(`${id}-output-`);
+  }
+  if (!value || typeof value !== 'object') return false;
+  return Object.entries(value).some(([key, entry]) => names(key, id) || names(entry, id));
+}
+
+/** Whether anything besides the nodes and edges still points at this id. */
+function isNamed(workflow: CoreWorkflow, id: string): boolean {
+  const { inputs = [], outputs = [] } = workflow.interface ?? {};
+  const bound = [...inputs, ...outputs].some((entry) =>
+    entry.bindings?.some((binding) => binding.nodeId === id)
+  );
+  if (bound) return true;
+  if (workflow.playground?.chat?.replies?.some((reply) => reply.node_id === id)) return true;
+  const metadata = workflow.metadata as { swimlanes?: unknown; buses?: unknown } | undefined;
+  return names(metadata?.swimlanes, id) || names(metadata?.buses, id);
+}
+
+/**
+ * {@link generateNodeId}, passing over ids the workflow still names: a new node
+ * must not take over what was said about one that is gone.
+ */
+export function generateUnnamedNodeId(nodeTypeId: string, workflow: CoreWorkflow): string {
+  const first = generateNodeId(nodeTypeId, workflow.nodes);
+  let number = Number(first.slice(nodeTypeId.length + 1));
+  while (isNamed(workflow, `${nodeTypeId}.${number}`)) number++;
+  return `${nodeTypeId}.${number}`;
 }

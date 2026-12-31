@@ -7,7 +7,7 @@
 
 import { buildHandleId, extractPortId } from '../../utils/handleIds.js';
 import { rewriteInterfaceBindings } from './interface.js';
-import { generateNodeId } from './nodeIds.js';
+import { generateUnnamedNodeId } from './nodeIds.js';
 import { rewritePlaygroundReplies } from './playground.js';
 import type {
   CoreEdge,
@@ -439,7 +439,7 @@ export function planSwap<W extends CoreWorkflow, T extends CoreNodeType>(
     oldNode: node,
     oldType: ownPorts ? metadata : (listed ?? metadata),
     newType,
-    newNodeId: generateNodeId(newType.node_type_id, workflow.nodes),
+    newNodeId: generateUnnamedNodeId(newType.node_type_id, workflow),
     edges: workflow.edges,
     allNodes: workflow.nodes
   });
