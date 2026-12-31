@@ -121,4 +121,16 @@ describe('the type of a node', () => {
     );
     expect(after.edges[0].targetHandle).toBe('text.2-input-input');
   });
+
+  it('reads a full node its own ports for another type too', () => {
+    const before = workflow();
+    // The listed type has moved on: it no longer has the port the wire is on.
+    const moved = nodeType('text', ['input'], ['answer']);
+    const { workflow: after } = applied(
+      before,
+      { type: 'swap', id: 'text.1', nodeType: 'writer' },
+      { nodeTypes: [moved, ...NODE_TYPES.filter((type) => type.node_type_id !== 'text')] }
+    );
+    expect(after.edges).toHaveLength(2);
+  });
 });

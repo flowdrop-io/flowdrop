@@ -416,10 +416,9 @@ function isSlim(node: CoreNode): boolean {
 }
 
 /**
- * A swap with the built-in matching. The old node's ports come from the node
- * types, or from the node itself when its type is not among them. A swap to the
- * same type id (a newer version of it) reads a full node's own ports: the
- * listed type is the new version.
+ * A swap with the built-in matching. A full node is read by its own ports: its
+ * wires were made against those, and the listed type may be a newer version. A
+ * slim one has none, so its type is looked up.
  */
 export function planSwap<W extends CoreWorkflow, T extends CoreNodeType>(
   workflow: W,
@@ -433,11 +432,12 @@ export function planSwap<W extends CoreWorkflow, T extends CoreNodeType>(
 } {
   const metadata = node.data.metadata;
   const slim = isSlim(node);
-  const ownPorts = !slim && metadata?.node_type_id === newType.node_type_id;
-  const listed = nodeTypes.find((type) => type.node_type_id === metadata?.node_type_id);
+  const listed = slim
+    ? nodeTypes.find((type) => type.node_type_id === metadata?.node_type_id)
+    : undefined;
   const preview = previewSwap({
     oldNode: node,
-    oldType: ownPorts ? metadata : (listed ?? metadata),
+    oldType: listed ?? metadata,
     newType,
     newNodeId: generateUnnamedNodeId(newType.node_type_id, workflow),
     edges: workflow.edges,

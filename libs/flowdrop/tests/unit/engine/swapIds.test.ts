@@ -54,6 +54,15 @@ describe('the id a swap creates', () => {
     );
   });
 
+  it('skips one a node without a type has', () => {
+    expect(
+      swappedId((w) => {
+        w.nodes[2].id = 'writer.1';
+        w.nodes[2].data.metadata = undefined as never;
+      })
+    ).toBe('writer.2');
+  });
+
   it('is the same from the swap command', () => {
     const input = workflow();
     input.interface!.outputs![0].bindings = [{ nodeId: 'writer.1', portId: 'answer' }];

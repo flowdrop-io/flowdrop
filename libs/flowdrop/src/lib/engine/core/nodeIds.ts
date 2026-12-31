@@ -67,6 +67,8 @@ function isNamed(workflow: CoreWorkflow, id: string): boolean {
 export function generateUnnamedNodeId(nodeTypeId: string, workflow: CoreWorkflow): string {
   const first = generateNodeId(nodeTypeId, workflow.nodes);
   let number = Number(first.slice(nodeTypeId.length + 1));
-  while (isNamed(workflow, `${nodeTypeId}.${number}`)) number++;
+  const taken = (id: string) =>
+    workflow.nodes.some((node) => node.id === id) || isNamed(workflow, id);
+  while (taken(`${nodeTypeId}.${number}`)) number++;
   return `${nodeTypeId}.${number}`;
 }
