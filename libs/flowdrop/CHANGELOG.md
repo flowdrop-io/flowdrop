@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A backend that does not list runs can leave `endpoints.pipelines.list` empty: the Runs list is then not shown.
   **Note, unchanged:** `mode: 'locked'` or `'readonly'` on its own stops canvas editing but does not make the config
   forms read-only or refuse Save. Only a `lock` or `testWhenLocked` does that.
+- **A `Segmented` option can be `disabled`.** Arrow keys, Home and End focus it without selecting it, so a screen reader
+  reads its name and its `title`, which should say why.
 
 ### Changed
 
@@ -35,7 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Opening a workflow read-only or locked no longer loses an unsaved browser draft.** With `mode: 'readonly'` or
   `'locked'`, the autosave tick deleted the draft that an earlier editing visit had left behind. Such a mount now leaves
-  stored drafts alone, neither deleting nor writing them, and they are offered at the next editable visit.
+  stored drafts alone, neither deleting nor writing them, and they are offered at the next editable visit. Turning off
+  "Store Drafts in Browser" still deletes them.
+- **Agents under a lock with no actions are no longer told to ask for an unlock.** There is nothing to unlock with. The
+  `LOCKED` code is unchanged.
 
 ## [2.22.0] - 2026-12-27
 
