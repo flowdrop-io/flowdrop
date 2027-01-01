@@ -181,6 +181,12 @@
      * | `'readonly'` | disabled                     | disabled          | disabled  | hidden                        |
      * | `'locked'`   | disabled                     | disabled          | disabled  | hidden                        |
      *
+     * `'readonly'` and `'locked'` also stop a person from changing the workflow
+     * anywhere else: the config, interface, workflow settings and Playground
+     * settings forms are read-only, and Save (the button, Ctrl/Cmd+S and the Save
+     * among `navbarActions`) is refused. The workflow store is not locked, so
+     * host code still changes and saves it (`runCommand`, `app.save()`).
+     *
      * In 1.x `readOnly` and `lockWorkflow` gated the exact same set of
      * interactions and were always combined as `!readOnly && !lockWorkflow`,
      * so any combination of the two booleans collapsed to "edit" (both false)
@@ -214,10 +220,9 @@
      * Offer Test mode also when `mode` is `'readonly'` or `'locked'`, for people
      * who may run a workflow but not change it. The Edit | Test switch and the
      * Playground work (conversations, runs, badges, run details); running changes
-     * nothing in the workflow. With `true` and such a `mode`, the workflow takes
-     * no edits at all: the canvas, the config, interface and Playground settings
-     * forms are read-only and Save is refused, as under a `lock` (without its
-     * banner). Also applies to `runCommand`. On such a canvas Test is the only
+     * nothing in the workflow. With `true` and such a `mode`, the workflow store
+     * also refuses every edit, as under a `lock` (without its banner), including
+     * `runCommand` from host code. On such a canvas Test is the only
      * mode: the editor is in it from the start, and the switch shows Edit
      * disabled. While `mode` is `'edit'` it matters only under a `lock` with no
      * actions, which does the same; a `lock` never takes Test mode away.
@@ -466,7 +471,7 @@
   // same instance keeps its own value when this one unmounts.
   onDestroy(fd.provideReadOnly(() => mode !== 'edit'));
   // `testWhenLocked` opens Test mode on a canvas the host keeps unchanged, so
-  // the workflow store takes no edits either: forms and Save follow it.
+  // the workflow store takes no edits either, not even from host code.
   const frozen = $derived(testWhenLocked && mode !== 'edit');
   // Taken and released in the effect body, not in its teardown, where state can
   // still read as it was before the change.
@@ -482,6 +487,27 @@
     });
   });
   onDestroy(() => releaseEdits?.());
+  // The `mode` the forms and Save follow. It trails the prop by this one effect,
+  // so a field being typed in is saved while the forms still take it. The store
+  // is not locked: host code still edits a read-only mount.
+  // svelte-ignore state_referenced_locally
+  let formMode = $state(mode);
+  $effect.pre(() => {
+    const next = mode;
+    untrack(() => {
+      if (next === formMode) return;
+      if (formMode === 'edit' && !fd.workflow.locked && fd.workflow.current) {
+        fd.lock.settleEdits();
+        flushNodeConfigEdit();
+      }
+      formMode = next;
+    });
+  });
+  // From this App's own `mode`, not `fd.readOnly`: an App embedded on the same
+  // instance (a pipeline view) must not make this one's forms read-only.
+  const modeReadOnly = $derived(formMode !== 'edit');
+  /** A person cannot change the workflow here, in a form or with Save. */
+  const personLocked = $derived(fd.workflow.locked || modeReadOnly);
   // Save's unsaved marker follows the host's mode, not the lock: edits made
   // before a lock arrived are still unsaved (the leave prompt and Run say so).
   const showUnsaved = $derived(mode === 'edit' && fd.workflow.isDirty);
@@ -693,7 +719,7 @@
       icon: 'mdi:file-download-outline',
       variant: 'primary' as const,
       role: 'save' as const,
-      disabled: fd.workflow.locked,
+      disabled: personLocked,
       onclick: (e: Event) => {
         e.preventDefault();
         saveWorkflow();
@@ -1618,6 +1644,17 @@
   }
 
   /**
+   * A person pressed Save where `mode` alone forbids it. `saveWorkflow` would
+   * save: the store is not locked, because host code may still save.
+   */
+  function refuseSave(): void {
+    if (!features.showToasts) return;
+    showInfo(mergedMessages.lock.saveForbidden, {
+      id: `flowdrop:save-locked:${fd.skinScope ?? ''}`
+    });
+  }
+
+  /**
    * Export workflow - thin wrapper that delegates to globalExportWorkflow().
    *
    * All export logic (flush, metadata construction, file download) lives
@@ -2257,7 +2294,7 @@
 -->
 
 {#snippet nodeConfigFormEl(node: WorkflowNode)}
-  <LockFence>
+  <LockFence readOnly={modeReadOnly}>
     <ConfigForm
       {authProvider}
       {node}
@@ -2267,8 +2304,8 @@
       workflowEdges={fd.workflow.current?.edges}
       onExternalEdit={externalEditForConfig}
       onChange={(updatedConfig, meta) => {
-        // A locked workflow takes no edits: the store would refuse them and the canvas must not move.
-        if (!node.id || fd.workflow.locked) return;
+        // A locked or read-only editor takes no edits from its forms, and the canvas must not move.
+        if (!node.id || personLocked) return;
         const updatedData = { ...node.data, config: updatedConfig };
 
         // Blur / end-of-session: commit the coalesced undo step + fire the
@@ -2329,14 +2366,14 @@
 {/snippet}
 
 {#snippet workflowConfigFormEl()}
-  <LockFence>
+  <LockFence readOnly={modeReadOnly}>
     <ConfigForm
       {authProvider}
       schema={workflowConfigSchema}
       values={workflowConfigValues}
       commitMode="blur"
       onChange={(config) => {
-        if (fd.workflow.locked) return;
+        if (personLocked) return;
         // Sync workflow settings changes immediately on field blur
         const wf = fd.workflow.current;
         if (wf) {
@@ -2384,14 +2421,14 @@
   mutation.
 -->
 {#snippet workflowInterfaceEl()}
-  <LockFence>
+  <LockFence readOnly={modeReadOnly}>
     {#if fd.workflow.current}
       <WorkflowInterfaceEditor
         workflow={fd.workflow.current}
         dataTypes={fd.portCompatibility.getEnabledDataTypes()}
         checker={fd.portCompatibility}
         onChange={(next, edit) => {
-          if (fd.workflow.locked) return;
+          if (personLocked) return;
           fd.workflow.editInterface(next, edit);
         }}
         onOpenPlaygroundSettings={fd.workflow.current.playground !== undefined
@@ -2409,17 +2446,17 @@
   mark the workflow dirty and are saved with it.
 -->
 {#snippet workflowPlaygroundEl()}
-  <LockFence>
+  <LockFence readOnly={modeReadOnly}>
     {#if fd.workflow.current}
       <WorkflowPlaygroundSettings
         workflow={fd.workflow.current}
         onChange={(next) => {
-          if (fd.workflow.locked) return;
+          if (personLocked) return;
           fd.workflow.batchUpdate({ playground: next });
         }}
         onMoveTurns={(chat) => {
           const current = fd.workflow.current;
-          if (!current || fd.workflow.locked) return;
+          if (!current || personLocked) return;
           fd.workflow.batchUpdate({
             playground: withPlaygroundChat(current.playground, chat),
             interface: withoutInterfaceTurns(current.interface)
@@ -2652,7 +2689,9 @@
         onDisabledSave={() => {
           // Save is disabled by the lock: saving says so ("nothing was saved").
           if (fd.workflow.locked) void saveWorkflow();
+          else if (modeReadOnly) refuseSave();
         }}
+        onRefusedSave={modeReadOnly && !fd.workflow.locked ? refuseSave : undefined}
         dirty={showUnsaved}
         onWorkflowSettings={toggleWorkflowSettings}
         status={doctorStatus}

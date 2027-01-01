@@ -11,22 +11,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Test mode on a canvas that cannot be changed: `testWhenLocked`.** For people who may run a workflow but not edit it.
   With `testWhenLocked: true` and `mode: 'locked'` or `'readonly'` (mount option of `mountFlowDropApp`, prop of `App`),
-  the Edit | Test switch and the Playground work, and the workflow takes no edits at all: canvas, config, interface and
-  Playground settings forms are read-only and Save is refused. No lock banner is shown; pass a `lock` for one, with no
-  actions when there is nothing to unlock. Default `false`: nothing changes without it.
+  the Edit | Test switch and the Playground work, and the workflow store refuses every edit, including `runCommand` from
+  host code. No lock banner is shown; pass a `lock` for one, with no actions when there is nothing to unlock. Default
+  `false`: Test mode is not offered on such a canvas.
   On such a canvas, and under a `lock` with no actions, Test is the only mode: the editor is in it from the start,
   Edit is shown disabled with "You can test this workflow but not change it" (message
   `navigation.editorMode.editUnavailable`), and T, the Console's `mode edit` and `set_editor_mode` do not switch.
   `onEditorModeChange` reports what is on screen: a lock or a later `mode` that makes Test the only mode reports
   `'test'`, and ending that reports `'edit'`.
 - A backend that does not list runs can leave `endpoints.pipelines.list` empty: the Runs list is then not shown.
-  **Note, unchanged:** `mode: 'locked'` or `'readonly'` on its own stops canvas editing but does not make the config
-  forms read-only or refuse Save. Only a `lock` or `testWhenLocked` does that.
 - **A `Segmented` option can be `disabled`.** Arrow keys, Home and End focus it without selecting it, so a screen reader
   reads its name and its `title`, which should say why.
 
 ### Changed
 
+- **Behaviour change for hosts that use `mode: 'locked'` or `'readonly'`: the forms are read-only and Save is refused.**
+  Until now such a mount stopped canvas editing only. Now a person also cannot change the config, interface, workflow
+  settings or Playground settings forms, and cannot save: the Save button is disabled, and Ctrl/Cmd+S says "Saving this
+  workflow is not permitted." (message `lock.saveForbidden`). The same goes for your Save in `navbarActions` (the action
+  with `role: 'save'`, else the first one): its `onclick` is not run, so a first action that is not a save needs another
+  place in the array, or the save needs `role: 'save'`. `runCommand` and `app.save()` from host code work as before.
+  **A host that wants the forms editable must mount with `mode: 'edit'`.**
 - **A saved workflow no longer says how its wires are drawn.** `style`, `class` and `markerEnd` of an edge are not
   written by connecting, and are dropped from a workflow that has them, without marking it as changed; the next save is
   clean. The editor styles its wires when it draws them, so they look as before. **A host that draws saved wires itself**

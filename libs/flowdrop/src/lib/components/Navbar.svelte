@@ -83,6 +83,12 @@
      */
     onDisabledSave?: () => void;
     /**
+     * When set, a person cannot save here: pressing Save (the action with
+     * `role: 'save'`, else the first one), by click or by shortcut, calls this
+     * instead of its `onclick`.
+     */
+    onRefusedSave?: () => void;
+    /**
      * Drawn in the action row before the Save button: the Problems indicator.
      * Renders nothing of its own, so an empty snippet leaves no gap.
      */
@@ -108,6 +114,7 @@
     workflowSettingsOpen = false,
     saveShortcut = false,
     onDisabledSave,
+    onRefusedSave,
     status,
     dirty = false
   }: Props = $props();
@@ -157,7 +164,21 @@
   const navigationActions = $derived(
     branding?.href ? [] : primaryActions.filter((a) => a.navigation)
   );
-  const taskActions = $derived(primaryActions.filter((a) => !navigationActions.includes(a)));
+  const taskActions = $derived.by(() => {
+    const listed = primaryActions.filter((a) => !navigationActions.includes(a));
+    const save = listed.find((a) => a.role === 'save') ?? listed[0];
+    const refuse = onRefusedSave;
+    // A link without a handler, or one that goes elsewhere, saves nothing.
+    if (!refuse || !save?.onclick || save.navigation) return listed;
+    const refused: NavbarAction = {
+      ...save,
+      onclick: (event) => {
+        event.preventDefault();
+        refuse();
+      }
+    };
+    return listed.map((a) => (a === save ? refused : a));
+  });
 
   // The action the shortcut runs, the unsaved mark is on, and the narrow mode keeps
   // as its button: the one that says it is Save, else the first.

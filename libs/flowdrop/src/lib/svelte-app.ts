@@ -151,8 +151,12 @@ export interface FlowDropMountOptions {
    * Editor interaction mode. Replaces the former `readOnly` + `lockWorkflow`
    * mount options (2.0). `'edit'` (default) allows editing; `'readonly'` and
    * `'locked'` disable all canvas interaction (identical behavior today — see
-   * App's `mode` prop JSDoc for the full matrix). Migration: `readOnly: true`
-   * → `mode: 'readonly'`; `lockWorkflow: true` → `mode: 'locked'`.
+   * App's `mode` prop JSDoc for the full matrix). With either, a person also
+   * cannot change the config, interface, workflow settings or Playground
+   * settings forms, or press Save (a Save in `navbarActions` does not run);
+   * `runCommand` and `app.save()` from host code work as in `'edit'`.
+   * Migration: `readOnly: true` → `mode: 'readonly'`; `lockWorkflow: true` →
+   * `mode: 'locked'`.
    * @default 'edit'
    */
   mode?: 'edit' | 'readonly' | 'locked';
@@ -184,8 +188,8 @@ export interface FlowDropMountOptions {
   /**
    * Offer Test mode also when `mode` is `'readonly'` or `'locked'`, for people
    * who may run a workflow but not change it. The Edit | Test switch and the
-   * Playground work; the workflow takes no edits at all (canvas and forms are
-   * read-only, Save is refused), as under a `lock` but without its banner.
+   * Playground work; the workflow store also refuses every edit, including
+   * `runCommand` from host code, as under a `lock` but without its banner.
    * Test is then the only mode (Edit is shown disabled); so it is under a `lock`
    * with no actions.
    * @default false

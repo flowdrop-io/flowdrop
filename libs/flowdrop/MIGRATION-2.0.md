@@ -571,6 +571,10 @@ booleans therefore collapsed to either "edit" (both `false`) or "fully disabled"
 intents so a future release can differentiate them without another breaking
 change.
 
+Later releases also make the config, interface, workflow settings and Playground
+settings forms read-only, and refuse a person's Save, in both modes. See the
+changelog.
+
 **Old → new mapping** (component prop and mount option are identical):
 
 | 1.x                                                        | 2.0                                                    |

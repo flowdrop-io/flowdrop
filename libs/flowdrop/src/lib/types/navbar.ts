@@ -19,6 +19,8 @@ export interface NavbarAction {
    * runs it, it carries the unsaved-changes mark, and it is the main button when
    * the others are folded into a menu. Its place in the array stays yours. When no
    * action says so, the first one that is not a `navigation` action is the Save.
+   * With `mode` `'readonly'` or `'locked'`, pressing the Save does not run its
+   * `onclick`: the person is told that saving is not permitted.
    */
   role?: 'save';
   /**

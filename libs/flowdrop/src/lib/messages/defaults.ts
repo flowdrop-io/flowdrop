@@ -1996,7 +1996,8 @@ const messagesFrom = (
     learnMore: 'Learn more',
     // A person's save (a host's own Save button, app.save()) while the editor is locked.
     saveRefused: 'The editor is locked, so nothing was saved.',
-    // The host's payload says this user may not save (`can.save: false`).
+    // The host's payload says this user may not save (`can.save: false`), or a
+    // person presses Save on a mount whose `mode` is not `'edit'`.
     saveForbidden: 'Saving this workflow is not permitted.'
   },
 
