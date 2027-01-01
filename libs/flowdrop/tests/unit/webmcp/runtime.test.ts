@@ -290,11 +290,22 @@ describe('an editor mounted with a mode other than edit', () => {
       const said = JSON.stringify(parse(await runtime.runTool(verb, input)));
       expect(said).not.toMatch(/unlock/);
     }
-    // A real lock on top can be removed, and says so.
-    instance.lock.set({ reasons: [], actions: [] });
+    // Removing a lock on top would not make a read-only editor editable.
+    instance.lock.set({ reasons: [], actions: [{ id: 'edit', label: 'Edit' }] });
     const locked = await runtime.runTool('add_node', { nodeTypeId: 'text_input' });
-    expect(JSON.stringify(parse(locked))).toMatch(/unlock/);
+    expect(JSON.stringify(parse(locked))).not.toMatch(/unlock/);
     release();
+  });
+
+  it('asks for an unlock only where the lock offers an action', async () => {
+    const { instance, runtime } = setup();
+    const said = async () =>
+      JSON.stringify(parse(await runtime.runTool('add_node', { nodeTypeId: 'text_input' })));
+    instance.lock.set({ reasons: [], actions: [{ id: 'edit', label: 'Edit' }] });
+    expect(await said()).toMatch(/unlock/);
+    instance.lock.set({ reasons: [], actions: [] });
+    expect(await said()).not.toMatch(/unlock/);
+    expect(await said()).toMatch(/cannot be edited here/);
   });
 
   it('works again once the flag is cleared', async () => {

@@ -299,10 +299,10 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
   const { instance } = options;
   /** A locked workflow, or an editor the host mounted with a `mode` other than `edit`: no edits. */
   const isReadOnly = (): boolean => instance.workflow.locked || instance.readOnly;
-  // A read-only mount also locks the store under `testWhenLocked`, without a
-  // lock the user could remove: only then is "unlock it" not offered.
+  // "Ask the user to unlock it" only where that would help: a read-only editor
+  // stays read-only without its lock, and a lock with no actions offers no way out.
   const canBeUnlocked = (): boolean =>
-    instance.workflow.locked && (instance.lock.isLocked || !instance.readOnly);
+    instance.workflow.locked && !instance.readOnly && instance.lock.current?.actions.length !== 0;
   // `run` and `run_status` go through the instance's run controller, so a run
   // an agent starts is the run the editor's run bar shows. The wrapped hooks
   // answer exactly as the host's do.
