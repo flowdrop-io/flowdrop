@@ -234,4 +234,20 @@ describe('a field being typed in when edits stop', () => {
       fd.destroy();
     });
   }
+
+  it('keeps its focus when an instance with no workflow holds edits', () => {
+    const fd = createFlowDropInstance({ id: 'typing-elsewhere' });
+    const fence = document.createElement('div');
+    fence.className = 'flowdrop-lock-fence';
+    const input = document.createElement('input');
+    fence.appendChild(input);
+    document.body.appendChild(fence);
+    input.focus();
+
+    fd.holdEdits();
+    expect(document.activeElement).toBe(input);
+    expect(fd.workflow.locked).toBe(true);
+    fence.remove();
+    fd.destroy();
+  });
 });
