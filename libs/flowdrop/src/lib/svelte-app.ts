@@ -37,6 +37,7 @@ import {
 import {
   DraftAutoSaveManager,
   loadDraft,
+  deleteDraft,
   getDraftStorageKey,
   migrateLegacyDraftKey,
   setDraftStorage,
@@ -1044,16 +1045,16 @@ export async function mountFlowDropApp(
   let unsubscribeDraftSettings: (() => void) | null = null;
   let cancelDraftOffer: (() => void) | null = null;
 
-  // A read-only or locked mount can never change the workflow, so it runs no
-  // drafts at all: a draft an editable visit left behind is neither deleted nor
-  // overwritten.
+  // A read-only or locked mount can never change the workflow, so it neither
+  // writes nor offers drafts: one an editable visit left behind stays, unless
+  // the user opts out of browser drafts.
   const canEdit = mode !== 'readonly' && mode !== 'locked';
 
-  if (features.autoSaveDraft && canEdit) {
-    // Instance-scoped prefix: every instance (including the default) gets
-    // 'flowdrop:draft:<id>' sub-keys.
-    const storageKey = getDraftStorageKey(workflow?.id, customDraftKey, fd.storagePrefix);
+  // Instance-scoped prefix: every instance (including the default) gets
+  // 'flowdrop:draft:<id>' sub-keys.
+  const storageKey = getDraftStorageKey(workflow?.id, customDraftKey, fd.storagePrefix);
 
+  if (features.autoSaveDraft && canEdit) {
     // One-time migration: 1.x stored the page-default instance's drafts under
     // the bare 'flowdrop:draft:<workflowId>' key. Move an existing draft to
     // the scoped key so an upgrade mid-edit doesn't lose work.
@@ -1160,7 +1161,9 @@ export async function mountFlowDropApp(
         cancelDraftOffer = whenWorkflowLoaded(fd, offerDraft);
       }
     }
+  }
 
+  if (features.autoSaveDraft) {
     // When the user opts out, also remove the draft already in storage.
     unsubscribeDraftSettings = onSettingsChange((event) => {
       if (
@@ -1168,7 +1171,9 @@ export async function mountFlowDropApp(
         event.key === 'storeDraftsInBrowser' &&
         event.newValue === false
       ) {
-        draftManager?.clearDraft();
+        // The manager knows the key a first save moved the draft to.
+        if (draftManager) draftManager.clearDraft();
+        else deleteDraft(storageKey, draftStorageAdapter);
       }
     });
   }

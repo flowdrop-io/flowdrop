@@ -1,12 +1,14 @@
 /**
  * A read-only or locked mount cannot edit, so it leaves a stored browser draft
- * for a later editable visit: it neither deletes nor writes one.
+ * for a later editable visit: it neither deletes nor writes one. Opting out of
+ * browser drafts deletes it on every mount.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mountFlowDropApp } from '$lib/svelte-app.js';
 import { getDraftStorageKey, saveDraft } from '$lib/services/draftStorage.js';
 import { DEFAULT_PORT_CONFIG } from '$lib/config/defaultPortConfig.js';
+import { updateSettings } from '$lib/stores/settingsStore.svelte.js';
 import type { Workflow } from '$lib/types/index.js';
 
 vi.mock('@iconify/svelte', async (importOriginal) => {
@@ -52,13 +54,13 @@ afterEach(() => {
   stored.clear();
 });
 
-/** Mount over a stored draft, let autosave tick, and say whether the draft is left. */
-async function draftSurvives(options: Record<string, unknown>): Promise<boolean> {
-  const key = getDraftStorageKey(workflow.id, 'test-only-draft');
+const key = getDraftStorageKey(workflow.id, 'test-only-draft');
+
+async function mountOverDraft(options: Record<string, unknown>) {
   saveDraft({ ...workflow, name: 'Unsaved work' }, key, storage);
   const el = document.createElement('div');
   document.body.appendChild(el);
-  const app = await mountFlowDropApp(el, {
+  return mountFlowDropApp(el, {
     workflow: structuredClone(workflow),
     portConfig: DEFAULT_PORT_CONFIG,
     draftStorageKey: 'test-only-draft',
@@ -67,6 +69,11 @@ async function draftSurvives(options: Record<string, unknown>): Promise<boolean>
     instanceId: `draft-${Math.random()}`,
     ...options
   });
+}
+
+/** Mount over a stored draft, let autosave tick, and say whether the draft is left. */
+async function draftSurvives(options: Record<string, unknown>): Promise<boolean> {
+  const app = await mountOverDraft(options);
   const before = stored.get(key);
   await new Promise((r) => setTimeout(r, INTERVAL * 6));
   app.markAsSaved();
@@ -87,5 +94,26 @@ describe('browser drafts on a mount that cannot edit', () => {
   // The control: the same calls do drop the draft of an ordinary mount.
   it('drops it on an editable mount, as before', async () => {
     expect(await draftSurvives({})).toBe(false);
+  });
+});
+
+describe('opting out of browser drafts', () => {
+  afterEach(() => updateSettings({ behavior: { storeDraftsInBrowser: true } }));
+
+  for (const mode of ['edit', 'readonly', 'locked']) {
+    it(`deletes the stored draft with mode ${mode}`, async () => {
+      const app = await mountOverDraft({ mode });
+      expect(stored.has(key)).toBe(true);
+      updateSettings({ behavior: { storeDraftsInBrowser: false } });
+      expect(stored.has(key)).toBe(false);
+      app.destroy();
+    });
+  }
+
+  it('is no longer heard after destroy', async () => {
+    const app = await mountOverDraft({ mode: 'readonly' });
+    app.destroy();
+    updateSettings({ behavior: { storeDraftsInBrowser: false } });
+    expect(stored.has(key)).toBe(true);
   });
 });
