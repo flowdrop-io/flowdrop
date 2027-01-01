@@ -3,7 +3,8 @@
   Segmented: a switch that picks one option, for example Edit | Test.
 
   `role="radiogroup"` with `role="radio"` items. Tab enters on the selected option; Left/Right
-  (or Up/Down) move and select; Home/End jump to the ends.
+  (or Up/Down) move and select; Home/End jump to the ends. A disabled option takes focus,
+  so its name and title are read out, but is not selected.
 
   **Segmented, Tabs or Toolbar?** Use Segmented to switch a MODE (Edit | Test). Use `Tabs` to
   switch a VIEW of the same content (Form | JSON | Steps). Use `Toolbar` to group several
@@ -98,8 +99,9 @@
     }
     if (target === null) return;
     event.preventDefault();
-    if (options[target]?.disabled) return;
-    select(target, true);
+    // Focus only on a disabled option: a screen reader then reads why it is.
+    if (options[target]?.disabled) buttons[target]?.focus();
+    else select(target, true);
   }
 </script>
 

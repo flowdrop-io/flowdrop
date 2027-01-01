@@ -67,4 +67,44 @@ describe('primitives/Segmented', () => {
     key(radios[2], 'Home');
     expect(onchange).toHaveBeenLastCalledWith('edit');
   });
+
+  it('arrow keys, Home and End focus a disabled option without selecting it', () => {
+    const onchange = vi.fn();
+    const radios = render({
+      options: [{ ...options[0], disabled: true }, options[1], options[2]],
+      value: 'test',
+      onchange
+    });
+    radios[1].focus();
+    for (const k of ['ArrowLeft', 'Home']) {
+      radios[1].focus();
+      key(radios[1], k);
+      expect(document.activeElement).toBe(radios[0]);
+    }
+    expect(onchange).not.toHaveBeenCalled();
+    expect(radios[1].getAttribute('aria-checked')).toBe('true');
+    expect(radios.map((r) => r.tabIndex)).toEqual([-1, 0, -1]);
+
+    // Arrowing on from the disabled option works as from any other.
+    key(radios[0], 'ArrowLeft');
+    expect(onchange).toHaveBeenLastCalledWith('x');
+    expect(document.activeElement).toBe(radios[2]);
+    key(radios[2], 'ArrowRight');
+    expect(document.activeElement).toBe(radios[0]);
+    key(radios[0], 'ArrowRight');
+    expect(onchange).toHaveBeenLastCalledWith('test');
+  });
+
+  it('End focuses a disabled last option', () => {
+    const onchange = vi.fn();
+    const radios = render({
+      options: [options[0], options[1], { ...options[2], disabled: true }],
+      value: 'edit',
+      onchange
+    });
+    radios[0].focus();
+    key(radios[0], 'End');
+    expect(document.activeElement).toBe(radios[2]);
+    expect(onchange).not.toHaveBeenCalled();
+  });
 });
