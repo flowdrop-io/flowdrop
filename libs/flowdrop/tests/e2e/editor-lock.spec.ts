@@ -252,11 +252,12 @@ test.describe('Editor lock', () => {
     await expect(page.getByRole('textbox', { name: 'Caption text' })).toBeFocused();
     await assertCanvas(page, 3, 1);
 
-    // Read-only is not a lock: the store would still accept the removal.
+    // The editor ends the edit itself. Read-only is not a lock: the store still
+    // accepts the removal.
     await page.evaluate(() =>
       (window as never as { __setMode: (m: string) => void }).__setMode('readonly')
     );
-    await page.getByRole('textbox', { name: 'Caption text' }).blur();
+    await expect(page.getByRole('textbox', { name: 'Caption text' })).toHaveCount(0);
     await assertCanvas(page, 2, 1);
   });
 
@@ -283,8 +284,6 @@ test.describe('Editor lock', () => {
     await page.evaluate(() =>
       (window as never as { __setMode: (m: string) => void }).__setMode('readonly')
     );
-    await page.getByRole('textbox', { name: 'Caption text' }).blur();
-
     await expect(page.getByRole('textbox', { name: 'Caption text' })).toHaveCount(0);
     await expect(page.locator('.svelte-flow__node').filter({ hasText: 'Hello' })).toBeVisible();
     await assertCanvas(page, 3, 1);
