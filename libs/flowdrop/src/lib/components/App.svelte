@@ -247,6 +247,9 @@
      * Called when the Edit | Test mode changes after mount (the canvas toolbar switch,
      * the T shortcut, the run pill's "Open", `instance.editorMode.set`). Not called for the
      * initial value. A host uses it to keep its URL in step.
+     * With `testWhenLocked`, it follows the screen: requests made while Test is the only mode
+     * are not reported, and when a later `mode` or lock makes Test the only mode (or ends
+     * that) while Edit was requested, it is called with `'test'` (or `'edit'`).
      */
     onEditorModeChange?: (mode: EditorMode) => void;
     /**
@@ -439,8 +442,13 @@
 
   // Tell the host when the mode moves. The listener is added after the seed,
   // so the value the editor started with is never reported; the callback is
-  // read when it fires, so a changed callback prop is the one used.
-  onMount(() => fd.editorMode.onChange((mode) => onEditorModeChange?.(mode)));
+  // read when it fires, so a changed callback prop is the one used. While Test
+  // is the only mode a request changes nothing on screen, so it is not reported.
+  onMount(() =>
+    fd.editorMode.onChange((mode) => {
+      if (fd.editorMode.editBlocker === null) onEditorModeChange?.(mode);
+    })
+  );
 
   // The lock: `instance.lock` holds it. The `lock` prop seeds it and sets it
   // again only when the host passes a different value, so the prop and
@@ -634,6 +642,22 @@
   );
   onDestroy(provideEditBlocker(fd.editorMode, () => editBlockedBy));
   const testOnly = $derived(fd.editorMode.editBlocker !== null);
+  // Becoming test-only, or ceasing to be, changes the screen under a request for
+  // Edit without moving the store, so it is reported from here. It watches the
+  // reason Edit is not offered, not `testOnly`: a workflow that only now loaded
+  // is no change of mode.
+  // svelte-ignore state_referenced_locally
+  let wasEditBlocked = editBlockedBy !== null;
+  $effect(() => {
+    const blocked = editBlockedBy !== null;
+    if (blocked === wasEditBlocked) return;
+    wasEditBlocked = blocked;
+    untrack(() => {
+      if (fd.editorMode.current !== 'edit') return;
+      if (blocked && testModeBlockedBy !== null) return;
+      onEditorModeChange?.(blocked ? 'test' : 'edit');
+    });
+  });
   // Code outside the component tree (the impact dialog) reads the same tree from the instance.
   const words = getNodeWords(fd, () => mergedMessages);
   const releaseMessages = fd.provideMessages(

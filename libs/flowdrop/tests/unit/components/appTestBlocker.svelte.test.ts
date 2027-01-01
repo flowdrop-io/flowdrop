@@ -59,14 +59,17 @@ function mountApp(fd: ReturnType<typeof createFlowDropInstance>, props: Record<s
   document.body.appendChild(target);
   app = mount(App, {
     target,
-    props: {
-      instance: fd,
-      workflow,
-      showNavbar: true,
-      portConfig: DEFAULT_PORT_CONFIG,
-      features: { showToasts: false, autoSaveDraft: false },
-      ...props
-    } as never
+    // Not spread: a getter stays live, so a test can change a prop after mount.
+    props: Object.defineProperties(
+      {
+        instance: fd,
+        workflow,
+        showNavbar: true,
+        portConfig: DEFAULT_PORT_CONFIG,
+        features: { showToasts: false, autoSaveDraft: false }
+      },
+      Object.getOwnPropertyDescriptors(props)
+    ) as never
   });
 }
 
@@ -206,6 +209,100 @@ describe('App test blocker lifecycle', () => {
     mountApp(fd, { testWhenLocked: true });
     await loaded(fd);
     expect(fd.workflow.locked).toBe(false);
+    fd.destroy();
+  });
+
+  it('testWhenLocked lets a half-typed field land when mode turns locked', async () => {
+    const fd = createFlowDropInstance({ id: 'frozen-typing' });
+    const props = $state({ mode: 'edit' });
+    mountApp(fd, {
+      testWhenLocked: true,
+      get mode() {
+        return props.mode;
+      }
+    });
+    await loaded(fd);
+    const fence = document.createElement('div');
+    fence.className = 'flowdrop-lock-fence';
+    const input = document.createElement('input');
+    input.addEventListener('blur', () => fd.workflow.updateName(input.value));
+    fence.appendChild(input);
+    document.body.appendChild(fence);
+    input.focus();
+    input.value = 'Typed';
+
+    props.mode = 'locked';
+    await settle();
+    expect(fd.workflow.locked).toBe(true);
+    expect(fd.workflow.current?.name).toBe('Typed');
+    fd.destroy();
+  });
+
+  it('testWhenLocked reports the mode on screen as a lock comes and goes', async () => {
+    const fd = createFlowDropInstance({ id: 'report-lock' });
+    const onEditorModeChange = vi.fn();
+    mountApp(fd, { testWhenLocked: true, onEditorModeChange });
+    await loaded(fd);
+
+    fd.lock.set({ reasons: [], actions: [] });
+    await settle();
+    expect(onEditorModeChange.mock.calls).toEqual([['test']]);
+    // Nothing on screen moves under these, so they are not reported.
+    fd.editorMode.set('test');
+    fd.editorMode.set('edit');
+    fd.editorMode.toggle();
+    expect(fd.editorMode.current).toBe('edit');
+    expect(onEditorModeChange).toHaveBeenCalledTimes(1);
+
+    fd.lock.clear();
+    await settle();
+    expect(onEditorModeChange.mock.calls).toEqual([['test'], ['edit']]);
+    fd.destroy();
+  });
+
+  it('reports nothing when Test was already requested as the lock comes and goes', async () => {
+    const fd = createFlowDropInstance({ id: 'report-in-test' });
+    const onEditorModeChange = vi.fn();
+    mountApp(fd, { testWhenLocked: true, editorMode: 'test', onEditorModeChange });
+    await loaded(fd);
+    fd.lock.set({ reasons: [], actions: [] });
+    await settle();
+    fd.lock.clear();
+    await settle();
+    expect(onEditorModeChange).not.toHaveBeenCalled();
+    fd.destroy();
+  });
+
+  it('testWhenLocked reports nothing for an editor that starts test-only', async () => {
+    const fd = createFlowDropInstance({ id: 'report-initial' });
+    const onEditorModeChange = vi.fn();
+    mountApp(fd, { mode: 'locked', testWhenLocked: true, onEditorModeChange });
+    await loaded(fd);
+    expect(fd.editorMode.effective).toBe('test');
+    fd.editorMode.set('test');
+    fd.editorMode.set('edit');
+    await settle();
+    expect(onEditorModeChange).not.toHaveBeenCalled();
+    fd.destroy();
+  });
+
+  it('testWhenLocked follows a later mode prop', async () => {
+    const fd = createFlowDropInstance({ id: 'report-mode' });
+    const onEditorModeChange = vi.fn();
+    const props = $state({ mode: 'edit' });
+    mountApp(fd, {
+      testWhenLocked: true,
+      onEditorModeChange,
+      get mode() {
+        return props.mode;
+      }
+    });
+    await loaded(fd);
+    props.mode = 'readonly';
+    await settle();
+    props.mode = 'edit';
+    await settle();
+    expect(onEditorModeChange.mock.calls).toEqual([['test'], ['edit']]);
     fd.destroy();
   });
 

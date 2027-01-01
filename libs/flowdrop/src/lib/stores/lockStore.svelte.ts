@@ -67,14 +67,21 @@ export class EditorLockStore {
     const was = this.#current !== null;
     // A field being typed in commits on blur. Blur it while the editor still
     // reads as unlocked, so the edit lands before anything refuses it.
-    if (!was && next !== null) {
-      // Let an editor save what is half typed (a name beside a port) first.
-      for (const listener of [...this.#beforeLockListeners]) listener();
-      blurFieldInsideLockFence();
-    }
+    if (!was && next !== null) this.settleEdits();
     this.#current = next;
     const is = next !== null;
     if (was !== is) for (const listener of [...this.#changeListeners]) listener(is);
+  }
+
+  /**
+   * Save what is half typed (a name beside a port, a focused field), before the
+   * workflow store starts refusing edits.
+   *
+   * @internal Used by the lock and by `holdEdits`.
+   */
+  settleEdits(): void {
+    for (const listener of [...this.#beforeLockListeners]) listener();
+    blurFieldInsideLockFence();
   }
 
   /** Remove the lock. */

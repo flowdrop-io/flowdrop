@@ -209,3 +209,29 @@ describe('history while locked', () => {
     expect(fd.workflow.nodes).toHaveLength(1);
   });
 });
+
+describe('a field being typed in when edits stop', () => {
+  for (const [name, stop] of [
+    ['a lock', (fd: ReturnType<typeof createFlowDropInstance>) => fd.lock.set(lock)],
+    ['holdEdits', (fd: ReturnType<typeof createFlowDropInstance>) => void fd.holdEdits()]
+  ] as const) {
+    it(`lands before ${name} refuses edits`, () => {
+      const fd = createFlowDropInstance({ id: `typing-${name}` });
+      fd.workflow.initialize(workflow());
+      const fence = document.createElement('div');
+      fence.className = 'flowdrop-lock-fence';
+      const input = document.createElement('input');
+      input.addEventListener('blur', () => fd.workflow.updateName(input.value));
+      fence.appendChild(input);
+      document.body.appendChild(fence);
+      input.focus();
+      input.value = 'Typed';
+
+      stop(fd);
+      expect(fd.workflow.current?.name).toBe('Typed');
+      expect(fd.workflow.locked).toBe(true);
+      fence.remove();
+      fd.destroy();
+    });
+  }
+});

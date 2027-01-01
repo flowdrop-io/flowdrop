@@ -60,12 +60,16 @@ export class EditorModeStore {
     for (const listener of [...this.#listeners]) listener(mode);
   }
 
-  /** The requested mode. `App` may hold Test back when the editor cannot test (see `App`). */
+  /**
+   * The requested mode, which is not always the one on screen: Test may be held
+   * back, or be the only one offered. For the mode in effect, read
+   * {@link effective}.
+   */
   get current(): EditorMode {
     return this.#current;
   }
 
-  /** Whether Test is the requested mode. */
+  /** Whether Test is the requested mode; see {@link effective} for the one in effect. */
   get isTest(): boolean {
     return this.#current === 'test';
   }
@@ -102,8 +106,9 @@ export class EditorModeStore {
     if (mode === 'edit' || mode === 'test') this.#move(mode);
   }
 
-  /** Switch to the other mode. */
+  /** Switch to the other mode. Does nothing while Edit is not offered. */
   toggle(): void {
+    if (this.editBlocker) return;
     this.#move(this.#current === 'test' ? 'edit' : 'test');
   }
 }

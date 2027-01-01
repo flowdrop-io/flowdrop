@@ -193,7 +193,10 @@ export interface FlowDropMountOptions {
   testWhenLocked?: boolean;
   /**
    * Called when the Edit | Test mode changes after mount, so a host can keep
-   * its URL in step. Not called for the initial value.
+   * its URL in step. Not called for the initial value. With `testWhenLocked`,
+   * requests made while Test is the only mode are not reported, and when a lock
+   * makes Test the only mode (or ends that) while Edit was requested, it is
+   * called with `'test'` (or `'edit'`).
    */
   onEditorModeChange?: (mode: 'edit' | 'test') => void;
   /**

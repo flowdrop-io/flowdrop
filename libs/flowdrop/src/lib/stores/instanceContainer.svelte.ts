@@ -546,6 +546,8 @@ export function createFlowDropInstance(options: CreateInstanceOptions = {}): Flo
       readOnlyFlag = value;
     },
     holdEdits() {
+      // As `lock.set` does: an edit in progress lands before it would be refused.
+      if (!workflow.locked) lock.settleEdits();
       editHolds += 1;
       applyLocked();
       let held = true;

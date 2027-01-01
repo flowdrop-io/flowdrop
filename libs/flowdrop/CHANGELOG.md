@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   On such a canvas, and under a `lock` with no actions, Test is the only mode: the editor is in it from the start,
   Edit is shown disabled with "You can test this workflow but not change it" (message
   `navigation.editorMode.editUnavailable`), and T, the Console's `mode edit` and `set_editor_mode` do not switch.
+  `onEditorModeChange` reports what is on screen: a lock or a later `mode` that makes Test the only mode reports
+  `'test'`, and ending that reports `'edit'`.
 - A backend that does not list runs can leave `endpoints.pipelines.list` empty: the Runs list is then not shown.
   **Note, unchanged:** `mode: 'locked'` or `'readonly'` on its own stops canvas editing but does not make the config
   forms read-only or refuse Save. Only a `lock` or `testWhenLocked` does that.
