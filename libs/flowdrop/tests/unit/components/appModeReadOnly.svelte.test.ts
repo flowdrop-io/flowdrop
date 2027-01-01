@@ -153,10 +153,18 @@ async function openForm(fd: Instance, target: HTMLElement, surface: Surface): Pr
   }
   await settle();
   const fences = Array.from(target.querySelectorAll<HTMLElement>('.flowdrop-lock-fence')).filter(
-    (fence) => !fence.closest('[hidden]') && fence.querySelector('input, textarea, select')
+    // Inactive tabs stay in the DOM, with `display: none`.
+    (fence) => !isHidden(fence) && fence.querySelector('input, textarea, select')
   );
-  expect(fences.length).toBeGreaterThan(0);
+  expect(fences).toHaveLength(1);
   return fences[0];
+}
+
+function isHidden(el: HTMLElement): boolean {
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+    if (node.hidden || node.style.display === 'none') return true;
+  }
+  return false;
 }
 
 type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
@@ -194,6 +202,22 @@ function pressSave(): KeyboardEvent {
 
 const writes = () =>
   fetchMock.mock.calls.filter(([, init]) => ['POST', 'PUT', 'PATCH'].includes(init?.method));
+
+const buttonsLabelled = (target: HTMLElement, label: string) =>
+  Array.from(target.querySelectorAll<HTMLElement>('button')).filter(
+    (el) => el.textContent?.trim() === label
+  );
+
+/**
+ * A browser fires `change` when a field with typed text is blurred; happy-dom
+ * does not, so it is stood in for there.
+ */
+function changesOnBlur(el: HTMLInputElement): void {
+  if (!('happyDOM' in window)) return;
+  el.addEventListener('blur', () => el.dispatchEvent(new Event('change', { bubbles: true })), {
+    once: true
+  });
+}
 
 const prompt = (fd: Instance) => fd.workflow.current?.nodes[0].data.config.prompt;
 
@@ -251,22 +275,20 @@ describe.each(['readonly', 'locked'] as const)('App mode="%s"', (mode) => {
   });
 
   it.each([
-    ['role save, not first', 'save' as const],
-    ['first, without a role', undefined]
-  ])('a Save in navbarActions (%s) is not run', async (_, role) => {
+    ['not first', false],
+    ['first', true]
+  ])("a navbarActions Save with role 'save' (%s) is not run", async (_, first) => {
     const onSave = vi.fn();
     const onOther = vi.fn();
-    const save = { label: 'Store', href: '#', role, onclick: onSave };
+    const save = { label: 'Store', href: '#', role: 'save' as const, onclick: onSave };
     const other = { label: 'Other', href: '#', onclick: onOther };
     const fd = newInstance();
     const target = await mountApp(fd, {
       mode,
-      navbarActions: role ? [other, save] : [save, other]
+      navbarActions: first ? [save, other] : [other, save]
     });
 
-    const buttons = Array.from(target.querySelectorAll<HTMLElement>('button')).filter(
-      (el) => el.textContent?.trim() === 'Store'
-    );
+    const buttons = buttonsLabelled(target, 'Store');
     expect(buttons.length).toBeGreaterThan(0);
     for (const button of buttons) button.click();
     const event = pressSave();
@@ -280,10 +302,25 @@ describe.each(['readonly', 'locked'] as const)('App mode="%s"', (mode) => {
       expect.anything()
     );
     // Any other action still runs.
-    Array.from(target.querySelectorAll<HTMLElement>('button'))
-      .find((el) => el.textContent?.trim() === 'Other')!
-      .click();
+    buttonsLabelled(target, 'Other')[0].click();
     expect(onOther).toHaveBeenCalledTimes(1);
+    fd.destroy();
+  });
+
+  it('a first navbarActions entry without a role runs, by click and by shortcut', async () => {
+    const onEdit = vi.fn();
+    const fd = newInstance();
+    const target = await mountApp(fd, {
+      mode,
+      navbarActions: [{ label: 'Edit', href: '#', onclick: onEdit }]
+    });
+
+    buttonsLabelled(target, 'Edit')[0].click();
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    pressSave();
+    await settle();
+    expect(onEdit).toHaveBeenCalledTimes(2);
+    expect(showInfo).not.toHaveBeenCalled();
     fd.destroy();
   });
 });
@@ -358,6 +395,58 @@ describe('App mode="edit"', () => {
     expect(fd.workflow.current?.name).toBe('Typed');
     expect(fd.workflow.locked).toBe(false);
     fd.destroy();
+  });
+});
+
+describe('App: a half-typed field that commits on change', () => {
+  async function flipWhileTyping(
+    surface: 'interface' | 'playground',
+    find: (fence: HTMLElement) => HTMLInputElement,
+    value: string,
+    stored: (fd: Instance) => unknown
+  ): Promise<void> {
+    const props = $state({ mode: 'edit' });
+    const fd = newInstance();
+    const workflow = makeWorkflow();
+    workflow.playground!.chat!.history = { input: 'msg', limit: 10 };
+    const target = await mountApp(fd, {
+      workflow,
+      get mode() {
+        return props.mode;
+      }
+    });
+    const fence = await openForm(fd, target, surface);
+    const input = find(fence);
+    await settle();
+    changesOnBlur(input);
+    type(input, value);
+    expect(String(stored(fd))).not.toBe(value);
+
+    props.mode = 'readonly';
+    await settle();
+    expect(String(stored(fd))).toBe(value);
+    fd.destroy();
+  }
+
+  it('lands in the interface form', async () => {
+    await flipWhileTyping(
+      'interface',
+      (fence) =>
+        fence.querySelector<HTMLInputElement>(
+          `input[placeholder="${defaultMessages.workflowInterface.namePlaceholder}"]`
+        )!,
+      'Typed',
+      (fd) => fd.workflow.current?.interface?.inputs?.[0].name
+    );
+  });
+
+  it('lands in the Playground settings', async () => {
+    await flipWhileTyping(
+      'playground',
+      (fence) => fence.querySelector<HTMLInputElement>('input[type="number"]')!,
+      '5',
+      (fd) => fd.workflow.current?.playground?.chat?.history?.limit
+    );
   });
 });
 

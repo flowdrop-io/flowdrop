@@ -28,9 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Behaviour change for hosts that use `mode: 'locked'` or `'readonly'`: the forms are read-only and Save is refused.**
   Until now such a mount stopped canvas editing only. Now a person also cannot change the config, interface, workflow
   settings or Playground settings forms, and cannot save: the Save button is disabled, and Ctrl/Cmd+S says "Saving this
-  workflow is not permitted." (message `lock.saveForbidden`). The same goes for your Save in `navbarActions` (the action
-  with `role: 'save'`, else the first one): its `onclick` is not run, so a first action that is not a save needs another
-  place in the array, or the save needs `role: 'save'`. `runCommand` and `app.save()` from host code work as before.
+  workflow is not permitted." (message `lock.saveForbidden`). A Save of your own in `navbarActions` is refused when it
+  has `role: 'save'`: its `onclick` is not run. Without the role the library cannot tell that it is a Save and runs it
+  as before, so add the role. `runCommand` and `app.save()` from host code work as before.
   **A host that wants the forms editable must mount with `mode: 'edit'`.**
 - **A saved workflow no longer says how its wires are drawn.** `style`, `class` and `markerEnd` of an edge are not
   written by connecting, and are dropped from a workflow that has them, without marking it as changed; the next save is

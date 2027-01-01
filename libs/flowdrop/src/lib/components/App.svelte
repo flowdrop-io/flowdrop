@@ -183,9 +183,10 @@
      *
      * `'readonly'` and `'locked'` also stop a person from changing the workflow
      * anywhere else: the config, interface, workflow settings and Playground
-     * settings forms are read-only, and Save (the button, Ctrl/Cmd+S and the Save
-     * among `navbarActions`) is refused. The workflow store is not locked, so
-     * host code still changes and saves it (`runCommand`, `app.save()`).
+     * settings forms are read-only, and Save (the button and Ctrl/Cmd+S) is
+     * refused. A Save of your own in `navbarActions` is refused when it has
+     * `role: 'save'`; without the role it runs. The workflow store is not locked,
+     * so host code still changes and saves it (`runCommand`, `app.save()`).
      *
      * In 1.x `readOnly` and `lockWorkflow` gated the exact same set of
      * interactions and were always combined as `!readOnly && !lockWorkflow`,

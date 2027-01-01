@@ -153,8 +153,9 @@ export interface FlowDropMountOptions {
    * `'locked'` disable all canvas interaction (identical behavior today — see
    * App's `mode` prop JSDoc for the full matrix). With either, a person also
    * cannot change the config, interface, workflow settings or Playground
-   * settings forms, or press Save (a Save in `navbarActions` does not run);
-   * `runCommand` and `app.save()` from host code work as in `'edit'`.
+   * settings forms, or press Save (a Save in `navbarActions` with
+   * `role: 'save'` does not run; one without the role does); `runCommand` and
+   * `app.save()` from host code work as in `'edit'`.
    * Migration: `readOnly: true` → `mode: 'readonly'`; `lockWorkflow: true` →
    * `mode: 'locked'`.
    * @default 'edit'

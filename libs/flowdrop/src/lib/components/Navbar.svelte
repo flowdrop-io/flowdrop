@@ -83,9 +83,10 @@
      */
     onDisabledSave?: () => void;
     /**
-     * When set, a person cannot save here: pressing Save (the action with
-     * `role: 'save'`, else the first one), by click or by shortcut, calls this
-     * instead of its `onclick`.
+     * When set, a person cannot save here: pressing an action with
+     * `role: 'save'`, by click or by shortcut, calls this instead of its
+     * `onclick`. An action without the role runs as usual, also when it is the
+     * first one and so takes the shortcut.
      */
     onRefusedSave?: () => void;
     /**
@@ -158,27 +159,29 @@
   // Accessible name of the logo: alt text, else the branded name, else the app name.
   const logoName = $derived(branding?.logoAlt ?? branding?.name ?? nav.appName);
 
+  // The actions as pressed: where saving is refused, a marked Save answers with
+  // the refusal. Only the mark counts: by position it could be an "Edit" or "Back".
+  const actions = $derived.by(() => {
+    const refuse = onRefusedSave;
+    if (!refuse) return primaryActions;
+    return primaryActions.map((action): NavbarAction => {
+      // A link without a handler saves nothing.
+      if (action.role !== 'save' || !action.onclick) return action;
+      return {
+        ...action,
+        onclick: (event) => {
+          event.preventDefault();
+          refuse();
+        }
+      };
+    });
+  });
+
   // Navigation actions (`navigation: true`: dashboard, back to workflows) live
   // in the wordmark menu, not in the Save menu. When the wordmark is already a
   // link (`branding.href`) they stay with the other actions, as before.
-  const navigationActions = $derived(
-    branding?.href ? [] : primaryActions.filter((a) => a.navigation)
-  );
-  const taskActions = $derived.by(() => {
-    const listed = primaryActions.filter((a) => !navigationActions.includes(a));
-    const save = listed.find((a) => a.role === 'save') ?? listed[0];
-    const refuse = onRefusedSave;
-    // A link without a handler, or one that goes elsewhere, saves nothing.
-    if (!refuse || !save?.onclick || save.navigation) return listed;
-    const refused: NavbarAction = {
-      ...save,
-      onclick: (event) => {
-        event.preventDefault();
-        refuse();
-      }
-    };
-    return listed.map((a) => (a === save ? refused : a));
-  });
+  const navigationActions = $derived(branding?.href ? [] : actions.filter((a) => a.navigation));
+  const taskActions = $derived(actions.filter((a) => !navigationActions.includes(a)));
 
   // The action the shortcut runs, the unsaved mark is on, and the narrow mode keeps
   // as its button: the one that says it is Save, else the first.
