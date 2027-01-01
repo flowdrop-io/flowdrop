@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.23.0] - 2027-01-01
+
+**Upgrading (hosts).** Two things can need a change. (1) With `mode: 'locked'` or `'readonly'`, a person can no longer
+edit the forms or save; use `mode: 'edit'` where they should, and give a Save of your own in `navbarActions`
+`role: 'save'`. (2) A saved workflow no longer holds `style`, `class` and `markerEnd` on its edges; a host that draws
+saved wires itself has to style them. Everything else works as before.
+
 ### Added
 
 - **Test mode on a canvas that cannot be changed: `testWhenLocked`.** For people who may run a workflow but not edit it.
