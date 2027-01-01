@@ -196,7 +196,8 @@ export interface FlowDropMountOptions {
    * its URL in step. Not called for the initial value. With `testWhenLocked`,
    * requests made while Test is the only mode are not reported, and when a lock
    * makes Test the only mode (or ends that) while Edit was requested, it is
-   * called with `'test'` (or `'edit'`).
+   * called with `'test'` (or `'edit'`). Do not answer it with
+   * `instance.editorMode.set`, which would replace that request.
    */
   onEditorModeChange?: (mode: 'edit' | 'test') => void;
   /**

@@ -249,7 +249,9 @@
      * initial value. A host uses it to keep its URL in step.
      * With `testWhenLocked`, it follows the screen: requests made while Test is the only mode
      * are not reported, and when a later `mode` or lock makes Test the only mode (or ends
-     * that) while Edit was requested, it is called with `'test'` (or `'edit'`).
+     * that) while Edit was requested, it is called with `'test'` (or `'edit'`). Do not answer
+     * it with `instance.editorMode.set`, which would replace that request; feeding it back
+     * into the `editorMode` prop is fine.
      */
     onEditorModeChange?: (mode: EditorMode) => void;
     /**
@@ -435,20 +437,6 @@
   // value it already holds changes nothing, so the first run is harmless.
   // svelte-ignore state_referenced_locally
   if (editorModeProp) fd.editorMode.set(editorModeProp);
-  $effect.pre(() => {
-    const requested = editorModeProp;
-    if (requested) untrack(() => fd.editorMode.set(requested));
-  });
-
-  // Tell the host when the mode moves. The listener is added after the seed,
-  // so the value the editor started with is never reported; the callback is
-  // read when it fires, so a changed callback prop is the one used. While Test
-  // is the only mode a request changes nothing on screen, so it is not reported.
-  onMount(() =>
-    fd.editorMode.onChange((mode) => {
-      if (fd.editorMode.editBlocker === null) onEditorModeChange?.(mode);
-    })
-  );
 
   // The lock: `instance.lock` holds it. The `lock` prop seeds it and sets it
   // again only when the host passes a different value, so the prop and
@@ -642,20 +630,49 @@
   );
   onDestroy(provideEditBlocker(fd.editorMode, () => editBlockedBy));
   const testOnly = $derived(fd.editorMode.editBlocker !== null);
-  // Becoming test-only, or ceasing to be, changes the screen under a request for
-  // Edit without moving the store, so it is reported from here. It watches the
-  // reason Edit is not offered, not `testOnly`: a workflow that only now loaded
-  // is no change of mode.
+  // A later change of the `editorMode` prop sets the mode again. While Test is
+  // the only mode, a 'test' coming back from the host (it follows the callback)
+  // must not replace the request, so that ending the lock returns to Edit. Down
+  // here because it needs the blockers above.
+  $effect.pre(() => {
+    const requested = editorModeProp;
+    if (!requested) return;
+    untrack(() => {
+      if (requested === 'test' && fd.editorMode.editBlocker !== null) return;
+      fd.editorMode.set(requested);
+    });
+  });
+
+  // Tell the host when the mode on screen moves. `told` is the mode it last
+  // knows, so nothing is reported twice and the starting value never is. A Test
+  // that is held back is still reported as requested. The callback is read when
+  // it fires, so a changed callback prop is the one used.
+  let told: EditorMode;
+  const reportable = (): EditorMode =>
+    editBlockedBy !== null && testModeBlockedBy === null ? 'test' : fd.editorMode.current;
+  function tell(mode: EditorMode): void {
+    if (mode === told) return;
+    told = mode;
+    onEditorModeChange?.(mode);
+  }
+  onMount(() => {
+    told = reportable();
+    return fd.editorMode.onChange(() => untrack(() => tell(reportable())));
+  });
+  // A lock or `mode` that makes Test the only mode, or ends that, changes the
+  // screen without moving the store. A change of availability alone (a workflow
+  // that only now loaded) is no change of mode: it is noted, not reported.
   // svelte-ignore state_referenced_locally
   let wasEditBlocked = editBlockedBy !== null;
   $effect(() => {
     const blocked = editBlockedBy !== null;
-    if (blocked === wasEditBlocked) return;
-    wasEditBlocked = blocked;
+    void testModeBlockedBy;
     untrack(() => {
-      if (fd.editorMode.current !== 'edit') return;
-      if (blocked && testModeBlockedBy !== null) return;
-      onEditorModeChange?.(blocked ? 'test' : 'edit');
+      if (blocked === wasEditBlocked) told = reportable();
+      else {
+        wasEditBlocked = blocked;
+        tell(reportable());
+      }
     });
   });
   // Code outside the component tree (the impact dialog) reads the same tree from the instance.

@@ -306,6 +306,113 @@ describe('App test blocker lifecycle', () => {
     fd.destroy();
   });
 
+  const noActions = { reasons: [], actions: [] };
+
+  it('reports once when a lock and a request arrive in the same tick', async () => {
+    const fd = createFlowDropInstance({ id: 'report-same-tick' });
+    const onEditorModeChange = vi.fn();
+    mountApp(fd, { testWhenLocked: true, onEditorModeChange });
+    await loaded(fd);
+    fd.lock.set(noActions);
+    fd.editorMode.set('test');
+    await settle();
+    expect(onEditorModeChange.mock.calls).toEqual([['test']]);
+    fd.lock.clear();
+    fd.editorMode.set('edit');
+    await settle();
+    expect(onEditorModeChange.mock.calls).toEqual([['test'], ['edit']]);
+    fd.destroy();
+  });
+
+  for (const [name, props] of [
+    ['a workflow without an id', { workflow: { ...workflow, id: '' } }],
+    ['Test mode off', { features: { showToasts: false, autoSaveDraft: false, testMode: false } }]
+  ] as const) {
+    it(`reports nothing for a lock with ${name}: Edit stays on screen`, async () => {
+      const fd = createFlowDropInstance({ id: `report-no-test-${name.replaceAll(' ', '-')}` });
+      const onEditorModeChange = vi.fn();
+      mountApp(fd, { ...props, testWhenLocked: true, onEditorModeChange });
+      for (let i = 0; i < 300 && !fd.workflow.current; i++) {
+        await new Promise((r) => setTimeout(r, 10));
+      }
+      await settle();
+      fd.lock.set(noActions);
+      await settle();
+      expect(fd.editorMode.effective).toBe('edit');
+      fd.lock.clear();
+      await settle();
+      expect(onEditorModeChange).not.toHaveBeenCalled();
+      fd.destroy();
+    });
+  }
+
+  it('returns a host that feeds the mode back into the prop to Edit', async () => {
+    const fd = createFlowDropInstance({ id: 'report-controlled' });
+    const props = $state({ editorMode: 'edit' });
+    const onEditorModeChange = vi.fn((mode: string) => {
+      props.editorMode = mode;
+    });
+    mountApp(fd, {
+      testWhenLocked: true,
+      onEditorModeChange,
+      get editorMode() {
+        return props.editorMode;
+      }
+    });
+    await loaded(fd);
+    fd.lock.set(noActions);
+    await settle();
+    expect(props.editorMode).toBe('test');
+    fd.lock.clear();
+    await settle();
+    expect(onEditorModeChange.mock.calls).toEqual([['test'], ['edit']]);
+    expect(props.editorMode).toBe('edit');
+    expect(fd.editorMode.effective).toBe('edit');
+    fd.destroy();
+  });
+
+  it('notes a late workflow load on a test-only mount without reporting it', async () => {
+    const fd = createFlowDropInstance({ id: 'report-late-load' });
+    const onEditorModeChange = vi.fn();
+    mountApp(fd, { testWhenLocked: true, lock: noActions, onEditorModeChange });
+    expect(fd.workflow.current).toBeNull();
+    await loaded(fd);
+    expect(fd.editorMode.effective).toBe('test');
+    expect(onEditorModeChange).not.toHaveBeenCalled();
+    // The host still hears of leaving a Test it was never told of.
+    fd.lock.clear();
+    await settle();
+    expect(onEditorModeChange.mock.calls).toEqual([['edit']]);
+    fd.destroy();
+  });
+
+  it('still reports a held-back Test without testWhenLocked', async () => {
+    const fd = createFlowDropInstance({ id: 'report-held-back' });
+    const onEditorModeChange = vi.fn();
+    mountApp(fd, { mode: 'readonly', onEditorModeChange });
+    await loaded(fd);
+    fd.editorMode.set('test');
+    expect(fd.editorMode.effective).toBe('edit');
+    expect(onEditorModeChange.mock.calls).toEqual([['test']]);
+    fd.destroy();
+  });
+
+  it('a second editor mounting locked leaves a focused field alone', async () => {
+    const fence = document.createElement('div');
+    fence.className = 'flowdrop-lock-fence';
+    const input = document.createElement('input');
+    fence.appendChild(input);
+    document.body.appendChild(fence);
+    input.focus();
+
+    const fd = createFlowDropInstance({ id: 'second-locked' });
+    mountApp(fd, { mode: 'locked', testWhenLocked: true });
+    await loaded(fd);
+    expect(fd.workflow.locked).toBe(true);
+    expect(document.activeElement).toBe(input);
+    fd.destroy();
+  });
+
   it('without testWhenLocked a locked mode takes no hold on the store', async () => {
     const fd = createFlowDropInstance({ id: 'frozen-off' });
     mountApp(fd, { mode: 'locked' });
