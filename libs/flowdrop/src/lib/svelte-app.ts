@@ -202,7 +202,9 @@ export interface FlowDropMountOptions {
    * requests made while Test is the only mode are not reported, and when a lock
    * makes Test the only mode (or ends that) while Edit was requested, it is
    * called with `'test'` (or `'edit'`). Do not answer it with
-   * `instance.editorMode.set`, which would replace that request.
+   * `instance.editorMode.set`, which would replace that request. It is not called
+   * when Test becomes the only mode because the workflow finished loading;
+   * `'edit'` is still reported when that ends.
    */
   onEditorModeChange?: (mode: 'edit' | 'test') => void;
   /**

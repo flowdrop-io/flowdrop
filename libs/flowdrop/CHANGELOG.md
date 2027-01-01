@@ -18,7 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Edit is shown disabled with "You can test this workflow but not change it" (message
   `navigation.editorMode.editUnavailable`), and T, the Console's `mode edit` and `set_editor_mode` do not switch.
   `onEditorModeChange` reports what is on screen: a lock or a later `mode` that makes Test the only mode reports
-  `'test'`, and ending that reports `'edit'`.
+  `'test'`, and ending that reports `'edit'`. It is not called when Test becomes the only mode because the workflow
+  finished loading; `'edit'` is still reported when that ends. While Test is the only mode, a later change of the
+  `editorMode` prop to `'test'` is not kept as a request: use `instance.editorMode.set('test')` to stay in Test after it
+  ends.
 - A backend that does not list runs can leave `endpoints.pipelines.list` empty: the Runs list is then not shown.
 - **A `Segmented` option can be `disabled`.** Arrow keys, Home and End focus it without selecting it, so a screen reader
   reads its name and its `title`, which should say why.

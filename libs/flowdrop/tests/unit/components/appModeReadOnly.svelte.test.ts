@@ -325,6 +325,61 @@ describe.each(['readonly', 'locked'] as const)('App mode="%s"', (mode) => {
   });
 });
 
+describe('App: a read-only mode with a locked store', () => {
+  /** A marked host Save, pressed by click and by shortcut. */
+  async function pressMarkedSave(
+    props: object,
+    arrange: (fd: Instance) => void = () => {}
+  ): Promise<ReturnType<typeof vi.fn>> {
+    const onSave = vi.fn();
+    const fd = newInstance();
+    const target = await mountApp(fd, {
+      ...props,
+      navbarActions: [{ label: 'Store', href: '#', role: 'save', onclick: onSave }]
+    });
+    arrange(fd);
+    await settle();
+    expect(fd.workflow.locked).toBe(true);
+
+    buttonsLabelled(target, 'Store')[0].click();
+    expect(pressSave().defaultPrevented).toBe(true);
+    await settle();
+    fd.destroy();
+    return onSave;
+  }
+
+  const lock = (fd: Instance) => fd.lock.set({ reasons: [], actions: [] });
+
+  it.each([
+    ['locked with testWhenLocked', { mode: 'locked', testWhenLocked: true }, undefined],
+    ['readonly and a lock that arrives later', { mode: 'readonly' }, lock]
+  ] as const)('%s: a marked host Save is not run', async (_, props, arrange) => {
+    const onSave = await pressMarkedSave(props, arrange);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(showInfo).toHaveBeenLastCalledWith(
+      defaultMessages.lock.saveForbidden,
+      expect.anything()
+    );
+  });
+
+  it('testWhenLocked: the shortcut of the default Save says saving is not permitted', async () => {
+    const fd = newInstance();
+    await mountApp(fd, { mode: 'locked', testWhenLocked: true });
+    fetchMock.mockClear();
+    pressSave();
+    await settle();
+    expect(showInfo).toHaveBeenCalledTimes(1);
+    expect(showInfo).toHaveBeenCalledWith(defaultMessages.lock.saveForbidden, expect.anything());
+    expect(writes()).toEqual([]);
+    fd.destroy();
+  });
+
+  it('mode edit under a lock still runs a marked host Save', async () => {
+    const onSave = await pressMarkedSave({}, lock);
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('App mode="edit"', () => {
   it('forms take input and Save saves', async () => {
     const onSave = vi.fn();

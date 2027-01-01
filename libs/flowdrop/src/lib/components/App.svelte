@@ -212,7 +212,9 @@
      * Seeds `instance.editorMode`, the per-instance store that is the source
      * of truth afterwards (the canvas toolbar's Edit | Test switch writes it, and so
      * can a host: `instance.editorMode.set('test')`). A later change of this
-     * prop sets the store again.
+     * prop sets the store again. While Test is the only mode (`testWhenLocked`), a
+     * later change of this prop to `'test'` is not kept as a request; to stay in
+     * Test after that ends, call `instance.editorMode.set('test')`.
      *
      * @default 'edit'
      */
@@ -257,7 +259,8 @@
      * are not reported, and when a later `mode` or lock makes Test the only mode (or ends
      * that) while Edit was requested, it is called with `'test'` (or `'edit'`). Do not answer
      * it with `instance.editorMode.set`, which would replace that request; feeding it back
-     * into the `editorMode` prop is fine.
+     * into the `editorMode` prop is fine. It is not called when Test becomes the only mode
+     * because the workflow finished loading; `'edit'` is still reported when that ends.
      */
     onEditorModeChange?: (mode: EditorMode) => void;
     /**
@@ -2688,11 +2691,12 @@
         end={navbarEnd}
         saveShortcut
         onDisabledSave={() => {
-          // Save is disabled by the lock: saving says so ("nothing was saved").
-          if (fd.workflow.locked) void saveWorkflow();
-          else if (modeReadOnly) refuseSave();
+          // `mode` forbids it, locked or not. In Edit mode Save is disabled by the
+          // lock alone: saving says so ("nothing was saved").
+          if (modeReadOnly) refuseSave();
+          else if (fd.workflow.locked) void saveWorkflow();
         }}
-        onRefusedSave={modeReadOnly && !fd.workflow.locked ? refuseSave : undefined}
+        onRefusedSave={modeReadOnly ? refuseSave : undefined}
         dirty={showUnsaved}
         onWorkflowSettings={toggleWorkflowSettings}
         status={doctorStatus}
