@@ -7,6 +7,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mountFlowDropApp } from '$lib/svelte-app.js';
 import { getDraftStorageKey, saveDraft } from '$lib/services/draftStorage.js';
+import { DEFAULT_DRAFT_PREFIX } from '$lib/stores/instanceContainer.svelte.js';
 import { DEFAULT_PORT_CONFIG } from '$lib/config/defaultPortConfig.js';
 import { updateSettings } from '$lib/stores/settingsStore.svelte.js';
 import type { Workflow } from '$lib/types/index.js';
@@ -109,6 +110,20 @@ describe('opting out of browser drafts', () => {
       app.destroy();
     });
   }
+
+  it('deletes a 1.x draft of the default instance too, which no migration moved', async () => {
+    const legacy = getDraftStorageKey(workflow.id, undefined, DEFAULT_DRAFT_PREFIX);
+    saveDraft(workflow, legacy, storage);
+    const app = await mountOverDraft({
+      mode: 'readonly',
+      instanceId: undefined,
+      draftStorageKey: undefined
+    });
+    expect(stored.has(legacy)).toBe(true);
+    updateSettings({ behavior: { storeDraftsInBrowser: false } });
+    expect(stored.has(legacy)).toBe(false);
+    app.destroy();
+  });
 
   it('is no longer heard after destroy', async () => {
     const app = await mountOverDraft({ mode: 'readonly' });

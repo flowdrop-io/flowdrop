@@ -1177,7 +1177,16 @@ export async function mountFlowDropApp(
       ) {
         // The manager knows the key a first save moved the draft to.
         if (draftManager) draftManager.clearDraft();
-        else deleteDraft(storageKey, draftStorageAdapter);
+        else {
+          deleteDraft(storageKey, draftStorageAdapter);
+          // No migration ran on this mount: a 1.x draft is still under its old key.
+          if (fd.isDefault && !customDraftKey && workflow?.id) {
+            deleteDraft(
+              getDraftStorageKey(workflow.id, undefined, DEFAULT_DRAFT_PREFIX),
+              draftStorageAdapter
+            );
+          }
+        }
       }
     });
   }
